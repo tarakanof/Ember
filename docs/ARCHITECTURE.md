@@ -755,7 +755,8 @@ markers still get reaped.
 - **Codex CLI producer — `cmd/ember-codex-producer`.** Codex has **no hook
   system**, so this is a long-lived **daemon that tails rollout JSONL**
   (`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`). Single-goroutine poll loop
-  (2 s), live-session map keyed by rollout UUID, byte-offset tailing, keepalive
+  (2 s), live-session map keyed by rollout UUID, byte-offset tailing (line by line, so memory
+  follows the longest line and not the file), keepalive
   re-POST (15 s) to stay under the server staleness reap. Day dirs are named in
   **local** time (scanned yesterday/today/tomorrow); a 30 s walk of the whole
   tree also picks up resumed sessions, which Codex appends to their original,

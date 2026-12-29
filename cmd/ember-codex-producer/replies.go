@@ -55,15 +55,15 @@ func promptAt(line []byte) (time.Time, bool) {
 	return at, err == nil
 }
 
-func (w *watcher) notePrompts(ss *sessionState, lines [][]byte) {
+func (w *watcher) notePrompt(ss *sessionState, line []byte) {
 	if !ss.tui {
 		return
 	}
-	for _, ln := range lines {
-		if at, ok := promptAt(ln); ok {
-			w.replies = append(w.replies, producer.Reply{At: at.Unix(), Source: w.cfg.Source, Tool: "codex", Session: ss.uuid, Repo: ss.repo})
-		}
+	at, ok := promptAt(line)
+	if !ok {
+		return
 	}
+	w.replies = append(w.replies, producer.Reply{At: at.Unix(), Source: w.cfg.Source, Tool: "codex", Session: ss.uuid, Repo: ss.repo})
 	if n := len(w.replies); n > maxPendingReplies {
 		w.replies = w.replies[n-maxPendingReplies:]
 	}
