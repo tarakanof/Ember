@@ -997,7 +997,8 @@ markers still get reaped.
     `run_interrupt_request` is not a stop.
   - A cancelled run that never started, outlived by an earlier run, is not the
     presented run.
-  - A side chat reports only `done` and `error`; workflow step threads are not
+  - A side chat reports only `done` and `error` (the watcher tracks its other
+    states unposted, so `done` still shows after a long hold); workflow step threads are not
     read.
 
   Two deliberate differences: a scheduled run whose tool output mentions
@@ -1063,9 +1064,9 @@ markers still get reaped.
   reuses `modernc.org/sqlite` (already the server's only dependency), needs no
   credentials, works whether T3 runs as the desktop app or `t3 serve`, and is
   testable with synthesised fixtures. Its cost is coupling to internal
-  projection tables that churn (81 migrations by v0.1.9): the queries are reduced copies
+  projection tables that churn (185 migrations by v0.1.18): the queries are reduced copies
   of T3's own shell queries, the newest verified migration per schema is
-  pinned (`pinnedMigrations`: v1 54, v2 81) and a newer one is logged once and
+  pinned (`pinnedMigrations`: v1 54, v2 185) and a newer one is logged once and
   still read, and a missing table or column is a soft failure (log once a
   minute, back off to 60 s, never post or delete on a bad read).
 

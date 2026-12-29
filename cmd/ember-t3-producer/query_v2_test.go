@@ -249,7 +249,7 @@ func TestQueryV2PresentedRun(t *testing.T) {
 		"user-compact":   {"running", "", true},
 		"usage-limit":    {"error", "usage limit reached", true},
 		"other-failure":  {"", "", false},
-		"side":           {"", "", false},
+		"side":           {"running", "", true},
 		"side-done":      {"done", "", true},
 		"side-failed":    {"error", "failed", true},
 		"outlived":       {"error", "failed", true},

@@ -142,3 +142,28 @@ func TestTickDoneAfterLongHoldStillShows(t *testing.T) {
 		t.Fatal("done not dropped after the window")
 	}
 }
+
+func TestTickSideChatReportsOnlyItsResult(t *testing.T) {
+	w := testWatcher()
+	th := thread{ID: "side", Title: "Side", Schema: 2, SideChat: true, Status: "completed", HoldsCompletion: true, ChangedAt: t0}
+	for _, at := range []time.Time{t0, t0.Add(10 * time.Minute)} {
+		if posts, deletes := w.tick([]thread{th}, at); len(posts)+len(deletes) != 0 {
+			t.Fatalf("held side chat at %v: posts=%+v deletes=%+v", at, posts, deletes)
+		}
+	}
+	if keep := w.scope(t0).keep; len(keep) != 1 {
+		t.Fatalf("held side chat not kept in the scoped read: %v", keep)
+	}
+	th.HoldsCompletion = false
+	ended := t0.Add(10*time.Minute + 2*time.Second)
+	if posts, _ := w.tick([]thread{th}, ended); len(posts) != 1 || posts[0].State != "done" {
+		t.Fatalf("after a hold longer than the window: %+v, want done", posts)
+	}
+	th.Active = "running"
+	if posts, deletes := w.tick([]thread{th}, ended.Add(time.Second)); len(posts) != 0 || len(deletes) != 1 {
+		t.Fatalf("running again: posts=%+v deletes=%+v, want one delete", posts, deletes)
+	}
+	if deletes := w.dropAll(); len(deletes) != 0 {
+		t.Fatalf("nothing is posted, yet dropAll = %+v", deletes)
+	}
+}

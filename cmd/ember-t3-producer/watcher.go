@@ -57,13 +57,22 @@ func (w *watcher) tick(threads []thread, now time.Time) (posts []producer.Status
 			w.live[th.ID] = lt
 		}
 		lt.state = state
+		if th.SideChat && state != "done" && state != "error" {
+			if lt.post.Posted() {
+				deletes = append(deletes, w.deleteRequest(th.ID))
+				lt.post.Reset()
+			}
+			continue
+		}
 		if lt.post.Due(fp, now) {
 			posts = append(posts, req)
 		}
 	}
-	for id := range w.live {
+	for id, lt := range w.live {
 		if !seen[id] {
-			deletes = append(deletes, w.deleteRequest(id))
+			if lt.post.Posted() {
+				deletes = append(deletes, w.deleteRequest(id))
+			}
 			delete(w.live, id)
 		}
 	}
@@ -80,8 +89,10 @@ func (w *watcher) scope(now time.Time) readScope {
 
 func (w *watcher) dropAll() []producer.DeleteRequest {
 	var out []producer.DeleteRequest
-	for id := range w.live {
-		out = append(out, w.deleteRequest(id))
+	for id, lt := range w.live {
+		if lt.post.Posted() {
+			out = append(out, w.deleteRequest(id))
+		}
 		delete(w.live, id)
 	}
 	return out
