@@ -40,8 +40,10 @@ SELECT m.message_id, m.thread_id, m.created_at,
   COALESCE(json_extract(t.payload_json, '$.worktreePath'), `
 
 const queryPromptsTail = `, '')
-FROM orchestration_v2_projection_messages m
-LEFT JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
+FROM (SELECT thread_id FROM orchestration_v2_projection_threads) ids
+CROSS JOIN orchestration_v2_projection_messages m
+  ON m.thread_id = ids.thread_id AND m.created_at >= ?1
+CROSS JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
 WHERE m.role = 'user' AND m.streaming = 0
   AND json_extract(m.payload_json, '$.createdBy') = 'user'
   AND json_extract(t.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
@@ -56,13 +58,16 @@ func (r *storeReader) prompts(ctx context.Context, home string, after replyCurso
 	if _, ok := dbModTime(path); !ok {
 		return nil, errNoDatabase
 	}
+	if r.path != "" && r.path != path {
+		return nil, nil
+	}
 	db, err := r.handle(ctx, path)
 	if err != nil {
 		return nil, err
 	}
 	root := "NULL"
 	var n int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'projection_projects'`).Scan(&n); err != nil {
+	if err := scanOne(ctx, db, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'projection_projects'`, nil, &n); err != nil {
 		r.Close()
 		return nil, err
 	}
@@ -118,7 +123,7 @@ func (d *daemon) sendReplies(ctx context.Context) {
 	d.nextReplies = now.Add(replyPollInterval)
 	cur := d.loadReplyCursor()
 	for range replyMaxBatches {
-		batch, err := d.prompts.prompts(ctx, d.cfg.T3Home, cur, producer.RepliesPerRequest)
+		batch, err := d.store.prompts(ctx, d.cfg.T3Home, cur, producer.RepliesPerRequest)
 		if err != nil {
 			replyFailLog.Warn(slog.Default(), "t3_prompts", "reading T3 prompts failed", "err", err)
 			d.nextReplies = now.Add(replyRetryAfter)

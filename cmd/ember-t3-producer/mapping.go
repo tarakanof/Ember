@@ -11,6 +11,14 @@ func mapThread(th thread) (state, message string, reportable bool) {
 	if th.Archived {
 		return "", "", false
 	}
+	if th.SideChat {
+		th.SideChat = false
+		state, message, reportable = mapThread(th)
+		if state != "done" && state != "error" {
+			return "", "", false
+		}
+		return state, message, reportable
+	}
 	if th.PendingKind != "" && th.PendingKind != "auth_refresh" && !softPendingWhileRunning(th) {
 		return "waiting", pendingMessage(th.PendingKind), true
 	}

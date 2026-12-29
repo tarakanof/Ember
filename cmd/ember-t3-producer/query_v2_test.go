@@ -123,7 +123,34 @@ func TestQueryV2WaitingCards(t *testing.T) {
 	f.run("si-r", "soft-input", 1, "running", "", `{}`)
 	f.request("si-q", "soft-input", "user_input", "2026-11-01T10:02:00.000Z", `{"responseCapability":{"type":"message"}}`)
 
-	got := f.read(t, 81)
+	f.thread("link-moved-on", `{}`)
+	f.run("lm-r1", "link-moved-on", 1, "completed", "2026-11-01T10:02:00.000Z", `{}`)
+	f.item("lm-i", "link-moved-on", "lm-r1", "n1", "link_request", "waiting", "2026-11-01T10:01:30.000Z", `{}`)
+	f.run("lm-r2", "link-moved-on", 2, "completed", done, `{}`)
+
+	f.thread("link-older-asks", `{}`)
+	f.run("lo-r1", "link-older-asks", 1, "completed", "2026-11-01T10:01:30.000Z", `{}`)
+	f.item("lo-old", "link-older-asks", "lo-r1", "n1", "link_request", "waiting", "2026-11-01T10:03:00.000Z", `{}`)
+	f.item("lo-new", "link-older-asks", "lo-r1", "n1", "link_request", "waiting", "2026-11-01T10:04:00.000Z", `{"startedAt":"2026-11-01T10:01:10.000Z"}`)
+	f.run("lo-r2", "link-older-asks", 2, "completed", done, `{}`)
+
+	f.thread("link-scheduled-msg", `{}`)
+	f.run("ls-r", "link-scheduled-msg", 1, "completed", "2026-11-01T10:02:00.000Z", `{}`)
+	f.item("ls-i", "link-scheduled-msg", "ls-r", "n1", "link_request", "waiting", "2026-11-01T10:04:00.000Z", `{}`)
+	f.message("ls-m", "link-scheduled-msg", "ls-r", "user", "2026-11-01T10:06:00.000Z", `{"createdBy":"user","scheduledTaskId":"s","text":"check"}`)
+
+	needs := `[{"taskId":"login","kind":"command","needsUserAction":true,"needsUserActionAt":"2026-11-01T10:07:00.000Z"}]`
+	f.thread("needs-user", `{}`)
+	f.run("nu-r", "needs-user", 1, "completed", done, `{}`)
+	f.roster("nu-pt", "needs-user", needs)
+	f.thread("needs-user-running", `{}`)
+	f.run("nr-r", "needs-user-running", 1, "running", "", `{}`)
+	f.roster("nr-pt", "needs-user-running", needs)
+	f.thread("needs-user-other-pt", `{"activeProviderThreadId":"elsewhere"}`)
+	f.run("no-r", "needs-user-other-pt", 1, "completed", done, `{}`)
+	f.roster("no-pt", "needs-user-other-pt", needs)
+
+	got := f.read(t, 185)
 	want := map[string]struct {
 		pending, stamp string
 		m              mapped
@@ -139,6 +166,12 @@ func TestQueryV2WaitingCards(t *testing.T) {
 		"card-vs-newer-input": {"user_input", "10:04:00", mapped{"waiting", "needs input", true}},
 		"card-vs-auth":        {"", "", mapped{"running", "", true}},
 		"soft-input":          {"user_input", "", mapped{"waiting", "needs input", true}},
+		"link-moved-on":       {"", "", mapped{"done", "", true}},
+		"link-older-asks":     {"user_input", "", mapped{"waiting", "needs input", true}},
+		"link-scheduled-msg":  {"user_input", "10:04:00", mapped{"waiting", "needs input", true}},
+		"needs-user":          {"user_input", "10:07:00", mapped{"waiting", "needs input", true}},
+		"needs-user-running":  {"", "", mapped{"running", "", true}},
+		"needs-user-other-pt": {"", "", mapped{"done", "", true}},
 	}
 	for id, w := range want {
 		th, ok := got[id]
@@ -194,10 +227,21 @@ func TestQueryV2PresentedRun(t *testing.T) {
 	f.thread("side", `{"lineage":{"sideChat":true}}`)
 	f.run("side-r", "side", 1, "running", "", `{}`)
 
-	got := f.read(t, 81)
-	if _, ok := got["side"]; ok {
-		t.Error("side chats must not be read")
-	}
+	f.thread("side-done", `{"lineage":{"sideChat":true}}`)
+	f.run("sdn-r", "side-done", 1, "completed", done, `{}`)
+	f.thread("side-failed", `{"lineage":{"sideChat":true}}`)
+	f.run("sfd-r", "side-failed", 1, "failed", done, `{}`)
+	f.thread("workflow-step", `{"lineage":{"workflowStep":true}}`)
+	f.run("wst-r", "workflow-step", 1, "running", "", `{}`)
+
+	f.thread("outlived", `{}`)
+	f.run("ol-r1", "outlived", 1, "failed", done, `{}`)
+	f.run("ol-r2", "outlived", 2, "cancelled", "2026-11-01T10:03:00.000Z", `{}`)
+	f.thread("not-outlived", `{}`)
+	f.run("no-r1", "not-outlived", 1, "failed", "2026-11-01T10:02:00.000Z", `{}`)
+	f.run("no-r2", "not-outlived", 2, "cancelled", done, `{}`)
+
+	got := f.read(t, 185)
 	want := map[string]mapped{
 		"silent-done":    {"done", "", true},
 		"silent-running": {"done", "", true},
@@ -205,6 +249,12 @@ func TestQueryV2PresentedRun(t *testing.T) {
 		"user-compact":   {"running", "", true},
 		"usage-limit":    {"error", "usage limit reached", true},
 		"other-failure":  {"", "", false},
+		"side":           {"", "", false},
+		"side-done":      {"done", "", true},
+		"side-failed":    {"error", "failed", true},
+		"outlived":       {"error", "failed", true},
+		"not-outlived":   {"", "", false},
+		"workflow-step":  {"", "", false},
 	}
 	for id, w := range want {
 		if m := mappedOf(got[id]); m != w {
@@ -237,6 +287,44 @@ func TestQueryV2CompletionHolds(t *testing.T) {
 	f.item("dd-i", "dyn-dup", "dyn-dup-r", "n", "dynamic_tool", "running", done, `{"nativeItemRef":{"nativeId":"native-1"}}`)
 	completed("pr-open", `{"pullRequests":[{"number":1,"source":"manual","watch":{}}]}`)
 	completed("pr-merged", `{"pullRequests":[{"number":2,"source":"manual","watch":{},"snapshot":{"state":"merged"}}]}`)
+
+	completed("pr-checked", `{"pullRequests":[{"number":3,"source":"manual","watch":{"checksPending":false},"snapshot":{"state":"open"}}]}`)
+	completed("pr-checked-merging", `{"pullRequests":[{"number":4,"source":"manual","watch":{"checksPending":false,"until":"merged"}}]}`)
+	completed("pr-checking", `{"pullRequests":[{"number":5,"source":"manual","watch":{"checksPending":true}}]}`)
+	completed("pr-checked-merged", `{"pullRequests":[{"number":6,"source":"manual","watch":{"checksPending":false},"snapshot":{"state":"merged"}}]}`)
+
+	delegation := func(id, delivery string) {
+		f.thread(id, `{}`)
+		f.run(id+"-r", id, 1, "completed", done, `{"delegatedCompletion":{"disposition":"open","delivery":{"messageId":"m"}}}`)
+		f.stmts = append(f.stmts, `INSERT INTO orchestration_v2_projection_subagents (subagent_id, thread_id, run_id, parent_node_id, provider, origin, status, updated_at, payload_json, completion_delivery_state) VALUES ('`+id+`-s', '`+id+`', '`+id+`-r', 'n', 'codex', 'app_owned', 'completed', '`+done+`', '{}', '`+delivery+`')`)
+	}
+	delegation("owed", "pending")
+	delegation("owed-delivered", "delivered")
+	completed("app-task-dup", `{}`)
+	f.roster("atd-pt", "app-task-dup", `[{"taskId":"task-1","kind":"command"}]`)
+	f.item("atd-i", "app-task-dup", "app-task-dup-r", "n", "subagent", "running", done, `{"origin":"app_owned","subagentId":"task-1","nativeItemRef":{"nativeId":"other"}}`)
+	completed("stop-cancelled", `{}`)
+	f.item("sc-i", "stop-cancelled", "stop-cancelled-r", "n", "run_interrupt_request", "cancelled", done, `{}`)
+
+	scheduled := func(id, extra string) {
+		f.thread(id, `{}`)
+		f.run(id+"-r", id, 1, "completed", done, `{"userMessageId":"`+id+`-m"`+extra+`}`)
+		f.message(id+"-m", id, id+"-r", "user", "2026-11-01T10:04:00.000Z", `{"text":"check","scheduledTaskId":"s1"}`)
+		f.message(id+"-blank", id, id+"-r", "assistant", "2026-11-01T10:04:30.000Z", `{"text":" \n"}`)
+	}
+	scheduled("quiet", "")
+	scheduled("quiet-tool", "")
+	f.item("qt-i", "quiet-tool", "quiet-tool-r", "n", "dynamic_tool", "completed", done, `{"toolName":"send_to_user","output":{"sentMessage":"hi"}}`)
+	scheduled("quiet-said", "")
+	f.message("qs-said", "quiet-said", "quiet-said-r", "assistant", "2026-11-01T10:04:40.000Z", `{"text":"found one"}`)
+	scheduled("quiet-held", "")
+	f.roster("qh-pt", "quiet-held", `[{"taskId":"b","kind":"background_task"}]`)
+	scheduled("scheduled-output", `,"output":{"ok":true}`)
+
+	completed("delegated-done", `{"delegatedFrom":{"environmentId":"e","threadId":"t"}}`)
+	completed("delegated-null", `{"delegatedFrom":null}`)
+	f.thread("delegated-failed", `{"delegatedFrom":{"environmentId":"e","threadId":"t"}}`)
+	f.run("df-r", "delegated-failed", 1, "failed", done, `{}`)
 
 	wake := func(id, payload, kind string) {
 		f.thread(id, payload)
@@ -271,7 +359,7 @@ func TestQueryV2CompletionHolds(t *testing.T) {
 	f.run("sfh-r", "settled-failed-held", 1, "failed", done, `{}`)
 	f.roster("sfh-pt", "settled-failed-held", `[{"taskId":"s","kind":"background_task"}]`)
 
-	got := f.read(t, 81)
+	got := f.read(t, 185)
 	running, finished, hidden := mapped{"running", "", true}, mapped{"done", "", true}, mapped{"", "", false}
 	want := map[string]mapped{
 		"monitor":             finished,
@@ -281,7 +369,23 @@ func TestQueryV2CompletionHolds(t *testing.T) {
 		"dyn-item":            running,
 		"dyn-dup":             finished,
 		"pr-open":             running,
-		"pr-merged":           finished,
+		"pr-merged":           running,
+		"pr-checked":          finished,
+		"pr-checked-merging":  running,
+		"pr-checking":         running,
+		"pr-checked-merged":   running,
+		"owed":                running,
+		"owed-delivered":      finished,
+		"app-task-dup":        finished,
+		"stop-cancelled":      finished,
+		"quiet":               hidden,
+		"quiet-tool":          finished,
+		"quiet-said":          finished,
+		"quiet-held":          running,
+		"scheduled-output":    finished,
+		"delegated-done":      hidden,
+		"delegated-failed":    hidden,
+		"delegated-null":      finished,
 		"wake-monitor":        running,
 		"wake-dup":            finished,
 		"wake-settled":        hidden,
@@ -332,7 +436,29 @@ func TestQueryV2SubagentApprovalReachesTopLevel(t *testing.T) {
 	f.request("own-q", "own-input", "user_input", "2026-11-01T10:01:00.000Z", `{}`)
 	child("own-kid", "own-input", "mcp", "running", "command", 6)
 
-	got := f.read(t, 81)
+	kid := func(id, parentID, lineage string) {
+		f.thread(id, `{"lineage":{`+lineage+`,"parentThreadId":"`+parentID+`"},"creationSource":"mcp"}`)
+		f.run(id+"-r", id, 1, "completed", done, `{}`)
+	}
+	sub, needs := `"relationshipToParent":"subagent"`, `[{"taskId":"login","kind":"command","needsUserAction":true}]`
+	parent("link-top")
+	kid("link-kid", "link-top", sub)
+	f.item("lk-i", "link-kid", "link-kid-r", "n", "link_request", "waiting", "2026-11-01T10:06:00.000Z", `{}`)
+	parent("need-top")
+	kid("need-kid", "need-top", sub)
+	f.roster("nk-pt", "need-kid", needs)
+	parent("side-top")
+	kid("side-kid", "side-top", `"sideChat":true`)
+	f.roster("sk-pt", "side-kid", needs)
+	parent("side-link-top")
+	kid("side-link-kid", "side-link-top", `"sideChat":true`)
+	f.item("slk-i", "side-link-kid", "side-link-kid-r", "n", "link_request", "waiting", "2026-11-01T10:06:00.000Z", `{}`)
+	parent("outlive-top")
+	kid("outlive-kid", "outlive-top", sub)
+	f.request("ok-q", "outlive-kid", "command", "2026-11-01T10:06:00.000Z", `{}`)
+	f.roster("ok-pt", "outlive-kid", `[{"taskId":"a","kind":"subagent"}]`)
+
+	got := f.read(t, 185)
 	for _, id := range []string{"kid", "grandkid", "native-kid"} {
 		if _, ok := got[id]; ok {
 			t.Errorf("%s: subagent threads must not be read", id)
@@ -348,6 +474,12 @@ func TestQueryV2SubagentApprovalReachesTopLevel(t *testing.T) {
 		"input-top":  {"", mapped{"done", "", true}},
 		"auth-top":   {"command", mapped{"waiting", "approve command", true}},
 		"own-input":  {"user_input", mapped{"waiting", "needs input", true}},
+
+		"link-top":      {"user_input", mapped{"waiting", "needs input", true}},
+		"need-top":      {"user_input", mapped{"waiting", "needs input", true}},
+		"side-top":      {"user_input", mapped{"waiting", "needs input", true}},
+		"side-link-top": {"", mapped{"done", "", true}},
+		"outlive-top":   {"command", mapped{"waiting", "approve command", true}},
 	}
 	for id, w := range want {
 		if got[id].PendingKind != w.pending {
@@ -367,7 +499,7 @@ func TestQueryV2FollowsAwarenessMigration(t *testing.T) {
 	f.thread("monitor", `{}`)
 	f.run("mon-r", "monitor", 1, "completed", done, `{}`)
 	f.roster("mon-pt", "monitor", `[{"taskId":"m","kind":"monitor"}]`)
-	for mig, want := range map[int][2]string{67: {"running", "running"}, 68: {"waiting", "done"}} {
+	for mig, want := range map[int][2]string{74: {"running", "running"}, 75: {"waiting", "done"}} {
 		got := f.read(t, mig)
 		if s := mappedOf(got["soft"]).state; s != want[0] {
 			t.Errorf("migration %d soft = %q, want %q", mig, s, want[0])

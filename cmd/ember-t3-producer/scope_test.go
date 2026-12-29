@@ -113,7 +113,7 @@ func TestScopedQueryReadsOnlyThreadsThatCanShow(t *testing.T) {
 	old("kept", `{}`)
 
 	home := t.TempDir()
-	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (81, 'x')`}, f.stmts...)...)
+	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (185, 'x')`}, f.stmts...)...)
 	full, err := readSnapshot(context.Background(), home)
 	if err != nil {
 		t.Fatal(err)
@@ -121,18 +121,18 @@ func TestScopedQueryReadsOnlyThreadsThatCanShow(t *testing.T) {
 	checkScopedMatchesFull(t, home, full)
 
 	got := scopedRead(t, home, readScope{since: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC), keep: []string{"kept", "kept-pr", "kept-roster"}})
-	for _, id := range []string{"top", "kept", "kept-pr", "kept-roster", "touched-pr", "touched-roster", "held-item", "recent-done", "pending", "link", "running"} {
+	for _, id := range []string{"top", "kept", "kept-pr", "kept-roster", "touched-pr", "touched-roster", "untouched-roster", "held-item", "recent-done", "pending", "link", "running"} {
 		if _, ok := got[id]; !ok {
 			t.Errorf("%s missing from the scoped read", id)
 		}
 	}
-	for _, id := range []string{"old-done", "old-failed", "old-archived", "old-pr-merged", "old-pr-unkept", "untouched-roster", "sub", "side"} {
+	for _, id := range []string{"old-done", "old-failed", "old-archived", "old-pr-merged", "old-pr-unkept", "sub"} {
 		if _, ok := got[id]; ok {
 			t.Errorf("%s read although it cannot show", id)
 		}
 	}
 	running := mapped{"running", "", true}
-	for _, id := range []string{"kept-pr", "kept-roster", "touched-pr", "touched-roster", "held-item"} {
+	for _, id := range []string{"kept-pr", "kept-roster", "touched-pr", "touched-roster", "untouched-roster", "held-item"} {
 		if m := mappedOf(got[id]); m != running {
 			t.Errorf("%s = %+v, want running", id, m)
 		}
@@ -152,7 +152,7 @@ func TestStoreReaderSkipsAnUnchangedDatabaseAndSeesEveryCommit(t *testing.T) {
 	var f v2Fixture
 	f.thread("t", `{}`)
 	f.run("t-r", "t", 1, "running", "", `{}`)
-	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (81, 'x')`}, f.stmts...)...)
+	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (185, 'x')`}, f.stmts...)...)
 	w, err := sql.Open("sqlite", filepath.Join(home, "userdata", "statev2.sqlite"))
 	if err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func seedScale(t *testing.T, home string, settled int) {
 	gen := fmt.Sprintf(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < %d) `, settled)
 	id := `printf('settled-%05d', i)`
 	makeDB(t, home, "statev2.sqlite", "schema_v2.sql",
-		`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (81, 'x')`,
+		`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (185, 'x')`,
 		gen+`INSERT INTO orchestration_v2_projection_threads (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode, created_at, updated_at, payload_json, provider_instance_id)
 		 SELECT `+id+`, 'p', `+id+`, 'codex', 'full-access', 'default', '2026-01-01T10:00:00.000Z', '2026-01-02T10:00:00.000Z',
 		   '{"pullRequests":[{"number":1,"source":"manual","snapshot":{"state":"merged","title":"`+pad+`"}}],"worktreePath":"/w/' || `+id+` || '"}', 'codex' FROM n`,
@@ -318,7 +318,7 @@ func TestPollKeepsAThreadTheWatcherShowsAfterItsHoldEnds(t *testing.T) {
 	var f v2Fixture
 	f.thread("th-1", `{}`)
 	f.run("r1", "th-1", 1, "running", "", `{}`)
-	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (81, 'x')`}, f.stmts...)...)
+	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (185, 'x')`}, f.stmts...)...)
 	cfg := Config{Common: producer.Common{Source: "mbp"}, T3Home: home, StateDir: t.TempDir(), ActivityWindowSeconds: 300}
 	d := newDaemon(cfg, producer.NewClient(srv.URL, "tok", time.Second))
 	defer d.store.Close()
@@ -372,7 +372,7 @@ func TestPollFindsUntouchedHoldsOnTheFullRead(t *testing.T) {
 	f.run("held-r", "held", 1, "completed", done, `{}`)
 	f.thread("later", `{"pullRequests":[{"number":2,"source":"manual"}]}`)
 	f.run("later-r", "later", 1, "completed", done, `{}`)
-	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (81, 'x')`}, f.stmts...)...)
+	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (185, 'x')`}, f.stmts...)...)
 	cfg := Config{Common: producer.Common{Source: "mbp"}, T3Home: home, StateDir: t.TempDir(), ActivityWindowSeconds: 300}
 	d := newDaemon(cfg, producer.NewClient(srv.URL, "tok", time.Second))
 	defer d.store.Close()
