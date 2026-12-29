@@ -206,7 +206,7 @@ var midnightGaps = []struct {
 	date time.Time
 }{
 	{"America/Santiago", time.Date(2026, 9, 6, 0, 0, 0, 0, time.UTC)},
-	{"America/Havana", time.Date(2027, 3, 14, 0, 0, 0, 0, time.UTC)},
+	{"America/Havana", time.Date(2026, 3, 8, 0, 0, 0, 0, time.UTC)},
 }
 
 func TestDayClockStartsAMidnightlessDayAtItsFirstInstant(t *testing.T) {
