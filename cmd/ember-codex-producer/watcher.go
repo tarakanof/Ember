@@ -207,17 +207,14 @@ func (w *watcher) tickWith(acct codexAccount) (posts []producer.StatusRequest, d
 			ss.derived = derived{}
 		}
 		w.reads++
-		if lines, newOffset, err := readNewLines(path, ss.offset); err == nil {
-			seq := ss.derived.rateSeq
-			ss.derived.eraStarts = eraStarts
-			for _, ln := range lines {
-				ss.derived.foldEvent(ln, w.cfg.ContextPctEnabled, w.cfg.RatePctEnabled, w.cfg.ActivityTrailEnabled)
-			}
-			w.notePrompts(ss, lines)
-			ss.offset = newOffset
-			if ss.derived.rateSeq != seq {
-				w.bindSession(ss)
-			}
+		seq := ss.derived.rateSeq
+		ss.derived.eraStarts = eraStarts
+		ss.offset, _ = eachNewLine(path, ss.offset, func(ln []byte) {
+			ss.derived.foldEvent(ln, w.cfg.ContextPctEnabled, w.cfg.RatePctEnabled, w.cfg.ActivityTrailEnabled)
+			w.notePrompt(ss, ln)
+		})
+		if ss.derived.rateSeq != seq {
+			w.bindSession(ss)
 		}
 		ss.derived.expireWindows(now)
 		ss.lastModified = info.ModTime()

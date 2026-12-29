@@ -1,38 +1,52 @@
 package main
 
 import (
-	"bytes"
+	"bufio"
+	"errors"
 	"io"
 	"os"
 
 	"github.com/tarakanof/ember/internal/producer"
 )
 
-func readNewLines(path string, offset int64) ([][]byte, int64, error) {
+const lineBufferSize = 64 << 10
+
+func eachNewLine(path string, offset int64, fold func(line []byte)) (int64, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, offset, err
+		return offset, err
 	}
 	defer f.Close()
 	if _, err := f.Seek(offset, io.SeekStart); err != nil {
-		return nil, offset, err
+		return offset, err
 	}
-	data, err := io.ReadAll(f)
-	if err != nil {
-		return nil, offset, err
-	}
-	var lines [][]byte
-	newOffset := offset
+	return foldLines(f, offset, fold)
+}
+
+func foldLines(r io.Reader, offset int64, fold func(line []byte)) (int64, error) {
+	br := bufio.NewReaderSize(r, lineBufferSize)
+	var long []byte
 	for {
-		i := bytes.IndexByte(data, '\n')
-		if i < 0 {
-			break
+		chunk, err := br.ReadSlice('\n')
+		if errors.Is(err, bufio.ErrBufferFull) {
+			long = append(long, chunk...)
+			continue
 		}
-		lines = append(lines, append([]byte(nil), data[:i]...))
-		newOffset += int64(i + 1)
-		data = data[i+1:]
+		if errors.Is(err, io.EOF) {
+			return offset, nil
+		}
+		if err != nil {
+			return offset, err
+		}
+		line := chunk
+		if len(long) > 0 {
+			long = append(long, chunk...)
+			line = long
+		}
+		offset += int64(len(line))
+		fold(line[:len(line)-1])
+		long = long[:0]
 	}
-	return lines, newOffset, nil
 }
 
 func buildStatusRequest(cfg Config, uuid string, d derived) producer.StatusRequest {

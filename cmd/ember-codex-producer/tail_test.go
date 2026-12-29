@@ -1,12 +1,100 @@
 package main
 
 import (
+	"bytes"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
+	"slices"
+	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/tarakanof/ember/internal/producer"
 )
+
+func readNewLines(path string, offset int64) ([]string, int64, error) {
+	var lines []string
+	next, err := eachNewLine(path, offset, func(ln []byte) { lines = append(lines, string(ln)) })
+	return lines, next, err
+}
+
+func TestFoldLinesMatchesSplitAcrossBufferEdges(t *testing.T) {
+	var want []string
+	for _, n := range []int{0, 1, lineBufferSize - 2, lineBufferSize - 1, lineBufferSize, lineBufferSize + 1, 3, 3*lineBufferSize + 7, 0, 5} {
+		want = append(want, strings.Repeat(string(rune('a'+len(want))), n))
+	}
+	body := strings.Join(want, "\n") + "\n"
+	var got []string
+	off, err := foldLines(strings.NewReader(body+strings.Repeat("p", lineBufferSize+9)), 100, func(ln []byte) { got = append(got, string(ln)) })
+	if err != nil || off != int64(100+len(body)) {
+		t.Fatalf("offset = %d, err = %v, want %d: a partial last line must stay unread", off, err, 100+len(body))
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("%d lines differ from the %d written", len(got), len(want))
+	}
+}
+
+func TestStreamedRolloutFoldsLikeWholeLines(t *testing.T) {
+	for _, name := range []string{"rollout-paginated-0.160.jsonl", "rollout-tui-0.163.jsonl"} {
+		raw, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		big := `{"timestamp":"2026-10-01T00:00:00Z","type":"response_item","payload":{"text":"` + strings.Repeat("z", 3*lineBufferSize) + `"}}` + "\n"
+		body := append([]byte(big), raw...)
+		body = append(body, big...)
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var want, got derived
+		for _, ln := range bytes.Split(bytes.TrimSuffix(body, []byte("\n")), []byte("\n")) {
+			want.foldEvent(bytes.Clone(ln), true, true, true)
+		}
+		if _, err := eachNewLine(path, 0, func(ln []byte) {
+			got.foldEvent(ln, true, true, true)
+			clear(ln)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if want.state == "" || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: streamed state = %+v, want %+v", name, got, want)
+		}
+	}
+}
+
+func TestFoldLinesKeepsProgressOnAReadError(t *testing.T) {
+	boom := errors.New("boom")
+	n := 0
+	off, err := foldLines(io.MultiReader(strings.NewReader("one\ntwo\npar"), iotest.ErrReader(boom)), 0, func([]byte) { n++ })
+	if !errors.Is(err, boom) || n != 2 || off != 8 {
+		t.Fatalf("lines = %d, offset = %d, err = %v; want 2, 8, boom so no line folds twice", n, off, err)
+	}
+}
+
+func TestEachNewLineMemoryFollowsTheLongestLine(t *testing.T) {
+	const size, longest = 50 << 20, 1 << 20
+	path := filepath.Join(t.TempDir(), "r.jsonl")
+	chunk := append(bytes.Repeat(append(bytes.Repeat([]byte("x"), 1023), '\n'), 1024), append(bytes.Repeat([]byte("y"), longest-1), '\n')...)
+	if err := os.WriteFile(path, bytes.Repeat(chunk, size/len(chunk)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	lines := 0
+	off, err := eachNewLine(path, 0, func([]byte) { lines++ })
+	runtime.ReadMemStats(&after)
+	if err != nil || off != size || lines != 25*1025 {
+		t.Fatalf("offset = %d, lines = %d, err = %v", off, lines, err)
+	}
+	if got := after.TotalAlloc - before.TotalAlloc; got > longest+5<<20 {
+		t.Fatalf("reading %d MB allocated %d KB", size>>20, got>>10)
+	}
+}
 
 func TestReadNewLines_AdvancesAndSkipsPartial(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "r.jsonl")
@@ -17,7 +105,7 @@ func TestReadNewLines_AdvancesAndSkipsPartial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lines) != 2 || string(lines[0]) != "line1" || string(lines[1]) != "line2" {
+	if len(lines) != 2 || lines[0] != "line1" || lines[1] != "line2" {
 		t.Fatalf("lines = %v", lines)
 	}
 	if off != 12 {
@@ -30,7 +118,7 @@ func TestReadNewLines_AdvancesAndSkipsPartial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lines) != 1 || string(lines[0]) != "partial-rest" {
+	if len(lines) != 1 || lines[0] != "partial-rest" {
 		t.Fatalf("second read lines = %v", lines)
 	}
 	if off2 != 25 {
