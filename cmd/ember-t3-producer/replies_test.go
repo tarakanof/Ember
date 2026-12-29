@@ -79,7 +79,6 @@ func newReplyDaemon(t *testing.T, home string, srv *replyServer, now time.Time) 
 	d.alive = func(string) bool { return true }
 	d.now = func() time.Time { return now }
 	t.Cleanup(d.store.Close)
-	t.Cleanup(d.prompts.Close)
 	return d
 }
 

@@ -1,210 +1,458 @@
--- Subset of T3 Code v0.1.9 <T3CODE_HOME>/userdata/statev2.sqlite (migrations 55-81),
--- transcribed from apps/server/src/persistence/Migrations/055_OrchestrationV2.ts, its
--- OrchestrationV2/*.ts steps, 060, 062 and 068-081: the tables ember-t3-producer reads and every index on them.
--- 063-067 add nothing to these tables (063 drops V1 projections, 064 and 066 rewrite payload_json
--- and events, 065 indexes provider_turns, 067 adds scheduled-task webhook tables); 069, 074 and 081
--- add the message search index and its triggers, left out here, and 081 the search_text column.
-CREATE TABLE effect_sql_migrations (
-  migration_id INTEGER PRIMARY KEY NOT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+-- Subset of T3 Code v0.1.18 <T3CODE_HOME>/userdata/statev2.sqlite (migration 185): the tables
+-- ember-t3-producer reads and every index on them. Schema up to migration 164 is dumped from a
+-- v0.1.17 database, 168-184 transcribed from apps/server/src/persistence/Migrations. Left out:
+-- triggers, the message search tables and messages_deferred_command_idx (raw control characters).
+CREATE TABLE "effect_sql_migrations" (
+  migration_id integer PRIMARY KEY NOT NULL,
+  created_at datetime NOT NULL DEFAULT current_timestamp,
   name VARCHAR(255) NOT NULL
 );
-CREATE TABLE orchestration_v2_projection_threads (
-  thread_id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL,
-  title TEXT NOT NULL,
-  default_provider TEXT NOT NULL,
-  runtime_mode TEXT NOT NULL,
-  interaction_mode TEXT NOT NULL,
-  active_provider_thread_id TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  archived_at TEXT,
-  deleted_at TEXT,
-  payload_json TEXT NOT NULL,
-  provider_instance_id TEXT
-);
-CREATE TABLE orchestration_v2_projection_runs (
-  run_id TEXT PRIMARY KEY,
-  thread_id TEXT NOT NULL,
-  ordinal INTEGER NOT NULL,
-  provider TEXT NOT NULL,
-  provider_thread_id TEXT,
-  status TEXT NOT NULL,
-  requested_at TEXT NOT NULL,
-  completed_at TEXT,
-  payload_json TEXT NOT NULL,
-  provider_instance_id TEXT
-);
-CREATE TABLE orchestration_v2_projection_provider_sessions (
-  provider_session_id TEXT PRIMARY KEY,
-  thread_id TEXT,
-  provider TEXT NOT NULL,
-  status TEXT NOT NULL,
-  model TEXT,
-  updated_at TEXT NOT NULL,
-  payload_json TEXT NOT NULL,
-  driver TEXT,
-  provider_instance_id TEXT
-);
-CREATE TABLE orchestration_v2_projection_provider_session_bindings (
-  provider_session_id TEXT NOT NULL,
-  thread_id TEXT NOT NULL,
-  PRIMARY KEY (provider_session_id, thread_id)
-);
-CREATE TABLE orchestration_v2_projection_provider_threads (
-  provider_thread_id TEXT PRIMARY KEY,
-  thread_id TEXT,
-  owner_node_id TEXT,
-  provider TEXT NOT NULL,
-  provider_session_id TEXT,
-  status TEXT NOT NULL,
-  first_run_ordinal INTEGER,
-  last_run_ordinal INTEGER,
-  updated_at TEXT NOT NULL,
-  payload_json TEXT NOT NULL,
-  driver TEXT,
-  provider_instance_id TEXT
-);
-CREATE TABLE orchestration_v2_projection_turn_items (
-  turn_item_id TEXT PRIMARY KEY,
-  thread_id TEXT NOT NULL,
-  run_id TEXT,
-  node_id TEXT,
-  provider_thread_id TEXT,
-  provider_turn_id TEXT,
-  parent_item_id TEXT,
-  ordinal INTEGER NOT NULL,
-  type TEXT NOT NULL,
-  status TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  payload_json TEXT NOT NULL
-);
-CREATE TABLE orchestration_v2_projection_runtime_requests (
-  runtime_request_id TEXT PRIMARY KEY,
-  thread_id TEXT NOT NULL,
-  node_id TEXT NOT NULL,
-  provider_turn_id TEXT,
-  kind TEXT NOT NULL,
-  status TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  resolved_at TEXT,
-  payload_json TEXT NOT NULL
-);
-CREATE INDEX orchestration_v2_projection_threads_project_updated_idx
-  ON orchestration_v2_projection_threads(project_id, updated_at);
-CREATE UNIQUE INDEX orchestration_v2_projection_runs_thread_ordinal_idx
-  ON orchestration_v2_projection_runs(thread_id, ordinal);
-CREATE INDEX orchestration_v2_projection_runs_provider_thread_idx
-  ON orchestration_v2_projection_runs(provider_thread_id);
-CREATE INDEX orchestration_v2_projection_runs_thread_status_idx
-  ON orchestration_v2_projection_runs(thread_id, status);
-CREATE INDEX orchestration_v2_projection_provider_sessions_thread_idx
-  ON orchestration_v2_projection_provider_sessions(thread_id);
-CREATE INDEX orchestration_v2_projection_provider_sessions_provider_status_idx
-  ON orchestration_v2_projection_provider_sessions(provider, status);
-CREATE INDEX orchestration_v2_projection_provider_threads_thread_idx
-  ON orchestration_v2_projection_provider_threads(thread_id);
-CREATE INDEX orchestration_v2_projection_provider_threads_session_idx
-  ON orchestration_v2_projection_provider_threads(provider_session_id);
-CREATE INDEX orchestration_v2_projection_provider_threads_owner_idx
-  ON orchestration_v2_projection_provider_threads(owner_node_id);
-CREATE INDEX orchestration_v2_projection_runtime_requests_thread_status_idx
-  ON orchestration_v2_projection_runtime_requests(thread_id, status);
-CREATE INDEX orchestration_v2_projection_runtime_requests_provider_turn_idx
-  ON orchestration_v2_projection_runtime_requests(provider_turn_id);
-CREATE INDEX orchestration_v2_projection_turn_items_thread_ordinal_idx
-  ON orchestration_v2_projection_turn_items(thread_id, ordinal, turn_item_id);
-CREATE INDEX orchestration_v2_projection_turn_items_run_ordinal_idx
-  ON orchestration_v2_projection_turn_items(run_id, ordinal);
-CREATE INDEX orchestration_v2_projection_turn_items_node_ordinal_idx
-  ON orchestration_v2_projection_turn_items(node_id, ordinal);
-CREATE INDEX orchestration_v2_projection_turn_items_provider_turn_idx
-  ON orchestration_v2_projection_turn_items(provider_turn_id);
-CREATE INDEX orchestration_v2_projection_provider_sessions_instance_status_idx
-  ON orchestration_v2_projection_provider_sessions(provider_instance_id, status);
-CREATE INDEX orchestration_v2_projection_provider_threads_instance_status_idx
-  ON orchestration_v2_projection_provider_threads(provider_instance_id, status);
-CREATE INDEX orchestration_v2_projection_provider_session_bindings_thread_idx
-  ON orchestration_v2_projection_provider_session_bindings(thread_id);
-CREATE INDEX orchestration_v2_projection_runs_recovery_idx
-  ON orchestration_v2_projection_runs(status, thread_id)
-  WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting');
-CREATE INDEX orchestration_v2_projection_requests_recovery_idx
-  ON orchestration_v2_projection_runtime_requests(thread_id)
-  WHERE status = 'pending';
-CREATE INDEX orchestration_v2_projection_turn_items_recovery_idx
-  ON orchestration_v2_projection_turn_items(thread_id)
-  WHERE type IN ('command_execution', 'dynamic_tool', 'subagent')
-    AND status IN ('pending', 'running', 'waiting');
-CREATE INDEX orchestration_v2_projection_turn_items_thread_run_idx
-  ON orchestration_v2_projection_turn_items(thread_id, run_id);
-CREATE INDEX orchestration_v2_projection_turn_items_shell_pending_idx
-  ON orchestration_v2_projection_turn_items(thread_id, run_id)
-  WHERE type IN ('command_execution', 'dynamic_tool', 'subagent')
-    AND status NOT IN ('completed', 'interrupted', 'failed', 'cancelled');
-CREATE INDEX orchestration_v2_projection_turn_items_user_message_idx
-  ON orchestration_v2_projection_turn_items(thread_id, ordinal, turn_item_id)
-  WHERE type = 'user_message';
-CREATE INDEX orchestration_v2_projection_turn_items_failed_error_idx
-  ON orchestration_v2_projection_turn_items(thread_id, run_id, node_id, updated_at DESC, ordinal DESC, turn_item_id DESC)
-  WHERE type = 'error'
-    AND status = 'failed';
-CREATE INDEX orchestration_v2_projection_turn_items_stop_request_idx
-  ON orchestration_v2_projection_turn_items(thread_id, run_id)
-  WHERE type = 'run_interrupt_request';
-CREATE INDEX orchestration_v2_projection_turn_items_waiting_link_idx
-  ON orchestration_v2_projection_turn_items(thread_id, updated_at DESC, turn_item_id DESC)
-  WHERE type = 'link_request' AND status = 'waiting';
-CREATE INDEX orchestration_v2_projection_turn_items_active_ordinal_idx
-  ON orchestration_v2_projection_turn_items(thread_id, ordinal, turn_item_id)
-  WHERE status IN ('pending', 'running', 'waiting');
-CREATE INDEX orchestration_v2_projection_turn_items_active_run_idx
-  ON orchestration_v2_projection_turn_items(thread_id, run_id)
-  WHERE status IN ('pending', 'running', 'waiting');
-CREATE INDEX orchestration_v2_projection_threads_subagent_result_idx
-  ON orchestration_v2_projection_threads(
-    thread_id, json_extract(payload_json, '$.lineage.parentThreadId')
-  )
-  WHERE CASE WHEN json_valid(payload_json) THEN
-    json_extract(payload_json, '$.lineage.relationshipToParent') = 'subagent'
-    AND json_extract(payload_json, '$.lineage.parentThreadId') IS NOT NULL
-    AND json_extract(payload_json, '$.forkedFrom.type') = 'node'
-    ELSE 0 END;
-CREATE INDEX orchestration_v2_projection_runs_delegated_delivery_idx
-  ON orchestration_v2_projection_runs(thread_id)
-  WHERE CASE WHEN json_valid(payload_json)
-    THEN json_type(payload_json, '$.delegatedCompletion.delivery') = 'object'
-    ELSE 0 END;
--- Read for day clock replies (#730) and the shell's silent and wake runs; copied from a T3 Code
--- statev2.sqlite at migration 81.
-CREATE TABLE orchestration_v2_projection_messages (
-  message_id TEXT PRIMARY KEY,
-  thread_id TEXT NOT NULL,
-  run_id TEXT,
-  node_id TEXT,
-  role TEXT NOT NULL,
-  streaming INTEGER NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  payload_json TEXT NOT NULL,
-  search_text TEXT
-);
-CREATE INDEX orchestration_v2_projection_messages_node_idx
-  ON orchestration_v2_projection_messages(node_id);
-CREATE INDEX orchestration_v2_projection_messages_run_idx
-  ON orchestration_v2_projection_messages(run_id);
-CREATE INDEX orchestration_v2_projection_messages_thread_created_idx
-  ON orchestration_v2_projection_messages(thread_id, created_at, message_id);
-CREATE INDEX orchestration_v2_projection_messages_latest_user_idx
-  ON orchestration_v2_projection_messages(thread_id, updated_at DESC, message_id DESC)
-  WHERE role = 'user';
 CREATE TABLE projection_projects (
-  project_id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  workspace_root TEXT NOT NULL,
-  scripts_json TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  deleted_at TEXT
-);
+      project_id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      workspace_root TEXT NOT NULL,
+      scripts_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    , default_model_selection_json TEXT, default_thread_env_mode TEXT, favicon_path TEXT, auto_pull INTEGER NOT NULL DEFAULT 0, project_icon_json TEXT, pinned_at TEXT, archived_at TEXT, has_custom_title INTEGER NOT NULL DEFAULT 0, tracked_folders_json TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE orchestration_v2_projection_threads (
+      thread_id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      default_provider TEXT NOT NULL,
+      runtime_mode TEXT NOT NULL,
+      interaction_mode TEXT NOT NULL,
+      active_provider_thread_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      archived_at TEXT,
+      deleted_at TEXT,
+      payload_json TEXT NOT NULL
+    , provider_instance_id TEXT, fork_run_ids_json TEXT);
+CREATE TABLE orchestration_v2_projection_runs (
+      run_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      ordinal INTEGER NOT NULL,
+      provider TEXT NOT NULL,
+      provider_thread_id TEXT,
+      status TEXT NOT NULL,
+      requested_at TEXT NOT NULL,
+      completed_at TEXT,
+      payload_json TEXT NOT NULL
+    , provider_instance_id TEXT);
+CREATE TABLE orchestration_v2_projection_provider_sessions (
+      provider_session_id TEXT PRIMARY KEY,
+      thread_id TEXT,
+      provider TEXT NOT NULL,
+      status TEXT NOT NULL,
+      model TEXT,
+      updated_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    , driver TEXT, provider_instance_id TEXT);
+CREATE TABLE orchestration_v2_projection_provider_threads (
+      provider_thread_id TEXT PRIMARY KEY,
+      thread_id TEXT,
+      owner_node_id TEXT,
+      provider TEXT NOT NULL,
+      provider_session_id TEXT,
+      status TEXT NOT NULL,
+      first_run_ordinal INTEGER,
+      last_run_ordinal INTEGER,
+      updated_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    , driver TEXT, provider_instance_id TEXT);
+CREATE TABLE orchestration_v2_projection_runtime_requests (
+      runtime_request_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      node_id TEXT NOT NULL,
+      provider_turn_id TEXT,
+      kind TEXT NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      payload_json TEXT NOT NULL
+    );
+CREATE TABLE orchestration_v2_projection_messages (
+      message_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      run_id TEXT,
+      node_id TEXT,
+      role TEXT NOT NULL,
+      streaming INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    , search_text TEXT, cjk_bigrams TEXT);
+CREATE TABLE orchestration_v2_projection_turn_items (
+      turn_item_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      run_id TEXT,
+      node_id TEXT,
+      provider_thread_id TEXT,
+      provider_turn_id TEXT,
+      parent_item_id TEXT,
+      ordinal INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      status TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    , inline_work_output INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE orchestration_v2_projection_subagents (
+      subagent_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      run_id TEXT,
+      parent_node_id TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      provider_thread_id TEXT,
+      child_thread_id TEXT,
+      origin TEXT NOT NULL,
+      status TEXT NOT NULL,
+      started_at TEXT,
+      completed_at TEXT,
+      updated_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    , driver TEXT, provider_instance_id TEXT, completion_delivery_state TEXT);
+CREATE TABLE orchestration_v2_projection_provider_session_bindings (
+      provider_session_id TEXT NOT NULL,
+      thread_id TEXT NOT NULL,
+      PRIMARY KEY (provider_session_id, thread_id)
+    );
+CREATE INDEX idx_projection_projects_updated_at
+    ON projection_projects(updated_at)
+  ;
+CREATE INDEX idx_projection_projects_workspace_root_deleted_at
+    ON projection_projects(workspace_root, deleted_at)
+  ;
+CREATE INDEX orchestration_v2_projection_threads_project_updated_idx ON orchestration_v2_projection_threads(project_id, updated_at);
+CREATE UNIQUE INDEX orchestration_v2_projection_runs_thread_ordinal_idx ON orchestration_v2_projection_runs(thread_id, ordinal);
+CREATE INDEX orchestration_v2_projection_runs_provider_thread_idx ON orchestration_v2_projection_runs(provider_thread_id);
+CREATE INDEX orchestration_v2_projection_runs_thread_status_idx ON orchestration_v2_projection_runs(thread_id, status);
+CREATE INDEX orchestration_v2_projection_provider_sessions_thread_idx ON orchestration_v2_projection_provider_sessions(thread_id);
+CREATE INDEX orchestration_v2_projection_provider_sessions_provider_status_idx ON orchestration_v2_projection_provider_sessions(provider, status);
+CREATE INDEX orchestration_v2_projection_provider_threads_thread_idx ON orchestration_v2_projection_provider_threads(thread_id);
+CREATE INDEX orchestration_v2_projection_provider_threads_session_idx ON orchestration_v2_projection_provider_threads(provider_session_id);
+CREATE INDEX orchestration_v2_projection_provider_threads_owner_idx ON orchestration_v2_projection_provider_threads(owner_node_id);
+CREATE INDEX orchestration_v2_projection_runtime_requests_thread_status_idx ON orchestration_v2_projection_runtime_requests(thread_id, status);
+CREATE INDEX orchestration_v2_projection_runtime_requests_provider_turn_idx ON orchestration_v2_projection_runtime_requests(provider_turn_id);
+CREATE INDEX orchestration_v2_projection_messages_thread_created_idx ON orchestration_v2_projection_messages(thread_id, created_at, message_id);
+CREATE INDEX orchestration_v2_projection_messages_run_idx ON orchestration_v2_projection_messages(run_id);
+CREATE INDEX orchestration_v2_projection_messages_node_idx ON orchestration_v2_projection_messages(node_id);
+CREATE INDEX orchestration_v2_projection_turn_items_thread_ordinal_idx ON orchestration_v2_projection_turn_items(thread_id, ordinal, turn_item_id);
+CREATE INDEX orchestration_v2_projection_turn_items_run_ordinal_idx ON orchestration_v2_projection_turn_items(run_id, ordinal);
+CREATE INDEX orchestration_v2_projection_turn_items_node_ordinal_idx ON orchestration_v2_projection_turn_items(node_id, ordinal);
+CREATE INDEX orchestration_v2_projection_subagents_thread_idx ON orchestration_v2_projection_subagents(thread_id, started_at, subagent_id);
+CREATE INDEX orchestration_v2_projection_subagents_parent_node_idx ON orchestration_v2_projection_subagents(parent_node_id);
+CREATE INDEX orchestration_v2_projection_subagents_provider_thread_idx ON orchestration_v2_projection_subagents(provider_thread_id);
+CREATE INDEX orchestration_v2_projection_subagents_child_thread_idx ON orchestration_v2_projection_subagents(child_thread_id);
+CREATE INDEX orchestration_v2_projection_provider_sessions_instance_status_idx ON orchestration_v2_projection_provider_sessions(provider_instance_id, status);
+CREATE INDEX orchestration_v2_projection_provider_threads_instance_status_idx ON orchestration_v2_projection_provider_threads(provider_instance_id, status);
+CREATE INDEX orchestration_v2_projection_provider_session_bindings_thread_idx
+    ON orchestration_v2_projection_provider_session_bindings(thread_id)
+  ;
+CREATE INDEX orchestration_v2_projection_runs_recovery_idx
+    ON orchestration_v2_projection_runs(status, thread_id)
+    WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+  ;
+CREATE INDEX orchestration_v2_projection_requests_recovery_idx
+    ON orchestration_v2_projection_runtime_requests(thread_id)
+    WHERE status = 'pending'
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_recovery_idx
+    ON orchestration_v2_projection_turn_items(thread_id)
+    WHERE type IN ('command_execution', 'dynamic_tool', 'subagent')
+      AND status IN ('pending', 'running', 'waiting')
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_thread_run_idx
+    ON orchestration_v2_projection_turn_items(thread_id, run_id)
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_shell_pending_idx
+    ON orchestration_v2_projection_turn_items(thread_id, run_id)
+    WHERE type IN ('command_execution', 'dynamic_tool', 'subagent')
+      AND status NOT IN ('completed', 'interrupted', 'failed', 'cancelled')
+  ;
+CREATE INDEX orchestration_v2_projection_messages_latest_user_idx
+    ON orchestration_v2_projection_messages(thread_id, updated_at DESC, message_id DESC)
+    WHERE role = 'user'
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_user_message_idx
+    ON orchestration_v2_projection_turn_items(thread_id, ordinal, turn_item_id)
+    WHERE type = 'user_message'
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_failed_error_idx
+    ON orchestration_v2_projection_turn_items(
+      thread_id, run_id, node_id, updated_at DESC, ordinal DESC, turn_item_id DESC
+    )
+    WHERE type = 'error' AND status = 'failed'
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_stop_request_idx
+    ON orchestration_v2_projection_turn_items(thread_id, run_id)
+    WHERE type = 'run_interrupt_request'
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_waiting_link_idx
+    ON orchestration_v2_projection_turn_items(thread_id, updated_at DESC, turn_item_id DESC)
+    WHERE type = 'link_request' AND status = 'waiting'
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_active_ordinal_idx
+    ON orchestration_v2_projection_turn_items(thread_id, ordinal, turn_item_id)
+    WHERE status IN ('pending', 'running', 'waiting')
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_active_run_idx
+    ON orchestration_v2_projection_turn_items(thread_id, run_id)
+    WHERE status IN ('pending', 'running', 'waiting')
+  ;
+CREATE INDEX orchestration_v2_projection_subagents_settled_idx
+    ON orchestration_v2_projection_subagents(thread_id, status, completion_delivery_state, run_id)
+  ;
+CREATE INDEX orchestration_v2_projection_threads_subagent_result_idx
+    ON orchestration_v2_projection_threads(
+      thread_id, json_extract(payload_json, '$.lineage.parentThreadId')
+    )
+    WHERE CASE WHEN json_valid(payload_json) THEN
+      json_extract(payload_json, '$.lineage.relationshipToParent') = 'subagent'
+      AND json_extract(payload_json, '$.lineage.parentThreadId') IS NOT NULL
+      AND json_extract(payload_json, '$.forkedFrom.type') = 'node'
+      ELSE 0 END
+  ;
+CREATE INDEX orchestration_v2_projection_runs_delegated_delivery_idx
+    ON orchestration_v2_projection_runs(thread_id)
+    WHERE CASE WHEN json_valid(payload_json)
+      THEN json_type(payload_json, '$.delegatedCompletion.delivery') = 'object'
+      ELSE 0 END
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_conversation_idx
+    ON orchestration_v2_projection_turn_items(thread_id, ordinal, type, run_id)
+    WHERE type NOT IN (
+      'command_execution', 'reasoning', 'file_change', 'file_search', 'web_search', 'dynamic_tool'
+    )
+  ;
+CREATE INDEX orchestration_v2_projection_runs_last_executed_idx
+    ON orchestration_v2_projection_runs(
+      thread_id, (completed_at IS NULL) DESC, completed_at DESC, ordinal DESC, run_id DESC
+    )
+    WHERE status <> 'queued'
+      AND NOT (status = 'cancelled' AND json_extract(payload_json, '$.startedAt') IS NULL)
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_thread_type_idx
+    ON orchestration_v2_projection_turn_items(thread_id, type, status)
+  ;
+CREATE INDEX orchestration_v2_projection_threads_worktree_path_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END
+    )
+  ;
+CREATE INDEX orchestration_v2_projection_threads_root_thread_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.rootThreadId') END
+    )
+  ;
+CREATE INDEX orchestration_v2_projection_runs_run_status_idx
+    ON orchestration_v2_projection_runs(run_id, status)
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_queued_input_idx
+    ON orchestration_v2_projection_turn_items(run_id)
+    WHERE type = 'user_message'
+      AND json_valid(payload_json)
+      AND json_extract(payload_json, '$.inputIntent') = 'queued_turn'
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_message_ordinal_idx
+    ON orchestration_v2_projection_turn_items(
+      thread_id, json_extract(payload_json, '$.messageId'), ordinal
+    )
+    WHERE type IN ('user_message', 'assistant_message') AND json_valid(payload_json)
+  ;
+CREATE INDEX orchestration_v2_projection_provider_threads_pending_tasks_idx
+    ON orchestration_v2_projection_provider_threads(thread_id)
+    WHERE CASE WHEN json_valid(payload_json)
+      THEN json_array_length(payload_json, '$.pendingBackgroundTasks') > 0
+      ELSE 0 END
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_usage_limit_idx
+    ON orchestration_v2_projection_turn_items(thread_id)
+    WHERE type = 'error' AND status = 'failed'
+      AND CASE WHEN json_valid(payload_json) THEN
+        json_extract(payload_json, '$.failure.class') = 'usage_limit'
+        ELSE 0 END
+  ;
+CREATE INDEX orchestration_v2_projection_subagents_routable_idx
+    ON orchestration_v2_projection_subagents(thread_id, subagent_id)
+    WHERE origin = 'provider_native' AND status = 'completed'
+  ;
+CREATE INDEX orchestration_v2_projection_runs_delegated_task_idx
+    ON orchestration_v2_projection_runs(thread_id, json_extract(payload_json, '$.delegatedTaskId'))
+    WHERE json_valid(payload_json) AND json_extract(payload_json, '$.delegatedTaskId') IS NOT NULL
+  ;
+CREATE INDEX orchestration_v2_projection_messages_delegated_task_idx
+    ON orchestration_v2_projection_messages(thread_id, created_at, message_id)
+    WHERE role = 'user' AND json_valid(payload_json) AND (
+  json_extract(payload_json, '$.notification.source.kind') = 'monitor'
+  OR json_extract(payload_json, '$.delegatedCompletion') IS NOT NULL
+)
+  ;
+CREATE INDEX orchestration_v2_projection_runs_hidden_items_idx
+    ON orchestration_v2_projection_runs(thread_id, status, run_id)
+    WHERE status IN ('rolled_back', 'queued', 'cancelled')
+  ;
+CREATE INDEX orchestration_v2_projection_threads_worktree_path_key_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json)
+        THEN lower(rtrim(replace(trim(json_extract(payload_json, '$.worktreePath')), '\', '/'), '/'))
+      END
+    )
+  ;
+CREATE INDEX orchestration_v2_projection_threads_pull_requests_idx
+    ON orchestration_v2_projection_threads(updated_at, thread_id, archived_at)
+    WHERE deleted_at IS NULL
+      AND (CASE WHEN json_valid(payload_json) THEN json_type(payload_json, '$.pullRequests[0]') END) IS NOT NULL
+  ;
+CREATE INDEX orchestration_v2_projection_runs_scheduled_prompt_idx
+    ON orchestration_v2_projection_runs(thread_id, json_extract(payload_json, '$.userMessageId'), ordinal)
+    WHERE json_valid(payload_json)
+      AND json_extract(payload_json, '$.userMessageId') GLOB 'scheduled-task-message:*'
+  ;
+CREATE INDEX orchestration_v2_projection_runs_restart_continuation_idx
+    ON orchestration_v2_projection_runs(
+      thread_id, json_extract(payload_json, '$.restartContinuationOfRunId'), ordinal
+    )
+    WHERE json_valid(payload_json)
+      AND json_extract(payload_json, '$.restartContinuationOfRunId') IS NOT NULL
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_window_ordinal_idx
+    ON orchestration_v2_projection_turn_items(
+      thread_id, ordinal, turn_item_id, run_id, type, status, node_id, inline_work_output
+    )
+    WHERE inline_work_output >= 0
+  ;
+CREATE INDEX orchestration_v2_projection_turn_items_fold_run_idx
+    ON orchestration_v2_projection_turn_items(
+      run_id, ordinal, turn_item_id, thread_id, type, status, node_id, parent_item_id,
+      inline_work_output
+    )
+    WHERE inline_work_output >= 0
+  ;
+CREATE INDEX orchestration_v2_projection_threads_limit_recovery_wake_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.limitRecovery.resetAt') END,
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.snoozedUntil') END
+    )
+    WHERE deleted_at IS NULL
+      AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.limitRecovery.autoResume') END = 1
+  ;
+CREATE INDEX orchestration_v2_projection_threads_pending_handoff_idx
+    ON orchestration_v2_projection_threads(updated_at, thread_id)
+    WHERE deleted_at IS NULL AND archived_at IS NULL
+      AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.handoff.state') END)
+        IN ('pending', 'departing')
+  ;
+CREATE INDEX orchestration_v2_projection_threads_worktree_lookup_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END,
+      project_id,
+      thread_id,
+      archived_at
+    )
+    WHERE deleted_at IS NULL
+      AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END IS NOT NULL
+  ;
+CREATE INDEX orchestration_v2_projection_threads_issues_idx
+    ON orchestration_v2_projection_threads(updated_at DESC, thread_id ASC)
+    WHERE deleted_at IS NULL
+      AND (CASE WHEN json_valid(payload_json) THEN json_type(payload_json, '$.issues[0]') END) IS NOT NULL
+  ;
+CREATE INDEX orchestration_v2_projection_threads_active_group_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.group.id') END,
+      updated_at, thread_id
+    )
+    WHERE deleted_at IS NULL AND archived_at IS NULL
+      AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.group.id') END IS NOT NULL
+  ;
+CREATE INDEX orchestration_v2_projection_threads_guest_share_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.guestShare.id') END
+    )
+    WHERE CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.guestShare.id') END IS NOT NULL
+  ;
+CREATE INDEX orchestration_v2_projection_runs_fresh_context_idx
+    ON orchestration_v2_projection_runs(thread_id, ordinal)
+    WHERE json_valid(payload_json)
+      AND json_extract(payload_json, '$.freshContext') = 1
+  ;
+CREATE INDEX orchestration_v2_projection_threads_live_run_fork_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.forkedFrom.threadId') END
+    )
+    WHERE deleted_at IS NULL
+      AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.forkedFrom.type') END) = 'run'
+  ;
+CREATE INDEX orchestration_v2_projection_provider_threads_native_id_idx
+    ON orchestration_v2_projection_provider_threads(
+      driver,
+      provider_instance_id,
+      CASE
+        WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.nativeThreadRef.nativeId')
+      END,
+      thread_id
+    )
+    WHERE (
+      CASE
+        WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.nativeThreadRef.nativeId')
+      END
+    ) IS NOT NULL
+  ;
+ALTER TABLE orchestration_v2_projection_runs ADD COLUMN model_anchor INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX orchestration_v2_projection_runs_model_anchor_idx
+  ON orchestration_v2_projection_runs(thread_id, (completed_at IS NULL), completed_at, ordinal)
+  WHERE status = 'completed' AND model_anchor = 1;
+CREATE INDEX orchestration_v2_projection_threads_deleted_worktree_idx
+  ON orchestration_v2_projection_threads(project_id)
+  WHERE deleted_at IS NOT NULL
+    AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END IS NOT NULL;
+CREATE INDEX orchestration_v2_projection_threads_pull_request_watch_idx
+  ON orchestration_v2_projection_threads(thread_id)
+  WHERE deleted_at IS NULL AND archived_at IS NULL
+    AND (instr(payload_json, '"watch"') > 0 OR instr(payload_json, char(92) || 'u00') > 0);
+CREATE INDEX orchestration_v2_projection_threads_deleted_idx ON orchestration_v2_projection_threads(thread_id) WHERE deleted_at IS NOT NULL;
+CREATE INDEX orchestration_v2_projection_runs_thread_instance_idx ON orchestration_v2_projection_runs(thread_id, provider_instance_id);
+CREATE INDEX orchestration_v2_projection_threads_active_shell_idx
+  ON orchestration_v2_projection_threads(
+    updated_at,
+    thread_id,
+    project_id,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.relationshipToParent') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.parentThreadId') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.rootThreadId') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.sideChat') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.workflowStep') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.delegatedFrom.environmentId') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.delegatedFrom.threadId') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.delegatedFrom.title') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.settledOverride') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.settledAt') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.pinnedAt') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.pinOrderKey') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.snoozedUntil') END,
+    CASE WHEN json_valid(payload_json) THEN json_type(payload_json, '$.pullRequests[0]') END
+  )
+  WHERE deleted_at IS NULL AND archived_at IS NULL;
+CREATE INDEX orchestration_v2_projection_threads_project_settled_idx
+  ON orchestration_v2_projection_threads(
+    project_id,
+    deleted_at,
+    archived_at,
+    thread_id,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.relationshipToParent') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.rootThreadId') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.sideChat') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.lineage.workflowStep') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.delegatedFrom.environmentId') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.delegatedFrom.threadId') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.settledOverride') END,
+    CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.settledAt') END
+  );
+CREATE INDEX orchestration_v2_projection_messages_latest_authored_idx
+  ON orchestration_v2_projection_messages(thread_id, updated_at DESC, message_id DESC)
+  WHERE role = 'user'
+    AND json_valid(payload_json)
+    AND json_extract(payload_json, '$.createdBy') = 'user'
+    AND json_extract(payload_json, '$.scheduledTaskId') IS NULL;

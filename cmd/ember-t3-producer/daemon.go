@@ -18,7 +18,7 @@ const (
 	maxBackoff  = time.Minute
 )
 
-var pinnedMigrations = map[int]int{1: 54, 2: 81}
+var pinnedMigrations = map[int]int{1: 54, 2: 185}
 
 var daemonFailLog = producer.NewFailureLogger(time.Minute)
 
@@ -30,7 +30,6 @@ type daemon struct {
 	alive   func(home string) bool
 	warned  map[[2]int]bool
 	store   *storeReader
-	prompts *storeReader
 
 	nextReplies time.Time
 }
@@ -45,7 +44,6 @@ func newDaemon(cfg Config, client *producer.Client) *daemon {
 		alive:   func(home string) bool { return serverAlive(home, starts.alive) },
 		warned:  map[[2]int]bool{},
 		store:   &storeReader{},
-		prompts: &storeReader{},
 	}
 }
 
@@ -71,7 +69,6 @@ func runDaemon() {
 	sweepMarkers(cfg.StateDir)
 	d := newDaemon(cfg, client)
 	defer d.store.Close()
-	defer d.prompts.Close()
 
 	base := time.Duration(cfg.PollIntervalMs) * time.Millisecond
 	failures := 0
@@ -97,7 +94,6 @@ func (d *daemon) poll(ctx context.Context) error {
 	if !d.alive(d.cfg.T3Home) {
 		// Hold no handle on T3's files while it is down, so its last close can remove -wal/-shm.
 		d.store.Close()
-		d.prompts.Close()
 		d.send(ctx, nil, d.watcher.dropAll())
 		return nil
 	}

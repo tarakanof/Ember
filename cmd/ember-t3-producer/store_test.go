@@ -459,7 +459,8 @@ func queryPlan(t *testing.T, query string, args []any, stmts ...string) string {
 func TestQueryV2LegacyUsesRecoveryIndex(t *testing.T) {
 	plan := queryPlan(t, queryV2Legacy, []any{1},
 		`DROP INDEX orchestration_v2_projection_turn_items_active_ordinal_idx`,
-		`DROP INDEX orchestration_v2_projection_turn_items_active_run_idx`)
+		`DROP INDEX orchestration_v2_projection_turn_items_active_run_idx`,
+		`DROP INDEX orchestration_v2_projection_turn_items_thread_type_idx`)
 	for _, idx := range []string{
 		"orchestration_v2_projection_turn_items_recovery_idx",
 		"orchestration_v2_projection_runs_recovery_idx",
@@ -472,13 +473,97 @@ func TestQueryV2LegacyUsesRecoveryIndex(t *testing.T) {
 	}
 }
 
+func TestScopedQueryNeverScansEveryTurnItem(t *testing.T) {
+	_, query, args := v2Query(185, true, readScope{since: time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)})
+	plan := queryPlan(t, query, args)
+	for _, idx := range []string{recoveryIndex, "orchestration_v2_projection_provider_threads_pending_tasks_idx"} {
+		if !strings.Contains(plan, idx) {
+			t.Errorf("plan does not use %s:\n%s", idx, plan)
+		}
+	}
+	if strings.Contains(plan, "SCAN orchestration_v2_projection_turn_items USING COVERING INDEX orchestration_v2_projection_turn_items_thread_type_idx") {
+		t.Errorf("plan scans every turn item:\n%s", plan)
+	}
+}
+
+func TestStoreReaderSurvivesT3DroppingTheRecoveryIndex(t *testing.T) {
+	home := t.TempDir()
+	var f v2Fixture
+	f.thread("t", `{}`)
+	f.run("t-r", "t", 1, "running", "", `{}`)
+	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (185, 'x')`}, f.stmts...)...)
+	r := &storeReader{}
+	defer r.Close()
+	now := time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)
+	read := func() {
+		t.Helper()
+		now = now.Add(2 * time.Second)
+		snap, err := r.ReadScoped(context.Background(), home, readScope{now: now, since: now.Add(-time.Minute)})
+		if err != nil || len(snap.Threads) != 1 {
+			t.Fatalf("threads = %d, err = %v", len(snap.Threads), err)
+		}
+	}
+	w, err := sql.Open("sqlite", filepath.Join(home, "userdata", "statev2.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	read()
+	if _, err := w.Exec(`UPDATE orchestration_v2_projection_threads SET title = 'b'`); err != nil {
+		t.Fatal(err)
+	}
+	read()
+	if _, err := w.Exec(`DROP INDEX ` + recoveryIndex); err != nil {
+		t.Fatal(err)
+	}
+	read()
+}
+
+func TestStoreReaderLeavesNoReadTransactionOpen(t *testing.T) {
+	home := t.TempDir()
+	var f v2Fixture
+	f.thread("t", `{}`)
+	f.run("t-r", "t", 1, "running", "", `{}`)
+	makeDB(t, home, "statev2.sqlite", "schema_v2.sql", append([]string{`PRAGMA journal_mode=WAL`, `INSERT INTO effect_sql_migrations (migration_id, name) VALUES (185, 'x')`}, f.stmts...)...)
+	w, err := sql.Open("sqlite", filepath.Join(home, "userdata", "statev2.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	r := &storeReader{}
+	defer r.Close()
+	now := time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)
+	for i := range 3 {
+		if _, err := w.Exec(`UPDATE orchestration_v2_projection_threads SET title = ?`, i); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(2 * time.Second)
+		if _, err := r.ReadScoped(context.Background(), home, readScope{now: now, since: now.Add(-time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.prompts(context.Background(), home, replyCursor{At: "2026"}, 10); err != nil {
+			t.Fatal(err)
+		}
+		var busy, log, moved int
+		if err := w.QueryRow(`PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &log, &moved); err != nil || busy != 0 {
+			t.Fatalf("checkpoint after read %d: busy = %d, err = %v", i, busy, err)
+		}
+	}
+}
+
+func TestPromptQueryDoesNotScanEveryMessage(t *testing.T) {
+	plan := queryPlan(t, queryPromptsHead+projectRoot+queryPromptsTail, []any{"2026", "", 10})
+	if !strings.Contains(plan, "orchestration_v2_projection_messages_thread_created_idx (thread_id=? AND created_at>?)") {
+		t.Errorf("prompt plan:\n%s", plan)
+	}
+}
+
 func TestQueryV2UsesPartialIndexes(t *testing.T) {
 	plan := queryPlan(t, queryV2, nil)
 	for _, idx := range []string{
 		"orchestration_v2_projection_runs_recovery_idx",
 		"orchestration_v2_projection_turn_items_waiting_link_idx",
 		"orchestration_v2_projection_requests_recovery_idx",
-		"orchestration_v2_projection_turn_items_stop_request_idx",
 		"orchestration_v2_projection_provider_session_bindings_thread_idx",
 	} {
 		if !strings.Contains(plan, idx) {

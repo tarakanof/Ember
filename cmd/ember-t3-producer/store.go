@@ -29,6 +29,7 @@ type thread struct {
 	HoldsCompletion bool
 	SoftPending     bool
 	Dismissed       bool
+	SideChat        bool
 	PendingKind     string
 	LastError       string
 	Archived        bool
@@ -48,7 +49,7 @@ func readSnapshot(ctx context.Context, home string) (snapshot, error) {
 	return r.Read(ctx, home)
 }
 
-const fullReadEvery = time.Minute
+const fullReadEvery = 5 * time.Minute
 
 type readScope struct {
 	now   time.Time
@@ -58,11 +59,43 @@ type readScope struct {
 
 func (s readScope) all() bool { return s.since.IsZero() }
 
+type stmtCache struct {
+	conn  *sql.Conn
+	stmts map[string]*sql.Stmt
+}
+
+func (c *stmtCache) stmt(ctx context.Context, query string) (*sql.Stmt, error) {
+	if s, ok := c.stmts[query]; ok {
+		return s, nil
+	}
+	s, err := c.conn.PrepareContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	c.stmts[query] = s
+	return s, nil
+}
+
+func (c *stmtCache) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	s, err := c.stmt(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	return s.QueryContext(ctx, args...)
+}
+
+func (c *stmtCache) Close() {
+	for _, s := range c.stmts {
+		s.Close()
+	}
+	c.conn.Close()
+}
+
 type storeReader struct {
 	path string
 	info os.FileInfo
 	db   *sql.DB
-	conn *sql.Conn
+	conn *stmtCache
 
 	version   int64
 	cached    *snapshot
@@ -101,7 +134,7 @@ func (r *storeReader) Close() {
 	r.db, r.conn, r.path, r.info, r.cached, r.primed = nil, nil, "", nil, nil, false
 }
 
-func (r *storeReader) handle(ctx context.Context, path string) (*sql.Conn, error) {
+func (r *storeReader) handle(ctx context.Context, path string) (*stmtCache, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		r.Close()
@@ -120,7 +153,7 @@ func (r *storeReader) handle(ctx context.Context, path string) (*sql.Conn, error
 			db.Close()
 			return nil, err
 		}
-		r.db, r.conn, r.path, r.info = db, conn, path, info
+		r.db, r.conn, r.path, r.info = db, &stmtCache{conn: conn, stmts: map[string]*sql.Stmt{}}, path, info
 	}
 	return r.conn, nil
 }
@@ -145,21 +178,26 @@ var (
 		"orchestration_v2_projection_provider_session_bindings", "orchestration_v2_projection_turn_items",
 		"orchestration_v2_projection_provider_threads",
 	}
-	v2AwarenessTables = append(append([]string(nil), v2Tables...), "orchestration_v2_projection_messages")
+	v2AwarenessTables = append(append([]string(nil), v2Tables...),
+		"orchestration_v2_projection_messages", "orchestration_v2_projection_subagents")
 )
 
-type schemaQuery func(migration int, scope readScope) (tables []string, query string, args []any)
+type schemaQuery func(migration int, hasRecoveryIndex bool, scope readScope) (tables []string, query string, args []any)
 
-func v1Query(int, readScope) ([]string, string, []any) { return v1Tables, queryV1, nil }
+func v1Query(int, bool, readScope) ([]string, string, []any) { return v1Tables, queryV1, nil }
 
-func v2Query(migration int, scope readScope) ([]string, string, []any) {
+func v2Query(migration int, hasRecoveryIndex bool, scope readScope) ([]string, string, []any) {
 	if migration >= t3AwarenessMigration {
 		if scope.all() {
 			return v2AwarenessTables, queryV2, nil
 		}
 		keep, _ := json.Marshal(append([]string{}, scope.keep...))
 		since := scope.since.Add(-time.Second).UTC().Format(t3StampLayout)
-		return v2AwarenessTables, queryV2Scoped, []any{string(keep), since}
+		query := queryV2Scoped
+		if hasRecoveryIndex {
+			query = queryV2ScopedRecovery
+		}
+		return v2AwarenessTables, query, []any{string(keep), since}
 	}
 	gate := 0
 	if migration >= t3PendingSemanticsMigration {
@@ -174,7 +212,7 @@ func (r *storeReader) readWith(ctx context.Context, path string, schema int, pic
 		return snapshot{}, err
 	}
 	var version int64
-	if err := conn.QueryRowContext(ctx, `PRAGMA data_version`).Scan(&version); err != nil {
+	if err := scanOne(ctx, conn, `PRAGMA data_version`, nil, &version); err != nil {
 		r.Close()
 		return snapshot{}, fmt.Errorf("read %s: %w", filepath.Base(path), err)
 	}
@@ -230,22 +268,55 @@ func covers(had, want readScope, threads []thread) bool {
 
 type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+func scanOne(ctx context.Context, db querier, query string, args []any, dest any) error {
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return errors.Join(rows.Err(), sql.ErrNoRows)
+	}
+	return rows.Scan(dest)
+}
+
+var schemaNamesArg = func() string {
+	b, _ := json.Marshal(append(append([]string{recoveryIndex}, v1Tables...), v2AwarenessTables...))
+	return string(b)
+}()
+
+func schemaNames(ctx context.Context, db querier) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE name IN (SELECT value FROM json_each(?1))`, schemaNamesArg)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names[name] = true
+	}
+	return names, rows.Err()
 }
 
 func readTables(ctx context.Context, db querier, path string, schema int, pick schemaQuery, scope readScope) (snapshot, error) {
 	snap := snapshot{Schema: schema}
 	var mig sql.NullInt64
-	if err := db.QueryRowContext(ctx, `SELECT max(migration_id) FROM effect_sql_migrations`).Scan(&mig); err == nil {
+	if err := scanOne(ctx, db, `SELECT max(migration_id) FROM effect_sql_migrations`, nil, &mig); err == nil {
 		snap.Migration = int(mig.Int64)
 	}
-	tables, query, args := pick(snap.Migration, scope)
+	names, err := schemaNames(ctx, db)
+	if err != nil {
+		return snapshot{}, fmt.Errorf("read %s: %w", filepath.Base(path), err)
+	}
+	tables, query, args := pick(snap.Migration, names[recoveryIndex], scope)
 	for _, tbl := range tables {
-		var n int
-		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, tbl).Scan(&n); err != nil {
-			return snapshot{}, fmt.Errorf("read %s: %w", filepath.Base(path), err)
-		}
-		if n == 0 {
+		if !names[tbl] {
 			return snapshot{}, fmt.Errorf("%w: %s has no %s", errUnknownSchema, filepath.Base(path), tbl)
 		}
 	}
@@ -263,9 +334,9 @@ func readTables(ctx context.Context, db querier, path string, schema int, pick s
 			status, pending, lastErr, archived sql.NullString
 			stamps                             [3]sql.NullString
 			active                             sql.NullString
-			holds, soft, dismissed             sql.NullInt64
+			holds, soft, dismissed, side       sql.NullInt64
 		)
-		if err := rows.Scan(&id, &title, &status, &pending, &lastErr, &archived, &stamps[0], &stamps[1], &stamps[2], &active, &holds, &soft, &dismissed); err != nil {
+		if err := rows.Scan(&id, &title, &status, &pending, &lastErr, &archived, &stamps[0], &stamps[1], &stamps[2], &active, &holds, &soft, &dismissed, &side); err != nil {
 			return snapshot{}, fmt.Errorf("scan %s: %w", filepath.Base(path), err)
 		}
 		th := thread{
@@ -273,7 +344,7 @@ func readTables(ctx context.Context, db querier, path string, schema int, pick s
 			Status: status.String, PendingKind: pending.String, LastError: lastErr.String,
 			Archived: archived.Valid && archived.String != "",
 			Active:   active.String, HoldsCompletion: holds.Int64 != 0, SoftPending: soft.Int64 != 0,
-			Dismissed: dismissed.Int64 != 0,
+			Dismissed: dismissed.Int64 != 0, SideChat: side.Int64 != 0,
 		}
 		for _, s := range stamps {
 			if t, ok := parseStamp(s.String); ok && t.After(th.ChangedAt) {
@@ -311,6 +382,7 @@ SELECT
   NULL,
   NULL,
   NULL,
+  0,
   0,
   0,
   0
@@ -393,7 +465,8 @@ SELECT
       FROM orchestration_v2_projection_runtime_requests q
       WHERE q.thread_id = t.thread_id AND q.status = 'pending' AND q.kind <> 'auth_refresh'
       ORDER BY q.created_at DESC, q.runtime_request_id DESC LIMIT 1), 0) END,
-  CASE WHEN ?1 = 1 AND json_extract(t.payload_json, '$.settledOverride') IS 'settled' THEN 1 ELSE 0 END
+  CASE WHEN ?1 = 1 AND json_extract(t.payload_json, '$.settledOverride') IS 'settled' THEN 1 ELSE 0 END,
+  0
 FROM orchestration_v2_projection_threads t
 LEFT JOIN orchestration_v2_projection_runs presented ON presented.run_id = (
   SELECT c.run_id FROM orchestration_v2_projection_runs c

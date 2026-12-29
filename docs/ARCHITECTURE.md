@@ -908,7 +908,7 @@ markers still get reaped.
   waiting and completion-holding threads stay visible (#710).
   A `completed` run stays `running` while background work that wakes the agent
   is open (`backgroundWorkHoldsCompletion`: roster task of the active provider
-  thread with kind other than `command` (from migration 68: see below), or an active subagent /
+  thread with kind other than `command` (from migration 75: see below), or an active subagent /
   non-persistent dynamic_tool turn item outside a rolled-back run, or (T3 ≥
   0.1.0) a thread `pullRequests` link with a `watch` and a source other than
   `stack-dismissed`; dev-server commands do not hold). That hold is a
@@ -945,9 +945,9 @@ markers still get reaped.
   caught `running` when T3 quit would stay on the clock, since nothing
   updates the database again.
 
-  *From migration 68 (T3 ≥ 0.1.9, #852)* the producer reads `queryV2`, which
+  *From migration 75 (T3 ≥ 0.1.9, #852)* the producer reads `queryV2`, which
   mirrors v0.1.9's `projectThreadAwarenessV2` and `selectShellThreadRows`;
-  below 68 it keeps `queryV2Legacy` and the rules above. The differences:
+  below 75 it keeps `queryV2Legacy` and the rules above. The differences:
   waiting cards are the newest of the run's waiting `secret_request` and the
   thread's newest waiting `link_request` (#573; any run, still asking until a
   user-authored message is newer than its `startedAt ?? updated_at`), with
@@ -975,7 +975,38 @@ markers still get reaped.
   from the sessions of the instance it cost ~100 ms per poll on 934 threads;
   the whole query now takes ~33 ms, the legacy one ~65 ms.
 
-  *Poll cost (#877).* A full `queryV2` is linear in thread history (39 ms on
+  *T3 v0.1.18 (migration 185, #899).* `queryV2` now mirrors v0.1.18; the fields
+  it added are absent in older databases, so there is one query from
+  migration 75. On top of the v0.1.9 rules:
+  - A roster task of the active provider thread marked `needsUserAction` is
+    `waiting` "needs input" once no run is active. It ranks below the thread's
+    own requests and above a subagent's.
+  - A subagent's secret or link card, or its `needsUserAction` task, makes the
+    top-level thread `waiting` too, with no run needed. A subagent's approval
+    also outlives its run while the subagent has running subagents. A side
+    chat passes up only a `needsUserAction` task.
+  - A link card also stops asking when a run requested after it completed; a
+    scheduled task's message does not count as the user's.
+  - A PR watch holds unless its checks finished (`checksPending = false`)
+    with neither `until = 'merged'` nor a merged PR. A finished delegated task
+    whose result is still owed to the thread (`completion_delivery_state`)
+    holds as well.
+  - A completed run is not reported when it is a scheduled run that said
+    nothing, or when the thread was delegated from another environment
+    (`delegatedFrom`; its `error` is hidden as well). A cancelled
+    `run_interrupt_request` is not a stop.
+  - A cancelled run that never started, outlived by an earlier run, is not the
+    presented run.
+  - A side chat reports only `done` and `error` (the watcher tracks its other
+    states unposted, so `done` still shows after a long hold); workflow step threads are not
+    read.
+
+  Two deliberate differences: a scheduled run whose tool output mentions
+  `sentMessage` or `htmlRender` counts as having replied (T3 parses the
+  output), and a completion while the thread is snoozed still shows (T3 mutes
+  it in its relay only).
+
+  *Poll cost (#877, #899).* A full `queryV2` is linear in thread history (39 ms on
   454 threads; 6.8% of a core in the live process, since T3's commits reset
   the reader's page cache), so most polls read less:
   - **Change gate.** The reader keeps one pinned connection and reads
@@ -992,14 +1023,27 @@ markers still get reaped.
     whose `updated_at` is inside the activity window (T3's projector bumps it
     on every run, turn-item, request, message and provider-thread event, as of
     migration 81; a loose index scan over
-    `project_updated_idx`, so long-settled threads cost nothing). 1.8 ms on the
-    same database.
-  - **Full read** on a new handle, after a migration change, and at least once
-    a minute (`fullReadEvery`). T3 writes `updated_at` for its own thread
+    `project_updated_idx`, so long-settled threads cost nothing), and threads
+    whose roster is not empty (T3's partial `provider_threads_pending_tasks_idx`).
+  - **Index hint.** T3's migration 88 added an index that covers the open-item
+    lookup, and without statistics SQLite prefers scanning it whole (237k
+    entries, 46 ms) over the partial `turn_items_recovery_idx`. The scoped
+    query names that index with `INDEXED BY`, but only when the database has
+    it: naming a missing index is an error.
+  - **Prepared statements** are kept with the pinned connection: compiling the
+    query cost 2-4 ms, more than running it. A finished read resets its
+    statement, so no read transaction stays open. `facts` and `judged` are
+    `MATERIALIZED`, else SQLite evaluates the holds once per reference.
+    Together a scoped read takes 1.3 ms on 910 threads.
+  - **Prompts** (`queryPrompts…`, every 10 s) seek each thread's messages by
+    `created_at` instead of scanning every user message (34 ms → 2 ms), on
+    the same connection, so there is one page cache.
+  - **Full read** on a new handle, after a migration change, and at least every
+    5 minutes (`fullReadEvery`; it costs ~110 ms). T3 writes `updated_at` for its own thread
     events (settle, archive, PR link and sync, …) from the thread's
     `updatedAt`, and a PR link or sync update leaves that unchanged, so a
     hold that starts that way on a thread that is not otherwise a candidate
-    (a PR watch added to an old thread) shows within a minute; once shown,
+    (a PR watch added to an old thread) shows within 5 minutes; once shown,
     the thread is live and read every poll.
   - The darwin process start time of the T3 pid is looked up again only for
     a new pid, after a poll gap over 10 s (sleep, backoff) and once a minute.
@@ -1020,9 +1064,9 @@ markers still get reaped.
   reuses `modernc.org/sqlite` (already the server's only dependency), needs no
   credentials, works whether T3 runs as the desktop app or `t3 serve`, and is
   testable with synthesised fixtures. Its cost is coupling to internal
-  projection tables that churn (81 migrations by v0.1.9): the queries are reduced copies
+  projection tables that churn (185 migrations by v0.1.18): the queries are reduced copies
   of T3's own shell queries, the newest verified migration per schema is
-  pinned (`pinnedMigrations`: v1 54, v2 81) and a newer one is logged once and
+  pinned (`pinnedMigrations`: v1 54, v2 185) and a newer one is logged once and
   still read, and a missing table or column is a soft failure (log once a
   minute, back off to 60 s, never post or delete on a bad read).
 
