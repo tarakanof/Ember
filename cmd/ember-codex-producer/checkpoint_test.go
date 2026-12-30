@@ -2,12 +2,16 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tarakanof/ember/internal/producer"
 )
 
 const restartPrompt = `{"timestamp":"2026-10-05T08:01:00Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"private prompt"}]}}`
@@ -130,5 +134,104 @@ func TestRestartKeepsPartialLineAndAvoidsUnchangedWrites(t *testing.T) {
 	posts, _, _ = next.tick()
 	if len(posts) != 1 || posts[0].State != "done" {
 		t.Fatal("missed completed line")
+	}
+}
+
+func TestCheckpointSurvivesAnotherSessionsShutdown(t *testing.T) {
+	for _, pending := range []bool{false, true} {
+		t.Run(map[bool]string{true: "pending", false: "idle"}[pending], func(t *testing.T) {
+			dir := t.TempDir()
+			now := time.Now()
+			padding := strings.Repeat(" ", 10000)
+			path := writeRollout(t, dir, "rollout-first.jsonl", now, metaCLI, padding, restartPrompt, evStarted)
+			w := checkpointWatcher(dir, now)
+			w.tick()
+			w.replies = nil
+			shutdown(w)
+			now = now.Add(3 * time.Minute)
+			if pending {
+				appendRolloutLine(t, path, restartPrompt, now)
+			}
+			writeRollout(t, dir, "rollout-other.jsonl", now, strings.Replace(metaCLI, "u-123", "other", 1), padding, evStarted)
+			w = checkpointWatcher(dir, now)
+			w.tick()
+			shutdown(w)
+			appendRolloutLine(t, path, evDone, now)
+			next := checkpointWatcher(dir, now)
+			next.tick()
+			want := 0
+			if pending {
+				want = 1
+			}
+			if len(next.replies) != want {
+				t.Fatalf("got %d prompts, want %d", len(next.replies), want)
+			}
+		})
+	}
+}
+
+func TestCheckpointRejectsRewriteBeforeShutdown(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	padding := strings.Repeat(" ", 10000)
+	writeRollout(t, dir, "rollout-check.jsonl", now, metaCLI, padding, restartPrompt, evStarted)
+	w := checkpointWatcher(dir, now)
+	w.tick()
+	w.replies = nil
+	writeRollout(t, dir, "rollout-check.jsonl", now, metaCLI, padding, strings.Replace(restartPrompt, "private", "another", 1), evStarted)
+	shutdown(w)
+	next := checkpointWatcher(dir, now)
+	next.tick()
+	if len(next.replies) != 1 {
+		t.Fatal("skipped the replacement prompt")
+	}
+}
+
+func TestRediscoveryDoesNotCreditAnotherServersPrompts(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	writeRollout(t, dir, "rollout-server.jsonl", now, metaCLI, strings.Repeat(" ", 10000), restartPrompt)
+	first := (&codexReplySink{}).server(t)
+	second := (&codexReplySink{}).server(t)
+	loc := &producer.ServerLocator{Browse: func(context.Context, time.Duration) ([]producer.DiscoveredServer, error) {
+		return []producer.DiscoveredServer{{Name: "test", URL: second.URL}}, nil
+	}}
+	w := checkpointWatcher(dir, now)
+	w.cfg.ServerURL = first.URL
+	w.auto = producer.NewAutoServer(loc, first.URL)
+	w.tick()
+	for range 3 {
+		w.auto.Report(errors.New("unavailable"))
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for w.auto.URL() != second.URL {
+		if time.Now().After(deadline) {
+			t.Fatal("rediscovery timed out")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	w.sendReplies(t.Context(), producer.NewClient(first.URL, "", time.Second).WithAutoServer(w.auto))
+	if len(w.replies) != 0 {
+		t.Fatal("delivery failed")
+	}
+	shutdown(w)
+	next := checkpointWatcher(dir, now)
+	next.cfg.ServerURL = first.URL
+	next.tick()
+	if len(next.replies) != 1 {
+		t.Fatal("credited the first server for another server's batch")
+	}
+}
+
+func TestFoldedBoundaryMatchesFileSuffix(t *testing.T) {
+	var ss sessionState
+	var all []byte
+	for _, size := range []int{1, 0, 4093, 64, 4096, 50000, 3, 0, 12} {
+		line := bytes.Repeat([]byte{byte(size)}, size)
+		ss.trackBoundary(line)
+		all = append(append(all, line...), '\n')
+		if !bytes.Equal(ss.tail, all[max(0, len(all)-boundarySize):]) {
+			t.Fatalf("wrong suffix after %d bytes", size)
+		}
 	}
 }

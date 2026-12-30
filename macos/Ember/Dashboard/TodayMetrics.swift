@@ -5,7 +5,7 @@ struct TodayMetrics: View {
     let activity: Loadable<ActivitySummary>
     let stats: Loadable<PomoStats>?
 
-    @State private var bySource = false
+    @Binding var bySource: Bool
 
     var body: some View {
         let total = activity.dailyAgentTotals

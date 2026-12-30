@@ -143,7 +143,7 @@ struct DayStripCard: View {
     var calendar = Calendar.current
 
     @State private var selectedY: Double?
-    @State private var showsTable = false
+    @Binding var showsTable: Bool
 
     private func model(_ h: DayHistory) -> DayStrip { DayStrip(days: h.days, now: now, calendar: calendar) }
 

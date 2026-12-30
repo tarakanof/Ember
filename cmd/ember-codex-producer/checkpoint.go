@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -88,7 +89,7 @@ func (c checkpoint) checksum(boundary [sha256.Size]byte) string {
 
 func (w *watcher) saveCheckpoints() {
 	path := w.checkpointPath()
-	if path == "" {
+	if path == "" || (w.auto != nil && w.auto.URLChanged()) {
 		return
 	}
 	entries := map[string]checkpoint{}
@@ -111,15 +112,8 @@ func (w *watcher) saveCheckpoints() {
 		entries[w.checkpointKey(ss, ss.info)] = c
 	}
 	for _, ss := range w.sessions {
-		if ss.offset < minCheckpointSize {
-			continue
-		}
-		info, err := os.Stat(ss.path)
-		if err != nil || !os.SameFile(ss.info, info) {
-			continue
-		}
-		if b := readBoundary(ss.path, ss.offset); b != nil {
-			add(ss, sha256.Sum256(b))
+		if ss.offset >= minCheckpointSize && len(ss.tail) == boundarySize {
+			add(ss, sha256.Sum256(ss.tail))
 		}
 	}
 	for i := len(w.paused) - 1; i >= 0; i-- {
@@ -129,11 +123,26 @@ func (w *watcher) saveCheckpoints() {
 	if len(entries) == 0 {
 		return
 	}
+	old, _ := os.ReadFile(path)
+	prior := decodeCheckpoints(old)
+	keys := slices.SortedFunc(maps.Keys(prior), func(a, b string) int {
+		if order := prior[b].LineAt.Compare(prior[a].LineAt); order != 0 {
+			return order
+		}
+		return cmp.Compare(a, b)
+	})
+	for _, key := range keys {
+		if len(entries) >= maxPausedSessions {
+			break
+		}
+		if _, updated := entries[key]; !updated {
+			entries[key] = prior[key]
+		}
+	}
 	data, err := json.Marshal(entries)
 	if err != nil {
 		return
 	}
-	old, _ := os.ReadFile(path)
 	if bytes.Equal(old, data) {
 		return
 	}
@@ -142,18 +151,21 @@ func (w *watcher) saveCheckpoints() {
 	}
 }
 
+func decodeCheckpoints(data []byte) map[string]checkpoint {
+	var entries map[string]checkpoint
+	if json.Unmarshal(data, &entries) != nil || len(entries) > maxPausedSessions || entries == nil {
+		return map[string]checkpoint{}
+	}
+	return entries
+}
+
 func (w *watcher) restoreCheckpoint(ss *sessionState, info os.FileInfo) {
 	if info.Size() < minCheckpointSize || w.checkpointPath() == "" {
 		return
 	}
 	if w.checkpoints == nil {
-		w.checkpoints = map[string]checkpoint{}
-		if data, err := os.ReadFile(w.checkpointPath()); err == nil {
-			var entries map[string]checkpoint
-			if json.Unmarshal(data, &entries) == nil && len(entries) <= maxPausedSessions && entries != nil {
-				w.checkpoints = entries
-			}
-		}
+		data, _ := os.ReadFile(w.checkpointPath())
+		w.checkpoints = decodeCheckpoints(data)
 	}
 	key := w.checkpointKey(ss, info)
 	c, ok := w.checkpoints[key]
@@ -190,6 +202,7 @@ func (w *watcher) restoreCheckpoint(ss *sessionState, info os.FileInfo) {
 	d.state, d.lineAt, d.segmentAt = c.State, c.LineAt, c.SegmentAt
 	d.rateAt, d.rateStart = c.RateAt, c.RateStart
 	d.eraCrossed, d.sawTurnStart = c.EraCrossed, c.SawTurnStart
+	ss.tail = boundary
 	ss.offset, ss.records, ss.derived = c.Offset, r, d
 	w.bindSession(ss)
 }

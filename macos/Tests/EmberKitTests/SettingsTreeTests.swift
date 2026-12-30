@@ -9,6 +9,15 @@ private let loadingKnob = SettingsDevice(id: "knob", kind: .knob, name: "Knob", 
 private let unreachableKnob = SettingsDevice(id: "knob", kind: .knob, name: "Knob", state: .unavailable)
 
 struct SettingsTreeTests {
+    @Test func knobPreviewRequiresARenderableFace() {
+        for page in ["bot", "weather", "pomodoro", "nowplaying", "print"] {
+            #expect(AppCatalog.hasKnobPreview(page))
+        }
+        for page in ["day", "controls", "room", "unknown"] {
+            #expect(!AppCatalog.hasKnobPreview(page))
+        }
+    }
+
     @Test func storageKeyIsTheOldPaneKey() {
         #expect(SettingsRoute.storageKey == "settings.pane")
         #expect(SettingsRoute.expandedKey == "settings.expanded")

@@ -775,6 +775,11 @@ field existed), so a leftover of another tool is never re-posted or reaped.
   records needed for display and usage and processes appended lines. This
   assumes append-only history. Sessions with pending prompt deliveries skip
   checkpoint updates so the next start can retry from the prior position.
+  Active and recently paused checkpoints take priority. Remaining slots
+  keep older entries by last event time, including idle and pending sessions.
+  The helper builds the boundary from complete lines as it reads them. If
+  discovery changes the server URL during a run, shutdown leaves the previous
+  file intact so it cannot credit deliveries to the wrong server.
   A missing or invalid checkpoint falls back to scanning from the beginning.
   During that scan, large (at least 1 KiB) Codex `response_item` records in
   the standard field order contribute their timestamps without decoding the
@@ -4144,8 +4149,8 @@ during minute updates on macOS (#920). Focus trends has the week, 12-week trend 
 sessions, daily totals by tool or source, recorded time and usage. Work hours has Today, This week, Each day,
 Stop time and Weeks. Its history hides when disabled.
 Device selections replace the report in the same detail pane. Clock status owns the AWTRIX mirror and controls.
-Knob status previews its configured home page, which can differ from what is
-on the device. Apps and Device settings each reveal a floating strip of
+Knob status previews its configured home page when a face is available
+and shows the page name otherwise. The device may be showing a different page. Apps and Device settings each reveal a floating strip of
 labeled page glyphs below the window toolbar. Each strip uses the device’s
 supported pages and keeps the selected page highlighted.
 The Work hours strip uses a 06:00–04:00 wall-clock axis (hours 6…28, DST-safe).
@@ -4160,6 +4165,7 @@ here: it lives in Settings › Devices › {Clock, Knob} › Hardware (see
 and snapshots. The window tracks only the selected page’s feeds while visible.
 When covered, the report leaves a placeholder at its measured height to preserve
 scroll position and stop card timelines and observations of shared menu-bar feeds.
+The report keeps the activity grouping and day table selection above that placeholder.
 The visible sidebar refreshes only the device registry every 30 seconds. Knob
 detail handles settings, crash reports and firmware refreshes. Chart transforms (bucketing, zero-fill, goal line, DST-safe
 day keys, wall-clock work spans, locale week order) live in

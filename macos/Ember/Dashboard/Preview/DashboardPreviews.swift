@@ -72,7 +72,7 @@ private struct CardPreview<Content: View>: View {
 }
 #Preview("Day — each day") {
     let d = f.established
-    CardPreview(width: 900) { DayStripCard(history: d.dayHistory, now: d.now, calendar: d.calendar) }
+    CardPreview(width: 900) { DayStripCard(history: d.dayHistory, now: d.now, calendar: d.calendar, showsTable: .constant(false)) }
 }
 #Preview("Day — stop time") {
     let d = f.established

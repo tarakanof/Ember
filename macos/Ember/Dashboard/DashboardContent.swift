@@ -21,6 +21,8 @@ struct DashboardContent<Source: DashboardSource>: View {
     var onRetry: () -> Void = {}
 
     @State private var columns = 2
+    @State private var groupBySource = false
+    @State private var showDayTable = false
     @Environment(\.openWindow) private var openWindow
 
     private var cards: [(id: DashboardCardID, size: CardSize)] {
@@ -102,17 +104,17 @@ struct DashboardContent<Source: DashboardSource>: View {
     private var grid: some View {
         VStack(spacing: Self.spacing) {
             if page == .today || page == .agents {
-                TodayMetrics(activity: source.activity, stats: page == .today ? source.stats : nil)
+                TodayMetrics(activity: source.activity, stats: page == .today ? source.stats : nil, bySource: $groupBySource)
             }
             ForEach(Array(DashboardLayout.runs(cards, columns: columns).enumerated()), id: \.offset) { _, run in
                 switch run {
                 case .wide(let id):
-                    DashboardCardSlot(id: id, source: source)
+                    DashboardCardSlot(id: id, source: source, showDayTable: $showDayTable)
                 case .grid(let ids):
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing, alignment: .top),
                                              count: min(columns, ids.count)),
                               spacing: Self.spacing) {
-                        ForEach(ids, id: \.self) { DashboardCardSlot(id: $0, source: source) }
+                        ForEach(ids, id: \.self) { DashboardCardSlot(id: $0, source: source, showDayTable: $showDayTable) }
                     }
                 }
             }
@@ -127,6 +129,7 @@ struct DashboardContent<Source: DashboardSource>: View {
 struct DashboardCardSlot<Source: DashboardSource>: View {
     let id: DashboardCardID
     let source: Source
+    var showDayTable: Binding<Bool> = .constant(false)
     @Environment(\.windowVisible) private var windowVisible
 
     var body: some View {
@@ -165,7 +168,7 @@ struct DashboardCardSlot<Source: DashboardSource>: View {
         case .dayWeek:
             DayWeekCard(weeks: s.dayWeeks, now: now, calendar: s.calendar)
         case .dayStrip:
-            DayStripCard(history: s.dayHistory, now: now, calendar: s.calendar)
+            DayStripCard(history: s.dayHistory, now: now, calendar: s.calendar, showsTable: showDayTable)
         case .stopTrend:
             StopTrendCard(history: s.dayHistory, now: now, calendar: s.calendar)
         case .dayWeeks:

@@ -17,8 +17,12 @@ struct KnobStatusSection: View {
             if model.settings.isLoaded {
                 let home = model.settings.draft.home
                 if model.settings.draft.pagesShown(on: knob).contains(where: { $0.id == home }) {
-                    KnobAppPreviewSection(page: home, isHome: true)
-                        .id(home)
+                    if AppCatalog.hasKnobPreview(home) {
+                        KnobAppPreviewSection(page: home, isHome: true)
+                            .id(home)
+                    } else {
+                        LabeledContent("Home page") { Text(knobPageTitle(home)) }
+                    }
                 }
             }
             statusGroup(knob, model: model)

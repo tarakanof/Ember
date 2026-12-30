@@ -18,6 +18,7 @@ const (
 )
 
 type sessionState struct {
+	tail         []byte
 	records      restartRecords
 	path         string
 	info         os.FileInfo
@@ -34,6 +35,7 @@ type sessionState struct {
 }
 
 type watcher struct {
+	auto           *producer.AutoServer
 	checkpoints    map[string]checkpoint
 	cfg            Config
 	now            func() time.Time
@@ -204,6 +206,7 @@ func (w *watcher) tickWith(acct codexAccount) (posts []producer.StatusRequest, d
 		ss.info = info
 		if info.Size() < ss.offset {
 			ss.offset = 0
+			ss.tail = nil
 			ss.derived = derived{}
 			ss.records = restartRecords{}
 		}
@@ -215,6 +218,7 @@ func (w *watcher) tickWith(acct codexAccount) (posts []producer.StatusRequest, d
 			ss.offset, _ = eachNewLine(path, ss.offset, func(ln []byte) {
 				before := ss.derived
 				w.foldLine(ss, ln)
+				ss.trackBoundary(ln)
 				size := int64(len(ln) + 1)
 				ss.records.track(recordRef{start, size}, &before, &ss.derived)
 				start += size
