@@ -2143,8 +2143,8 @@ measured number, its budget and the folder with the scratch logs.
 
 The performance gate runs the server and the producers for a few minutes. It
 doesn't measure disk writes or Ember.app, so it passed both the T3 producer's
-1.6 GB a day of SQLite temp files (#905) and Settings' work while covered
-(#903). Read those from the running processes. This only reads counters and
+SQLite temp files (#905: 1.6 GB a day measured, ~1.8 GB calculated from the
+spill size) and Settings' work while covered (#903). Read those from the running processes. This only reads counters and
 needs no `sudo`:
 
 ```sh
@@ -2174,8 +2174,11 @@ int main(int argc, char **argv) {
 }
 EOF
 cc -o "$dir/ember-usage" "$dir/ember-usage.c"
-"$dir/ember-usage" $(pgrep -x 'Ember|ember-.*-producer')
+"$dir/ember-usage" $(pgrep -x 'Ember|ember-server|ember-.*-producer')
 ```
+
+Expect a line for Ember.app and one per running producer, plus `ember-server`
+when the server runs on this Mac.
 
 The counters start with the process. Run the last line twice and compare the
 differences:
@@ -2190,12 +2193,12 @@ differences:
 - **Where the time goes:** `sample Ember 20` lists the busy call stacks.
 
 v0.94.7 on an Apple-silicon Mac, 2026-12-30, with about 1,090 T3 threads. The
-producers' figures cover their first 22 minutes, start included; the app's CPU
-is over 14 minutes:
+producers' figures cover their first 22 minutes, start included. The app's
+writes and peak cover its first 16 minutes, its CPU the last 14 of those:
 
 | Process | CPU, % of a core | Written to disk | Peak memory |
 |---|---|---|---|
-| Ember.app | 0.5 | 8 KiB | 136 MiB (263 MiB after 27 minutes, cause not checked) |
+| Ember.app | 0.5 | 8 KiB (200 KiB after 27 minutes) | 136 MiB (263 MiB after 27 minutes, cause not checked) |
 | T3 producer | 0.3 | 8 KiB | 46 MiB |
 | Codex producer | 0.2 | 16 KiB | 15 MiB |
 | Claude producer | 0.1 | 20 KiB | 13 MiB |
