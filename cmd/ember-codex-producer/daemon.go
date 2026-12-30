@@ -26,11 +26,11 @@ func runDaemon() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	home, _ := os.UserHomeDir()
+	producer.RemoveMarkers(cfg.StateDir, "codex")
 	auto, ok := producer.DaemonServer(ctx, home, cfg.ServerURL, cfg.ServerAuto, cfg.ServerInstance)
 	if !ok {
 		return
 	}
-	producer.RemoveMarkers(cfg.StateDir, "codex")
 	w := newWatcher(cfg)
 	var as *appServer
 	if cfg.AppServerEnabled {
