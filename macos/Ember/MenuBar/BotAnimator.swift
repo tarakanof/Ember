@@ -250,7 +250,9 @@ final class BotDockView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let badge = BotAnimator.tint(for: pose.mood)?.cgColor
-        BotRenderer.draw(pose, in: ctx, rect: bounds, style: .dock(badge: badge))
+        var style = BotStyle.dock(badge: badge)
+        style.cachesShadows = true
+        BotRenderer.draw(pose, in: ctx, rect: bounds, style: style)
     }
 }
 
