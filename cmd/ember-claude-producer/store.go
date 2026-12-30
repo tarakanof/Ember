@@ -75,16 +75,44 @@ func withLockWait(lockPath string, op int, wait time.Duration, fn func() error) 
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(lockPath, os.O_RDWR|os.O_CREATE, 0o600)
+	f, err := openLocked(lockPath, op, wait)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	if err := flockWait(int(f.Fd()), op, wait); err != nil {
-		return err
-	}
 	defer func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN) }()
 	return fn()
+}
+
+func openLocked(lockPath string, op int, wait time.Duration) (*os.File, error) {
+	deadline := time.Now().Add(wait)
+	for {
+		f, err := os.OpenFile(lockPath, os.O_RDWR|os.O_CREATE, 0o600)
+		if err != nil {
+			return nil, err
+		}
+		left := wait
+		if wait > 0 {
+			left = max(time.Until(deadline), 0)
+		}
+		if err := flockWait(int(f.Fd()), op, left); err != nil {
+			f.Close()
+			return nil, err
+		}
+		if stillAt(f, lockPath) {
+			return f, nil
+		}
+		f.Close()
+	}
+}
+
+func stillAt(f *os.File, path string) bool {
+	held, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	named, err := os.Stat(path)
+	return err == nil && os.SameFile(held, named)
 }
 
 func flockWait(fd, op int, wait time.Duration) error {
