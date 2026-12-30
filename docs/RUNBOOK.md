@@ -492,8 +492,9 @@ app into a fresh temp DerivedData; if you pass one as the second argument, make
 it a clean build, since a reused one keeps `.stringsdata` from deleted files and
 sync would re-add their keys), then give
 any new format string (`%@`, `%lld`, `^[…](inflect: true)`) a translator comment
-in the catalog. EmberKit's strings aren't extracted by Xcode, so the script
-adds them as manual entries. `scripts/strings.sh check` is what CI runs; it also
+in the catalog. Xcode doesn't sync EmberKit's strings into the catalog, so the script
+adds them as manual entries; it reads them from the same app build, which needs
+`SWIFT_EMIT_LOC_STRINGS=YES`. `scripts/strings.sh check` is what CI runs; it also
 warns about keys no code uses any more (delete those by hand).
 
 **CI**: [`ci.yml`](../.github/workflows/ci.yml) runs the Go jobs on every push/PR,
@@ -502,7 +503,7 @@ plus a `macos` job (path-filtered to `macos/**`, `scripts/**`,
 file itself). It installs `xcodegen` and runs `scripts/ci-macos.sh`, which does three
 things at once: `swift test --package-path macos`; the release script tests; and the
 app part, which regenerates the Xcode project and does an unsigned
-`xcodebuild ... CODE_SIGNING_ALLOWED=NO build` — there's no Developer ID on the
+`xcodebuild ... CODE_SIGNING_ALLOWED=NO SWIFT_EMIT_LOC_STRINGS=YES build` — there's no Developer ID on the
 runner, so `build-producers.sh`'s sign phase skips itself under
 `GITHUB_ACTIONS` (see that script) — then `scripts/strings.sh check` on that
 build, which fails when a string is missing from the catalog.

@@ -14,7 +14,7 @@ app() {
   xcodegen generate --spec macos/project.yml --project macos &&
     xcodebuild -project macos/Ember.xcodeproj -scheme Ember \
       -configuration Debug -derivedDataPath build/DerivedData \
-      CODE_SIGNING_ALLOWED=NO build &&
+      CODE_SIGNING_ALLOWED=NO SWIFT_EMIT_LOC_STRINGS=YES build &&
     scripts/strings.sh check build/DerivedData
 }
 

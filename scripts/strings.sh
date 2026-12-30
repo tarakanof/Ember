@@ -20,7 +20,7 @@ if [ -z "$DD" ]; then
   echo "strings.sh: building the app to extract its strings…" >&2
   (cd "$REPO/macos" && xcodegen generate >/dev/null)
   xcodebuild -project "$REPO/macos/Ember.xcodeproj" -scheme Ember -configuration Debug \
-    -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO build >"$WORK/build.log" 2>&1 \
+    -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO SWIFT_EMIT_LOC_STRINGS=YES build >"$WORK/build.log" 2>&1 \
     || { tail -40 "$WORK/build.log" >&2; exit 1; }
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
     -u "$DD/Build/Products/Debug/Ember.app" 2>/dev/null || true
@@ -28,11 +28,10 @@ fi
 APP_DATA="$(find "$DD/Build/Intermediates.noindex" -path '*/Ember.build/*' -name '*.stringsdata' 2>/dev/null | sort)"
 [ -n "$APP_DATA" ] || { echo "strings.sh: no Ember .stringsdata under $DD (was it an Xcode build of the app?)" >&2; exit 1; }
 
-echo "strings.sh: extracting EmberKit's strings…" >&2
+KIT_DATA="$(find "$DD/Build/Intermediates.noindex" -path '*/EmberKit.build/*' -name '*.stringsdata' 2>/dev/null | sort)"
+[ -n "$KIT_DATA" ] || { echo "strings.sh: no EmberKit .stringsdata under $DD (build the app with SWIFT_EMIT_LOC_STRINGS=YES)" >&2; exit 1; }
 mkdir -p "$WORK/kit"
-swift build --package-path "$REPO/macos" --target EmberKit --scratch-path "$WORK/kitbuild" \
-  -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$WORK/kit" \
-  >"$WORK/kit.log" 2>&1 || { tail -40 "$WORK/kit.log" >&2; exit 1; }
+while IFS= read -r f; do cp "$f" "$WORK/kit/"; done <<<"$KIT_DATA"
 
 printf '%s\n' "$APP_DATA" >"$WORK/app.list"
 if [ "$MODE" = sync ]; then
