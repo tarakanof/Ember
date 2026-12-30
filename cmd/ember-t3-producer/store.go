@@ -358,7 +358,7 @@ func readTables(ctx context.Context, db querier, path string, schema int, pick s
 
 // mode=ro still reads the live WAL (immutable=1 would not).
 func openReadOnly(path string) (*sql.DB, error) {
-	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&_pragma=busy_timeout(2000)&_pragma=query_only(1)"}
+	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&_pragma=busy_timeout(2000)&_pragma=query_only(1)&_pragma=temp_store(2)"}
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, err

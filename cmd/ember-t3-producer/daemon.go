@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -58,6 +57,7 @@ func runDaemon() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	home, _ := os.UserHomeDir()
+	producer.RemoveMarkers(cfg.StateDir, toolName)
 	auto, ok := producer.DaemonServer(ctx, home, cfg.ServerURL, cfg.ServerAuto, cfg.ServerInstance)
 	if !ok {
 		return
@@ -66,7 +66,6 @@ func runDaemon() {
 	if path, err := producer.LinkStatusPath("t3-producer"); err == nil {
 		client.WithLinkStatus(producer.NewLinkStatus(path))
 	}
-	sweepMarkers(cfg.StateDir)
 	d := newDaemon(cfg, client)
 	defer d.store.Close()
 
@@ -125,15 +124,11 @@ func (d *daemon) send(ctx context.Context, posts []producer.StatusRequest, delet
 		if err := d.client.Post(ctx, req); err != nil {
 			daemonFailLog.Warn(slog.Default(), "t3_post", "status POST failed", "err", err)
 		}
-		if body, err := json.Marshal(req); err == nil {
-			_ = writeMarker(d.cfg.StateDir, req.Session, body)
-		}
 	}
 	for _, req := range deletes {
 		if err := d.client.Delete(ctx, req); err != nil {
 			daemonFailLog.Warn(slog.Default(), "t3_delete", "status DELETE failed", "err", err)
 		}
-		_ = removeMarker(d.cfg.StateDir, req.Session)
 	}
 }
 

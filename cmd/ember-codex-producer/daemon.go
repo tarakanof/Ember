@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -27,6 +26,7 @@ func runDaemon() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	home, _ := os.UserHomeDir()
+	producer.RemoveMarkers(cfg.StateDir, "codex")
 	auto, ok := producer.DaemonServer(ctx, home, cfg.ServerURL, cfg.ServerAuto, cfg.ServerInstance)
 	if !ok {
 		return
@@ -48,23 +48,15 @@ func runDaemon() {
 		runOnce(ctx, w, as, client)
 		select {
 		case <-ctx.Done():
-			shutdown(w, as)
+			shutdown(w)
 			return
 		case <-ticker.C:
 		}
 	}
 }
 
-func shutdown(w *watcher, as *appServer) {
+func shutdown(w *watcher) {
 	w.history.save(w.now())
-	for _, ss := range w.sessions {
-		_ = removeMarker(w.cfg.StateDir, ss.uuid)
-	}
-	if as != nil {
-		for id := range as.tick().owned {
-			_ = removeMarker(w.cfg.StateDir, id)
-		}
-	}
 }
 
 func cycle(w *watcher, as *appServer) (posts []producer.StatusRequest, deletes []producer.DeleteRequest, usages []producer.UsageRequest) {
@@ -107,15 +99,11 @@ func runOnce(ctx context.Context, w *watcher, as *appServer, client *producer.Cl
 		if err := client.Post(ctx, req); err != nil {
 			daemonFailLog.Warn(slog.Default(), "codex_post", "status POST failed", "err", err)
 		}
-		if body, err := json.Marshal(req); err == nil {
-			_ = writeMarker(w.cfg.StateDir, req.Session, body)
-		}
 	}
 	for _, req := range deletes {
 		if err := client.Delete(ctx, req); err != nil {
 			daemonFailLog.Warn(slog.Default(), "codex_delete", "status DELETE failed", "err", err)
 		}
-		_ = removeMarker(w.cfg.StateDir, req.Session)
 	}
 	for _, u := range usages {
 		if err := client.Usage(ctx, u); err != nil {

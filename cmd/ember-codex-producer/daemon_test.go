@@ -48,7 +48,7 @@ func TestRunOnce_PostsAndDeletes(t *testing.T) {
 	}
 }
 
-func TestRunOnce_WritesAndRemovesMarker(t *testing.T) {
+func TestRunOnce_WritesNoMarker(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
 	}))
@@ -58,18 +58,10 @@ func TestRunOnce_WritesAndRemovesMarker(t *testing.T) {
 	now := time.Now()
 	writeRollout(t, dir, "rollout-cli.jsonl", now, metaCLI, evStarted)
 	w := newTestWatcher(dir, now)
-	client := producer.NewClient(srv.URL, "", time.Second)
 
-	runOnce(context.Background(), w, nil, client)
-	marker := filepath.Join(w.cfg.StateDir, "u-123.json")
-	if _, err := os.Stat(marker); err != nil {
-		t.Fatalf("marker not written after POST: %v", err)
-	}
-
-	w.now = func() time.Time { return now.Add(200 * time.Second) }
-	runOnce(context.Background(), w, nil, client)
-	if _, err := os.Stat(marker); !os.IsNotExist(err) {
-		t.Errorf("marker should be removed after reap, stat err = %v", err)
+	runOnce(context.Background(), w, nil, producer.NewClient(srv.URL, "", time.Second))
+	if _, err := os.Stat(filepath.Join(w.cfg.StateDir, "u-123.json")); !os.IsNotExist(err) {
+		t.Fatalf("post left a marker, stat err = %v", err)
 	}
 }
 
