@@ -2144,8 +2144,8 @@ measured number, its budget and the folder with the scratch logs.
 The performance gate runs the server and the producers for a few minutes. It
 doesn't measure disk writes or Ember.app, so it passed both the T3 producer's
 SQLite temp files (#905: 1.6 GB a day measured, ~1.8 GB calculated from the
-spill size) and Settings' work while covered (#903). Read those from the running processes. This only reads counters and
-needs no `sudo`:
+spill size) and Settings' work while covered (#903). Read those from the
+running processes. This only reads counters and needs no `sudo`:
 
 ```sh
 dir=$(mktemp -d)
