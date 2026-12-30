@@ -68,7 +68,7 @@ func cachedShadowsLookLikeLiveShadows(size: Int, bound: Int) {
     for (name, p) in poses {
         let first = image(p, size: 256, cached: true)
         _ = image(BotPose(), size: 96, cached: true)
-        _ = image(pose { $0.triangle = 0.5 }, size: 256, cached: true)
+        _ = image(pose { $0.triangle = p.triangle == 0 ? 1 : 0 }, size: 256, cached: true)
         #expect(sameImage(first, image(p, size: 256, cached: true)), "\(name)")
     }
 }
