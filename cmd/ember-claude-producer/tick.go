@@ -55,6 +55,7 @@ func runDaemon() {
 	daemonServer = auto
 	go usagePollLoop(ctx)
 	go agentsWatchLoop(ctx)
+	go lockSweepLoop(ctx)
 	ticker := time.NewTicker(heartbeatInterval)
 	defer ticker.Stop()
 	for {

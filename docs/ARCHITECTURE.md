@@ -1296,8 +1296,13 @@ Claude producer constraints:
   fields, which change on every assistant message. Hooks stamp `hook_at`, the statusline
   `statusline_at`; `doctor` warns when a busy session's statusline is fresh but
   no hook wrote for 10 min (markers without `hook_at` are skipped).
-- **Session lock file.** The per-session lock file is never deleted: removing
-  it would break the POSIX flock-on-inode guarantee between concurrent holders.
+- **Session lock files** (#906). Removing a marker never removes its lock: a
+  waiter on an unlinked file excludes nobody. The daemon sweeps at start and
+  every 24 h: a `<session>.lock` older than a day, with no marker, is locked
+  without blocking, re-checked for a marker and unlinked while held. Every
+  locker then compares its file with the one at the path and reopens on a
+  mismatch, so a hook that opened the file before the unlink still excludes
+  the next one.
 
 ### Menu-bar app — `macos/` (native SwiftUI)
 
