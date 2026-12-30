@@ -382,43 +382,45 @@ private func flatten(_ v: Any, _ prefix: String = "", into out: inout [String: S
     }
 }
 
-@Test func knobThemePinsEveryKey() throws {
-    var flat: [String: String] = [:]
-    flatten(try themeJSON(), into: &flat)
-    for key in Set(flat.keys).union(pinned.keys).sorted() {
-        #expect(flat[key] == pinned[key], "knob-theme.json \(key)")
+struct KnobThemeTests {
+    @Test func knobThemePinsEveryKey() throws {
+        var flat: [String: String] = [:]
+        flatten(try themeJSON(), into: &flat)
+        for key in Set(flat.keys).union(pinned.keys).sorted() {
+            #expect(flat[key] == pinned[key], "knob-theme.json \(key)")
+        }
+        let scale = try KnobTheme.load().weather.scale
+        #expect(scale.stopsC.count == scale.colors.count)
+        #expect(scale.stopsC == scale.stopsC.sorted() && scale.stopsC.first == scale.loC && scale.stopsC.last == scale.hiC)
+        #expect(KnobTheme.fontURL != nil)
     }
-    let scale = try KnobTheme.load().weather.scale
-    #expect(scale.stopsC.count == scale.colors.count)
-    #expect(scale.stopsC == scale.stopsC.sorted() && scale.stopsC.first == scale.loC && scale.stopsC.last == scale.hiC)
-    #expect(KnobTheme.fontURL != nil)
-}
 
-@Test func knobThemeRejectsMissingKeysAndBadColours() {
-    #expect(throws: (any Error).self) { try JSONDecoder().decode([RGB].self, from: Data(#"["red"]"#.utf8)) }
-    #expect((try? JSONDecoder().decode([RGB].self, from: Data(##"["#0A0B0C"]"##.utf8))) == [RGB(r: 10, g: 11, b: 12)])
-}
+    @Test func knobThemeRejectsMissingKeysAndBadColours() {
+        #expect(throws: (any Error).self) { try JSONDecoder().decode([RGB].self, from: Data(#"["red"]"#.utf8)) }
+        #expect((try? JSONDecoder().decode([RGB].self, from: Data(##"["#0A0B0C"]"##.utf8))) == [RGB(r: 10, g: 11, b: 12)])
+    }
 
-@Test func cinderDirFromTheEnvironmentHasEveryFileTheParityTestsRead() {
-    guard let env = ProcessInfo.processInfo.environment["CINDER_DIR"] else { return }
-    let root = URL(fileURLWithPath: env)
-    for file in ["firmware/main/bot_view.c", "firmware/components/ember_host/include/ember_host.h", "firmware/components/bot/tool_marks.c", "firmware/components/nowplaying/np.c", "firmware/test/host/test_np.c",
-                 "firmware/components/bot/bot_behavior.c",
-                 "firmware/main/temp_face.c", "firmware/main/font_digits_96.c", "firmware/main/font_face_36.c",
-                 "firmware/components/weather/wx_temp.c", "firmware/components/weather/wx_paint.c",
-                 "firmware/components/weather/include/wx_temp.h", "firmware/components/weather/include/wx_paint.h",
-                 "firmware/components/weather/include/wx_faces.h", "firmware/components/weather/include/wx_cast.h",
-                 "firmware/components/weather/include/wx_wind.h", "firmware/components/knob_view/knob_view.c",
-                 "firmware/components/weather/wx_rain.c", "firmware/components/weather/wx_cast.c",
-                 "firmware/components/weather/wx_wind.c", "firmware/components/weather/wx_days.c",
-                 "firmware/components/weather/include/wx_days.h", "firmware/components/weather/wx_sun.c",
-                 "firmware/components/weather/include/wx_sun.h", "firmware/components/weather/wx_air.c",
-                 "firmware/components/weather/include/wx_air.h", "firmware/components/weather/wx_clock.c",
-                 "firmware/components/weather/weather_face.c", "firmware/components/demo/demo.c",
-                 "firmware/components/weather/include/wx_rain.h", "firmware/components/print/include/print.h",
-                 "firmware/components/print/print.c", "firmware/components/print/print_draw.c", "firmware/main/print_view.c",
-                 "firmware/components/nowplaying/include/np_cover.h"] {
-        #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent(file).path), "CINDER_DIR has no \(file)")
+    @Test func cinderDirFromTheEnvironmentHasEveryFileTheParityTestsRead() {
+        guard let env = ProcessInfo.processInfo.environment["CINDER_DIR"] else { return }
+        let root = URL(fileURLWithPath: env)
+        for file in ["firmware/main/bot_view.c", "firmware/components/ember_host/include/ember_host.h", "firmware/components/bot/tool_marks.c", "firmware/components/nowplaying/np.c", "firmware/test/host/test_np.c",
+                     "firmware/components/bot/bot_behavior.c",
+                     "firmware/main/temp_face.c", "firmware/main/font_digits_96.c", "firmware/main/font_face_36.c",
+                     "firmware/components/weather/wx_temp.c", "firmware/components/weather/wx_paint.c",
+                     "firmware/components/weather/include/wx_temp.h", "firmware/components/weather/include/wx_paint.h",
+                     "firmware/components/weather/include/wx_faces.h", "firmware/components/weather/include/wx_cast.h",
+                     "firmware/components/weather/include/wx_wind.h", "firmware/components/knob_view/knob_view.c",
+                     "firmware/components/weather/wx_rain.c", "firmware/components/weather/wx_cast.c",
+                     "firmware/components/weather/wx_wind.c", "firmware/components/weather/wx_days.c",
+                     "firmware/components/weather/include/wx_days.h", "firmware/components/weather/wx_sun.c",
+                     "firmware/components/weather/include/wx_sun.h", "firmware/components/weather/wx_air.c",
+                     "firmware/components/weather/include/wx_air.h", "firmware/components/weather/wx_clock.c",
+                     "firmware/components/weather/weather_face.c", "firmware/components/demo/demo.c",
+                     "firmware/components/weather/include/wx_rain.h", "firmware/components/print/include/print.h",
+                     "firmware/components/print/print.c", "firmware/components/print/print_draw.c", "firmware/main/print_view.c",
+                     "firmware/components/nowplaying/include/np_cover.h"] {
+            #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent(file).path), "CINDER_DIR has no \(file)")
+        }
     }
 }
 
@@ -931,68 +933,70 @@ private func printChecks() -> [Check] {
     return c
 }
 
-@Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
-func themeMatchesCinderSource() throws {
-    let root = try #require(cinderDir).appendingPathComponent("firmware")
-    var flat: [String: String] = [:]
-    flatten(try themeJSON(), into: &flat)
-    var covered = Set<String>()
-    for check in allChecks() {
-        let src = try String(contentsOf: root.appendingPathComponent(check.file), encoding: .utf8)
-        let re = try NSRegularExpression(pattern: check.pattern, options: [.dotMatchesLineSeparators])
-        guard let m = re.firstMatch(in: src, range: NSRange(src.startIndex..., in: src)) else {
-            Issue.record("\(check.file): no match for \(check.pattern)")
-            continue
+extension KnobThemeTests {
+    @Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
+    func themeMatchesCinderSource() throws {
+        let root = try #require(cinderDir).appendingPathComponent("firmware")
+        var flat: [String: String] = [:]
+        flatten(try themeJSON(), into: &flat)
+        var covered = Set<String>()
+        for check in allChecks() {
+            let src = try String(contentsOf: root.appendingPathComponent(check.file), encoding: .utf8)
+            let re = try NSRegularExpression(pattern: check.pattern, options: [.dotMatchesLineSeparators])
+            guard let m = re.firstMatch(in: src, range: NSRange(src.startIndex..., in: src)) else {
+                Issue.record("\(check.file): no match for \(check.pattern)")
+                continue
+            }
+            let groups = (0..<m.numberOfRanges).map { i in
+                Range(m.range(at: i), in: src).map { String(src[$0]) } ?? ""
+            }
+            for (key, value) in check.keys {
+                covered.insert(key)
+                #expect(flat[key] == value(groups), "\(key) vs \(check.file)")
+            }
         }
-        let groups = (0..<m.numberOfRanges).map { i in
-            Range(m.range(at: i), in: src).map { String(src[$0]) } ?? ""
-        }
-        for (key, value) in check.keys {
-            covered.insert(key)
-            #expect(flat[key] == value(groups), "\(key) vs \(check.file)")
-        }
+        let codeOnly: Set<String> = ["version", "screen.diameter_px", "font.family", "font.file", "bot.body_color"]
+        let uncovered = Set(flat.keys).subtracting(covered).subtracting(codeOnly)
+            .filter { !$0.hasPrefix("font.metrics") || $0.hasPrefix("font.metrics.36.") || $0.hasPrefix("font.metrics.96.") }
+        #expect(uncovered.isEmpty, "theme keys with no firmware check: \(uncovered.sorted())")
     }
-    let codeOnly: Set<String> = ["version", "screen.diameter_px", "font.family", "font.file", "bot.body_color"]
-    let uncovered = Set(flat.keys).subtracting(covered).subtracting(codeOnly)
-        .filter { !$0.hasPrefix("font.metrics") || $0.hasPrefix("font.metrics.36.") || $0.hasPrefix("font.metrics.96.") }
-    #expect(uncovered.isEmpty, "theme keys with no firmware check: \(uncovered.sorted())")
-}
 
-@Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
-func markImagesMatchFirmwareMasks() throws {
-    let root = try #require(cinderDir).appendingPathComponent("firmware/components/bot/tool_marks.c")
-    let src = try String(contentsOf: root, encoding: .utf8)
-    for tool in ["claude", "codex"] {
-        let re = try NSRegularExpression(pattern: "k_\(tool)\\[[^\\]]*\\] = \\{([^}]*)\\}", options: [.dotMatchesLineSeparators])
-        let m = try #require(re.firstMatch(in: src, range: NSRange(src.startIndex..., in: src)))
-        let body = String(src[Range(m.range(at: 1), in: src)!].drop(while: { $0 != "\n" }))
-        let dims = try #require(NSRegularExpression(pattern: "k_\(tool)\\[(\\d+) \\* (\\d+)\\]").firstMatch(in: src, range: NSRange(src.startIndex..., in: src)))
-        let w = Int(src[Range(dims.range(at: 1), in: src)!])!, hh = Int(src[Range(dims.range(at: 2), in: src)!])!
-        let want = body.split(whereSeparator: { $0 == "," || $0.isWhitespace }).compactMap { UInt8($0) }
-        let url = try #require(Bundle.module.url(forResource: "knob-mark-\(tool)", withExtension: "png"))
-        let img = try #require(CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
-        #expect(img.width == w && img.height == hh && want.count == w * hh, "\(tool) size")
-        #expect(Double(img.height) == (try KnobTheme.load().bot.host.markHPx), "\(tool) height is the theme's mark height")
-        var rgba = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        let ctx = CGContext(data: &rgba, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: img.width * 4,
-                            space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        let got = stride(from: 3, to: rgba.count, by: 4).map { rgba[$0] }
-        #expect(got == want, "\(tool) mask differs from firmware")
+    @Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
+    func markImagesMatchFirmwareMasks() throws {
+        let root = try #require(cinderDir).appendingPathComponent("firmware/components/bot/tool_marks.c")
+        let src = try String(contentsOf: root, encoding: .utf8)
+        for tool in ["claude", "codex"] {
+            let re = try NSRegularExpression(pattern: "k_\(tool)\\[[^\\]]*\\] = \\{([^}]*)\\}", options: [.dotMatchesLineSeparators])
+            let m = try #require(re.firstMatch(in: src, range: NSRange(src.startIndex..., in: src)))
+            let body = String(src[Range(m.range(at: 1), in: src)!].drop(while: { $0 != "\n" }))
+            let dims = try #require(NSRegularExpression(pattern: "k_\(tool)\\[(\\d+) \\* (\\d+)\\]").firstMatch(in: src, range: NSRange(src.startIndex..., in: src)))
+            let w = Int(src[Range(dims.range(at: 1), in: src)!])!, hh = Int(src[Range(dims.range(at: 2), in: src)!])!
+            let want = body.split(whereSeparator: { $0 == "," || $0.isWhitespace }).compactMap { UInt8($0) }
+            let url = try #require(Bundle.module.url(forResource: "knob-mark-\(tool)", withExtension: "png"))
+            let img = try #require(CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+            #expect(img.width == w && img.height == hh && want.count == w * hh, "\(tool) size")
+            #expect(Double(img.height) == (try KnobTheme.load().bot.host.markHPx), "\(tool) height is the theme's mark height")
+            var rgba = [UInt8](repeating: 0, count: img.width * img.height * 4)
+            let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+            let ctx = CGContext(data: &rgba, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: img.width * 4,
+                                space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+            let got = stride(from: 3, to: rgba.count, by: 4).map { rgba[$0] }
+            #expect(got == want, "\(tool) mask differs from firmware")
+        }
     }
-}
 
-@Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
-func projectSlotsMatchCinder() throws {
-    let h = try #require(cinderDir).appendingPathComponent("firmware/components/ember_host/include/ember_host.h")
-    let src = try String(contentsOf: h, encoding: .utf8)
-    for (name, want) in [("EMBER_PROJECT_SLOTS", KnobMood.projectSlots), ("EMBER_LABEL_SLOTS", KnobMood.labelSlots)] {
-        let re = try NSRegularExpression(pattern: "#define \(name) (\\d+)")
-        let m = try #require(re.firstMatch(in: src, range: NSRange(src.startIndex..., in: src)), "\(name)")
-        #expect(Int(src[Range(m.range(at: 1), in: src)!]) == want, "\(name)")
+    @Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
+    func projectSlotsMatchCinder() throws {
+        let h = try #require(cinderDir).appendingPathComponent("firmware/components/ember_host/include/ember_host.h")
+        let src = try String(contentsOf: h, encoding: .utf8)
+        for (name, want) in [("EMBER_PROJECT_SLOTS", KnobMood.projectSlots), ("EMBER_LABEL_SLOTS", KnobMood.labelSlots)] {
+            let re = try NSRegularExpression(pattern: "#define \(name) (\\d+)")
+            let m = try #require(re.firstMatch(in: src, range: NSRange(src.startIndex..., in: src)), "\(name)")
+            #expect(Int(src[Range(m.range(at: 1), in: src)!]) == want, "\(name)")
+        }
+        #expect(src.contains(#"#define EMBER_ELLIPSIS "...""#))
     }
-    #expect(src.contains(#"#define EMBER_ELLIPSIS "...""#))
 }
 
 private func cinderMoods(_ expr: String, _ term: String) throws -> Set<BotMood> {
@@ -1014,31 +1018,33 @@ func cinderMatch(_ file: String, _ pattern: String) throws -> String {
     return String(src[Range(m.range(at: 1), in: src)!])
 }
 
-@Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
-func toolMarkGateMatchesCinder() throws {
-    let hidden = try cinderMoods(try cinderMatch(bb, #"bool bot_label_mark\(bot_mood_t m\) \{ return (m != BOT_[A-Z]+); \}"#), "m != ")
-    #expect(Set(BotMood.allCases.filter { !KnobMood.marksTool($0) }) == hidden)
-}
+extension KnobThemeTests {
+    @Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
+    func toolMarkGateMatchesCinder() throws {
+        let hidden = try cinderMoods(try cinderMatch(bb, #"bool bot_label_mark\(bot_mood_t m\) \{ return (m != BOT_[A-Z]+); \}"#), "m != ")
+        #expect(Set(BotMood.allCases.filter { !KnobMood.marksTool($0) }) == hidden)
+    }
 
-@Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
-func labelMoodsAndHostLineMatchCinder() throws {
-    let show = try cinderMatch(bv, #"static void host_sync\(void\)\s*\{\s*bool show = s_opt_label && s_host\.text\[0\] &&\s*\(([^;]*)\);"#)
-    let shown = try cinderMoods(show, "s_rim_mood == ")
-    #expect(shown == KnobMood.labelMoods)
-    let sub = try cinderMatch(bv, #"const char \*sub = ([^?;]*) \? s_host\.sub : "";"#)
-    let lined = try cinderMoods(sub, "s_rim_mood == ")
-    #expect(lined == KnobMood.hostLineMoods)
-}
+    @Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
+    func labelMoodsAndHostLineMatchCinder() throws {
+        let show = try cinderMatch(bv, #"static void host_sync\(void\)\s*\{\s*bool show = s_opt_label && s_host\.text\[0\] &&\s*\(([^;]*)\);"#)
+        let shown = try cinderMoods(show, "s_rim_mood == ")
+        #expect(shown == KnobMood.labelMoods)
+        let sub = try cinderMatch(bv, #"const char \*sub = ([^?;]*) \? s_host\.sub : "";"#)
+        let lined = try cinderMoods(sub, "s_rim_mood == ")
+        #expect(lined == KnobMood.hostLineMoods)
+    }
 
-@Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
-func valueDegreeShiftMatchesFontDigits96() throws {
-    let src = try String(contentsOf: try #require(cinderDir).appendingPathComponent("firmware/main/font_digits_96.c"), encoding: .utf8)
-    let list = try cinderMatch("main/font_digits_96.c", #"font_digits_96_unicode_list\[\] = \{([^}]*)\}"#)
-    let offsets = list.split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines).dropFirst(2), radix: 16) }
-    let index = try #require(offsets.firstIndex(of: 0xB0 - 32))
-    let rx = try NSRegularExpression(pattern: #"\.adv_w = (\d+),"#)
-    let advs = rx.matches(in: src, range: NSRange(src.startIndex..., in: src)).map { Int(src[Range($0.range(at: 1), in: src)!])! }
-    let theme = try KnobTheme.load()
-    let deg = (advs[index + 1] + 8) / 16 + Int(theme.weather.value.letterSpacePx)
-    #expect(KnobFaceRender.degreeShift(theme.weather.value, theme) == Double(deg / 2))
+    @Test(.enabled(if: cinderDir != nil, "no cinder checkout next to this repo (set CINDER_DIR)"))
+    func valueDegreeShiftMatchesFontDigits96() throws {
+        let src = try String(contentsOf: try #require(cinderDir).appendingPathComponent("firmware/main/font_digits_96.c"), encoding: .utf8)
+        let list = try cinderMatch("main/font_digits_96.c", #"font_digits_96_unicode_list\[\] = \{([^}]*)\}"#)
+        let offsets = list.split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines).dropFirst(2), radix: 16) }
+        let index = try #require(offsets.firstIndex(of: 0xB0 - 32))
+        let rx = try NSRegularExpression(pattern: #"\.adv_w = (\d+),"#)
+        let advs = rx.matches(in: src, range: NSRange(src.startIndex..., in: src)).map { Int(src[Range($0.range(at: 1), in: src)!])! }
+        let theme = try KnobTheme.load()
+        let deg = (advs[index + 1] + 8) / 16 + Int(theme.weather.value.letterSpacePx)
+        #expect(KnobFaceRender.degreeShift(theme.weather.value, theme) == Double(deg / 2))
+    }
 }

@@ -76,27 +76,29 @@ private func menuStrings() throws -> [LocalizedStringResource] {
     return out
 }
 
-@Test func menuStringsAreInTheAppCatalog() throws {
-    let url = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("Ember/Localizable.xcstrings")
-    let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-    let keys = Set((catalog["strings"] as? [String: Any] ?? [:]).keys)
-    let strings = try menuStrings()
-    #expect(strings.count > 40)
-    let missing = Set(strings.map(\.key)).subtracting(keys).sorted()
-    #expect(missing.isEmpty, "add to Localizable.xcstrings: \(missing)")
-}
+struct MenuStringCatalogTests {
+    @Test func menuStringsAreInTheAppCatalog() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Ember/Localizable.xcstrings")
+        let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let keys = Set((catalog["strings"] as? [String: Any] ?? [:]).keys)
+        let strings = try menuStrings()
+        #expect(strings.count > 40)
+        let missing = Set(strings.map(\.key)).subtracting(keys).sorted()
+        #expect(missing.isEmpty, "add to Localizable.xcstrings: \(missing)")
+    }
 
-@Test func todaySessionsHasPluralVariations() throws {
-    let url = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("Ember/Localizable.xcstrings")
-    let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-    let entry = (catalog["strings"] as? [String: Any])?["Today %lld sessions · %@"] as? [String: Any]
-    let en = (entry?["localizations"] as? [String: Any])?["en"] as? [String: Any]
-    let plural = (en?["variations"] as? [String: Any])?["plural"] as? [String: Any]
-    let one = ((plural?["one"] as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String
-    #expect(one == "Today %lld session · %@")
-    #expect(plural?["other"] != nil)
+    @Test func todaySessionsHasPluralVariations() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Ember/Localizable.xcstrings")
+        let catalog = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let entry = (catalog["strings"] as? [String: Any])?["Today %lld sessions · %@"] as? [String: Any]
+        let en = (entry?["localizations"] as? [String: Any])?["en"] as? [String: Any]
+        let plural = (en?["variations"] as? [String: Any])?["plural"] as? [String: Any]
+        let one = ((plural?["one"] as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String
+        #expect(one == "Today %lld session · %@")
+        #expect(plural?["other"] != nil)
+    }
 }

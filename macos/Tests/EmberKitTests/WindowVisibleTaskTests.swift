@@ -66,66 +66,68 @@ private struct Stub: View {
     }
 }
 
-@MainActor @Test func hiddenWindowStopsTheWorkWhileAnUngatedTaskGoesOn() async {
-    let h = Hosted()
-    await h.settle()
-    #expect(h.box.worked == 1)
-    await h.advance(5)
-    #expect(h.box.worked == 2)
-    await h.set(visible: false)
-    let followed = h.box.followed
-    await h.advance(60)
-    #expect(h.box.worked == 2)
-    #expect(h.box.followed == followed + 60)
-}
-
-@MainActor @Test(arguments: [false, true]) func shownAgainWorksAtOnce(startsAfterWait: Bool) async {
-    let h = Hosted(startsAfterWait: startsAfterWait)
-    await h.settle()
-    await h.advance(5)
-    let before = h.box.worked
-    await h.set(visible: false)
-    await h.set(visible: true)
-    #expect(h.box.worked == before + 1)
-    await h.advance(5)
-    #expect(h.box.worked == before + 2)
-}
-
-@MainActor @Test func workThatStartsAfterAWaitDoesSoOnAppearAndOnANewID() async {
-    let h = Hosted(startsAfterWait: true)
-    await h.settle()
-    #expect(h.box.worked == 0)
-    await h.advance(5)
-    #expect(h.box.worked == 1)
-    h.box.id = 1
-    await h.settle()
-    #expect(h.box.worked == 1)
-}
-
-@MainActor @Test func disabledWorkStaysIdleUntilEnabled() async {
-    let h = Hosted()
-    h.box.enabled = false
-    await h.advance(30)
-    #expect(h.box.worked == 0)
-    h.box.enabled = true
-    await h.settle()
-    #expect(h.box.worked == 1)
-}
-
-@Test func timelineTicksOnlyWhileTheWindowShows() {
-    let start = Date(timeIntervalSinceReferenceDate: 1000)
-    func first(_ visible: Bool) -> [TimeInterval] {
-        let entries = WindowPeriodicSchedule(interval: 5, windowVisible: visible).entries(from: start, mode: .normal)
-        return entries.prefix(3).map { $0.timeIntervalSince(start) }
+struct WindowVisibleTaskTests {
+    @MainActor @Test func hiddenWindowStopsTheWorkWhileAnUngatedTaskGoesOn() async {
+        let h = Hosted()
+        await h.settle()
+        #expect(h.box.worked == 1)
+        await h.advance(5)
+        #expect(h.box.worked == 2)
+        await h.set(visible: false)
+        let followed = h.box.followed
+        await h.advance(60)
+        #expect(h.box.worked == 2)
+        #expect(h.box.followed == followed + 60)
     }
-    #expect(first(true) == [0, 5, 10])
-    #expect(first(false) == [0])
-}
 
-@Test func botPreviewAnimatesOnlyWhileTheWindowShows() {
-    #expect(KnobBotLive.ticks(animated: true, onScreen: true, windowVisible: true))
-    #expect(!KnobBotLive.ticks(animated: true, onScreen: true, windowVisible: false))
-    #expect(!KnobBotLive.ticks(animated: true, onScreen: false, windowVisible: true))
-    #expect(!KnobBotLive.ticks(animated: false, onScreen: true, windowVisible: true))
+    @MainActor @Test(arguments: [false, true]) func shownAgainWorksAtOnce(startsAfterWait: Bool) async {
+        let h = Hosted(startsAfterWait: startsAfterWait)
+        await h.settle()
+        await h.advance(5)
+        let before = h.box.worked
+        await h.set(visible: false)
+        await h.set(visible: true)
+        #expect(h.box.worked == before + 1)
+        await h.advance(5)
+        #expect(h.box.worked == before + 2)
+    }
+
+    @MainActor @Test func workThatStartsAfterAWaitDoesSoOnAppearAndOnANewID() async {
+        let h = Hosted(startsAfterWait: true)
+        await h.settle()
+        #expect(h.box.worked == 0)
+        await h.advance(5)
+        #expect(h.box.worked == 1)
+        h.box.id = 1
+        await h.settle()
+        #expect(h.box.worked == 1)
+    }
+
+    @MainActor @Test func disabledWorkStaysIdleUntilEnabled() async {
+        let h = Hosted()
+        h.box.enabled = false
+        await h.advance(30)
+        #expect(h.box.worked == 0)
+        h.box.enabled = true
+        await h.settle()
+        #expect(h.box.worked == 1)
+    }
+
+    @Test func timelineTicksOnlyWhileTheWindowShows() {
+        let start = Date(timeIntervalSinceReferenceDate: 1000)
+        func first(_ visible: Bool) -> [TimeInterval] {
+            let entries = WindowPeriodicSchedule(interval: 5, windowVisible: visible).entries(from: start, mode: .normal)
+            return entries.prefix(3).map { $0.timeIntervalSince(start) }
+        }
+        #expect(first(true) == [0, 5, 10])
+        #expect(first(false) == [0])
+    }
+
+    @Test func botPreviewAnimatesOnlyWhileTheWindowShows() {
+        #expect(KnobBotLive.ticks(animated: true, onScreen: true, windowVisible: true))
+        #expect(!KnobBotLive.ticks(animated: true, onScreen: true, windowVisible: false))
+        #expect(!KnobBotLive.ticks(animated: true, onScreen: false, windowVisible: true))
+        #expect(!KnobBotLive.ticks(animated: false, onScreen: true, windowVisible: true))
+    }
 }
 #endif

@@ -10,59 +10,61 @@ private let referenceDate: Date = {
     return c.date(from: DateComponents(year: 2026, month: 6, day: 7, hour: 14, minute: 5, second: 9))!
 }()
 
-@Test func transitionDisplayNameTitleCasesTheRawName() {
-    #expect(DeviceKnownValues.displayName("random") == "Random")
-    #expect(DeviceKnownValues.displayName("pixelate") == "Pixelate")
-    #expect(DeviceKnownValues.displayName("") == "")
-}
-
-@Test func timePreviewRenders24HourWithSeconds() {
-    let s = DeviceKnownValues.timePreview(hour24: true, leadingZero: true, showSeconds: true, showAmPm: false,
-                                           at: referenceDate, timeZone: utc)
-    #expect(s == "14:05:09")
-}
-
-@Test func timePreviewLeadingZeroPadsSingleDigitHour() {
-    let s = DeviceKnownValues.timePreview(hour24: false, leadingZero: true, showSeconds: false, showAmPm: false,
-                                           at: referenceDate, timeZone: utc)
-    #expect(s == "02:05")
-}
-
-@Test func timePreviewTwelveHourWrapsAtNoonAndMidnight() {
-    let calendar: (Int) -> Date = { hour in
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = utc
-        return c.date(from: DateComponents(year: 2026, month: 6, day: 7, hour: hour, minute: 0))!
+struct DeviceKnownValuesTests {
+    @Test func transitionDisplayNameTitleCasesTheRawName() {
+        #expect(DeviceKnownValues.displayName("random") == "Random")
+        #expect(DeviceKnownValues.displayName("pixelate") == "Pixelate")
+        #expect(DeviceKnownValues.displayName("") == "")
     }
-    func preview(_ hour: Int) -> String {
-        DeviceKnownValues.timePreview(hour24: false, leadingZero: false, showSeconds: false, showAmPm: true,
-                                       at: calendar(hour), timeZone: utc)
+
+    @Test func timePreviewRenders24HourWithSeconds() {
+        let s = DeviceKnownValues.timePreview(hour24: true, leadingZero: true, showSeconds: true, showAmPm: false,
+                                               at: referenceDate, timeZone: utc)
+        #expect(s == "14:05:09")
     }
-    #expect(preview(0) == "12:00 AM")
-    #expect(preview(12) == "12:00 PM")
-    #expect(preview(13) == "1:00 PM")
-}
 
-@Test func datePreviewRendersDayMonthYearWithDotAndTwoDigitYear() {
-    let s = DeviceKnownValues.datePreview(order: .dayMonthYear, separator: .dot, yearMode: .twoDigit,
-                                           at: referenceDate, timeZone: utc)
-    #expect(s == "07.06.26")
-}
+    @Test func timePreviewLeadingZeroPadsSingleDigitHour() {
+        let s = DeviceKnownValues.timePreview(hour24: false, leadingZero: true, showSeconds: false, showAmPm: false,
+                                               at: referenceDate, timeZone: utc)
+        #expect(s == "02:05")
+    }
 
-@Test func datePreviewRendersYearMonthDayWithDashAndFourDigitYear() {
-    let s = DeviceKnownValues.datePreview(order: .yearMonthDay, separator: .dash, yearMode: .fourDigit,
-                                           at: referenceDate, timeZone: utc)
-    #expect(s == "2026-06-07")
-}
+    @Test func timePreviewTwelveHourWrapsAtNoonAndMidnight() {
+        let calendar: (Int) -> Date = { hour in
+            var c = Calendar(identifier: .gregorian)
+            c.timeZone = utc
+            return c.date(from: DateComponents(year: 2026, month: 6, day: 7, hour: hour, minute: 0))!
+        }
+        func preview(_ hour: Int) -> String {
+            DeviceKnownValues.timePreview(hour24: false, leadingZero: false, showSeconds: false, showAmPm: true,
+                                           at: calendar(hour), timeZone: utc)
+        }
+        #expect(preview(0) == "12:00 AM")
+        #expect(preview(12) == "12:00 PM")
+        #expect(preview(13) == "1:00 PM")
+    }
 
-@Test func datePreviewHidesYearWhenYearModeIsNone() {
-    let s = DeviceKnownValues.datePreview(order: .monthDayYear, separator: .slash, yearMode: .none,
-                                           at: referenceDate, timeZone: utc)
-    #expect(s == "06/07")
-}
+    @Test func datePreviewRendersDayMonthYearWithDotAndTwoDigitYear() {
+        let s = DeviceKnownValues.datePreview(order: .dayMonthYear, separator: .dot, yearMode: .twoDigit,
+                                               at: referenceDate, timeZone: utc)
+        #expect(s == "07.06.26")
+    }
 
-@Test func overlayEffectCasesMatchTheServerEnum() {
-    #expect(OverlayEffect.allCases.count == 6)
-    #expect(OverlayEffect(rawValue: "drizzle") != nil)
-    #expect(OverlayEffect(rawValue: "clear") == nil)
+    @Test func datePreviewRendersYearMonthDayWithDashAndFourDigitYear() {
+        let s = DeviceKnownValues.datePreview(order: .yearMonthDay, separator: .dash, yearMode: .fourDigit,
+                                               at: referenceDate, timeZone: utc)
+        #expect(s == "2026-06-07")
+    }
+
+    @Test func datePreviewHidesYearWhenYearModeIsNone() {
+        let s = DeviceKnownValues.datePreview(order: .monthDayYear, separator: .slash, yearMode: .none,
+                                               at: referenceDate, timeZone: utc)
+        #expect(s == "06/07")
+    }
+
+    @Test func overlayEffectCasesMatchTheServerEnum() {
+        #expect(OverlayEffect.allCases.count == 6)
+        #expect(OverlayEffect(rawValue: "drizzle") != nil)
+        #expect(OverlayEffect(rawValue: "clear") == nil)
+    }
 }

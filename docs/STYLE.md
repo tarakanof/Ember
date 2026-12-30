@@ -225,6 +225,7 @@ When in doubt, write the spec, then point at it from the code's commit message. 
 - Fuzz parsers and any other code accepting unstructured input: `func FuzzX(f *testing.F)`.
 - Golden files for tests that compare against large expected output: regenerate via `go test -update`, never edit by hand.
 - Run `go test ./... -race` before merging anything that touches goroutines. CI runs `-race` on every test.
+- Swift tests go inside a type named after the file (`struct KnobOTATests { @Test func … }`), never at file scope: the compiler expands every file-scope `@Test` again in each batch of files, which made up a third of the test build.
 
 ### Concurrency
 

@@ -58,35 +58,37 @@ final class FakeRunner: ProducerCommandRunning, @unchecked Sendable {
     }
 }
 
-@MainActor @Test func installRunsConfigureThenRegister() throws {
-    let sm = FakeSMAppService(); let runner = FakeRunner()
-    let svc = ProducerInstallService(sm: sm, runner: runner,
-        bundleMacOSDir: URL(fileURLWithPath: "/App/Contents/MacOS"), home: URL(fileURLWithPath: "/Users/x"),
-        fileExists: { !$0.contains("/Library/LaunchAgents/") })
-    try svc.install(.claude)
-    #expect(runner.calls.first?.1 == ["configure"])
-    #expect(runner.calls.first?.0.hasSuffix("ember-claude-producer") == true)
-    #expect(sm.registered == ["com.ember.heartbeat.plist"])
-}
+struct ProducerInstallServiceTests {
+    @MainActor @Test func installRunsConfigureThenRegister() throws {
+        let sm = FakeSMAppService(); let runner = FakeRunner()
+        let svc = ProducerInstallService(sm: sm, runner: runner,
+            bundleMacOSDir: URL(fileURLWithPath: "/App/Contents/MacOS"), home: URL(fileURLWithPath: "/Users/x"),
+            fileExists: { !$0.contains("/Library/LaunchAgents/") })
+        try svc.install(.claude)
+        #expect(runner.calls.first?.1 == ["configure"])
+        #expect(runner.calls.first?.0.hasSuffix("ember-claude-producer") == true)
+        #expect(sm.registered == ["com.ember.heartbeat.plist"])
+    }
 
-@MainActor @Test func registerFailureRollsBackConfigure() {
-    let sm = FakeSMAppService(); sm.registerError = NSError(domain: "x", code: 1)
-    let runner = FakeRunner()
-    let svc = ProducerInstallService(sm: sm, runner: runner,
-        bundleMacOSDir: URL(fileURLWithPath: "/App/Contents/MacOS"), home: URL(fileURLWithPath: "/Users/x"),
-        fileExists: { !$0.contains("/Library/LaunchAgents/") })
-    #expect(throws: (any Error).self) { try svc.install(.claude) }
-    #expect(runner.calls.map(\.1) == [["configure"], ["deconfigure"]])
-    #expect(sm.registered.isEmpty)
-}
+    @MainActor @Test func registerFailureRollsBackConfigure() {
+        let sm = FakeSMAppService(); sm.registerError = NSError(domain: "x", code: 1)
+        let runner = FakeRunner()
+        let svc = ProducerInstallService(sm: sm, runner: runner,
+            bundleMacOSDir: URL(fileURLWithPath: "/App/Contents/MacOS"), home: URL(fileURLWithPath: "/Users/x"),
+            fileExists: { !$0.contains("/Library/LaunchAgents/") })
+        #expect(throws: (any Error).self) { try svc.install(.claude) }
+        #expect(runner.calls.map(\.1) == [["configure"], ["deconfigure"]])
+        #expect(sm.registered.isEmpty)
+    }
 
-@MainActor @Test func installThrowsOnConfigureNonZeroExit() {
-    let sm = FakeSMAppService(); let runner = FakeRunner()
-    runner.exitFor = { _ in 1 }
-    let svc = ProducerInstallService(sm: sm, runner: runner,
-        bundleMacOSDir: URL(fileURLWithPath: "/App/Contents/MacOS"), home: URL(fileURLWithPath: "/Users/x"),
-        fileExists: { !$0.contains("/Library/LaunchAgents/") })
-    #expect(throws: (any Error).self) { try svc.install(.claude) }
-    #expect(runner.calls.count == 1)
-    #expect(sm.registered.isEmpty)
+    @MainActor @Test func installThrowsOnConfigureNonZeroExit() {
+        let sm = FakeSMAppService(); let runner = FakeRunner()
+        runner.exitFor = { _ in 1 }
+        let svc = ProducerInstallService(sm: sm, runner: runner,
+            bundleMacOSDir: URL(fileURLWithPath: "/App/Contents/MacOS"), home: URL(fileURLWithPath: "/Users/x"),
+            fileExists: { !$0.contains("/Library/LaunchAgents/") })
+        #expect(throws: (any Error).self) { try svc.install(.claude) }
+        #expect(runner.calls.count == 1)
+        #expect(sm.registered.isEmpty)
+    }
 }

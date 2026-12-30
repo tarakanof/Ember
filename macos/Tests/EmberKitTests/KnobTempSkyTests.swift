@@ -38,62 +38,64 @@ private func sky(_ band: Int, night: Bool = false, moon m: WeatherState.Faces.Mo
     KnobTempFace(value: 9.4, todayMinC: 6, todayMaxC: 15, sub: "Clear", cloudBand: band, night: night, moon: m)
 }
 
-@Test func heroStarsAndMoonFollowCindersRules() {
-    #expect(sky(0).hero == .sun && !sky(0).stars && sky(1).hero == .sun, "AT4: the sun up to one cloud")
-    #expect(sky(2).hero == .none && sky(4).hero == .none, "two clouds and more hide it")
-    let at5 = sky(0, night: true, moon: moon)
-    #expect(at5.hero == .moon && at5.stars && at5.moonPhase == 80 && at5.moonIllum == 30, "AT5 moon")
-    #expect(sky(0, night: true, moon: .init(phasePct: 80, illumPct: 30, up: false)).hero == .none, "moon down")
-    #expect(sky(0, night: true, moon: .init(phasePct: 80, illumPct: 30, up: nil)).hero == .none, "moon.up unknown")
-    let noMoon = sky(0, night: true)
-    #expect(noMoon.hero == .none && noMoon.stars, "no moon data: stars only")
-    let at6 = sky(3, night: true, moon: moon)
-    #expect(at6.hero == .moonSmall && !at6.stars, "AT6: a small moon behind light grey clouds")
-    #expect(sky(4, night: true, moon: moon).hero == .none, "overcast night: no moon")
-    #expect([32, 33, 0, 100, 2, 3].map { sky(0, night: true, moon: .init(phasePct: 10, illumPct: $0, up: true)).moonIllum } == [30, 35, 0, 100, 0, 5])
-    #expect(sky(0, night: true, moon: .init(phasePct: 100, illumPct: 30, up: true)).hero == .none, "a phase past 99 is no moon")
-    #expect(sky(0, night: true, moon: .init(phasePct: 10, illumPct: 101, up: true)).hero == .none, "illumination past 100 is no moon")
-    let none = KnobTempFace(value: nil, cloudBand: 0, night: true, moon: moon)
-    #expect(none.hero == .none && !none.stars && KnobTempSky.band(none) == nil, "no temperature: no sky")
-    #expect(KnobTempFace(value: 12).hero == .none && KnobTempSky.band(KnobTempFace(value: 12)) == nil, "no band: no sky")
-}
-
-@Test func tempFaceReadsTheMoonFromTheWeatherState() throws {
-    let night = Date(timeIntervalSince1970: 1_790_000_000)
-    var faces = WeatherState.Faces(utcOffsetS: 0, night: true, windKmh: nil, windDirDeg: nil, rainIntensity: nil, todayPopPct: nil, rain: nil,
-                                   days: [], twilight: nil, moon: moon, aqi: nil)
-    let state = WeatherState(generatedAt: night, enabled: true, provider: "open-meteo", units: "metric", locationName: nil,
-                             current: .init(fetchedAt: night, stale: false, condition: "clear", conditionCode: "0", severe: false, tempC: 9.4,
-                                            todayMinC: 6, todayMaxC: 15, cloudPct: 0, uv: nil, hourly: []),
-                             air: nil, sun: .init(sunrise: night.addingTimeInterval(8 * 3600), sunset: night.addingTimeInterval(-4 * 3600), night: true),
-                             faces: faces)
-    var utc = Calendar(identifier: .gregorian)
-    utc.timeZone = try #require(TimeZone(identifier: "UTC"))
-    let f = KnobTempFace(state: state, now: night, calendar: utc)
-    #expect(f.night && f.hero == .moon && f.stars && f.moonPhase == 80 && f.moonIllum == 30)
-    faces.moon = nil
-    var dark = state
-    dark.faces = faces
-    #expect(KnobTempFace(state: dark, now: night, calendar: utc).hero == .none)
-}
-
-@Test func cloudShapesMatchTheCHarness() throws {
-    for (b, band) in KnobTempSky.bands.dropFirst().enumerated() {
-        #expect(band.clouds.count == cShapes[b].count)
-        for (i, cl) in band.clouds.enumerated() {
-            let pts = try #require(KnobTempSky.shape(cl), "band \(b + 1) cloud \(i)")
-            #expect(pts.flatMap { [$0.x.bitPattern, $0.y.bitPattern] } == cShapes[b][i], "band \(b + 1) cloud \(i)")
-            let path = KnobFaceRender.tempCloudPaths[b + 1][i], box = path.boundingRect
-            #expect(path == KnobFaceRender.skyCloud(cl), "prebuilt")
-            let top = cl.puffs.map { Double($0.y - $0.r) }.min() ?? 0
-            let left = cl.puffs.map { Double($0.x - $0.r) }.min() ?? 0, right = cl.puffs.map { Double($0.x + $0.r) }.max() ?? 0
-            #expect(abs(box.maxY - Double(cl.base)) < 0.05 && abs(box.minY - top) < 0.05 && box.minX >= left - 0.05 && box.maxX <= right + 0.05,
-                    "band \(b + 1) cloud \(i): the outline runs from the highest puff down to the base, inside the puffs")
-        }
+struct KnobTempSkyTests {
+    @Test func heroStarsAndMoonFollowCindersRules() {
+        #expect(sky(0).hero == .sun && !sky(0).stars && sky(1).hero == .sun, "AT4: the sun up to one cloud")
+        #expect(sky(2).hero == .none && sky(4).hero == .none, "two clouds and more hide it")
+        let at5 = sky(0, night: true, moon: moon)
+        #expect(at5.hero == .moon && at5.stars && at5.moonPhase == 80 && at5.moonIllum == 30, "AT5 moon")
+        #expect(sky(0, night: true, moon: .init(phasePct: 80, illumPct: 30, up: false)).hero == .none, "moon down")
+        #expect(sky(0, night: true, moon: .init(phasePct: 80, illumPct: 30, up: nil)).hero == .none, "moon.up unknown")
+        let noMoon = sky(0, night: true)
+        #expect(noMoon.hero == .none && noMoon.stars, "no moon data: stars only")
+        let at6 = sky(3, night: true, moon: moon)
+        #expect(at6.hero == .moonSmall && !at6.stars, "AT6: a small moon behind light grey clouds")
+        #expect(sky(4, night: true, moon: moon).hero == .none, "overcast night: no moon")
+        #expect([32, 33, 0, 100, 2, 3].map { sky(0, night: true, moon: .init(phasePct: 10, illumPct: $0, up: true)).moonIllum } == [30, 35, 0, 100, 0, 5])
+        #expect(sky(0, night: true, moon: .init(phasePct: 100, illumPct: 30, up: true)).hero == .none, "a phase past 99 is no moon")
+        #expect(sky(0, night: true, moon: .init(phasePct: 10, illumPct: 101, up: true)).hero == .none, "illumination past 100 is no moon")
+        let none = KnobTempFace(value: nil, cloudBand: 0, night: true, moon: moon)
+        #expect(none.hero == .none && !none.stars && KnobTempSky.band(none) == nil, "no temperature: no sky")
+        #expect(KnobTempFace(value: 12).hero == .none && KnobTempSky.band(KnobTempFace(value: 12)) == nil, "no band: no sky")
     }
-    #expect(KnobTempSky.shape(.init(back: false, base: 100, puffs: [.init(x: 0, y: 0, r: 10)])) == nil, "a puff above the base is no cloud")
-    #expect(KnobTempSky.shape(.init(back: false, base: 100, puffs: [.init(x: 0, y: 95, r: 10), .init(x: 50, y: 95, r: 10)])) == nil,
-            "puffs that do not touch are no cloud")
+
+    @Test func tempFaceReadsTheMoonFromTheWeatherState() throws {
+        let night = Date(timeIntervalSince1970: 1_790_000_000)
+        var faces = WeatherState.Faces(utcOffsetS: 0, night: true, windKmh: nil, windDirDeg: nil, rainIntensity: nil, todayPopPct: nil, rain: nil,
+                                       days: [], twilight: nil, moon: moon, aqi: nil)
+        let state = WeatherState(generatedAt: night, enabled: true, provider: "open-meteo", units: "metric", locationName: nil,
+                                 current: .init(fetchedAt: night, stale: false, condition: "clear", conditionCode: "0", severe: false, tempC: 9.4,
+                                                todayMinC: 6, todayMaxC: 15, cloudPct: 0, uv: nil, hourly: []),
+                                 air: nil, sun: .init(sunrise: night.addingTimeInterval(8 * 3600), sunset: night.addingTimeInterval(-4 * 3600), night: true),
+                                 faces: faces)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let f = KnobTempFace(state: state, now: night, calendar: utc)
+        #expect(f.night && f.hero == .moon && f.stars && f.moonPhase == 80 && f.moonIllum == 30)
+        faces.moon = nil
+        var dark = state
+        dark.faces = faces
+        #expect(KnobTempFace(state: dark, now: night, calendar: utc).hero == .none)
+    }
+
+    @Test func cloudShapesMatchTheCHarness() throws {
+        for (b, band) in KnobTempSky.bands.dropFirst().enumerated() {
+            #expect(band.clouds.count == cShapes[b].count)
+            for (i, cl) in band.clouds.enumerated() {
+                let pts = try #require(KnobTempSky.shape(cl), "band \(b + 1) cloud \(i)")
+                #expect(pts.flatMap { [$0.x.bitPattern, $0.y.bitPattern] } == cShapes[b][i], "band \(b + 1) cloud \(i)")
+                let path = KnobFaceRender.tempCloudPaths[b + 1][i], box = path.boundingRect
+                #expect(path == KnobFaceRender.skyCloud(cl), "prebuilt")
+                let top = cl.puffs.map { Double($0.y - $0.r) }.min() ?? 0
+                let left = cl.puffs.map { Double($0.x - $0.r) }.min() ?? 0, right = cl.puffs.map { Double($0.x + $0.r) }.max() ?? 0
+                #expect(abs(box.maxY - Double(cl.base)) < 0.05 && abs(box.minY - top) < 0.05 && box.minX >= left - 0.05 && box.maxX <= right + 0.05,
+                        "band \(b + 1) cloud \(i): the outline runs from the highest puff down to the base, inside the puffs")
+            }
+        }
+        #expect(KnobTempSky.shape(.init(back: false, base: 100, puffs: [.init(x: 0, y: 0, r: 10)])) == nil, "a puff above the base is no cloud")
+        #expect(KnobTempSky.shape(.init(back: false, base: 100, puffs: [.init(x: 0, y: 95, r: 10), .init(x: 50, y: 95, r: 10)])) == nil,
+                "puffs that do not touch are no cloud")
+    }
 }
 
 private func fullReplay(_ d: KnobTempDrift, through last: Int) -> [[KnobTempDrift.Offset]] {
@@ -112,66 +114,68 @@ private func fullReplay(_ d: KnobTempDrift, through last: Int) -> [[KnobTempDrif
     return out
 }
 
-@Test func driftSeedsAndPathsMatchTheCHarness() {
-    for (b, band) in KnobTempSky.bands.dropFirst().enumerated() {
-        let d = KnobTempDrift(band)
-        #expect(d.count == band.clouds.count)
-        for i in 0..<d.count {
-            #expect([d.period[i], d.phaseX[i], d.phaseY[i], d.depth[i]].map(\.bitPattern) == cDrift[b][i], "band \(b + 1) cloud \(i)")
+extension KnobTempSkyTests {
+    @Test func driftSeedsAndPathsMatchTheCHarness() {
+        for (b, band) in KnobTempSky.bands.dropFirst().enumerated() {
+            let d = KnobTempDrift(band)
+            #expect(d.count == band.clouds.count)
+            for i in 0..<d.count {
+                #expect([d.period[i], d.phaseX[i], d.phaseY[i], d.depth[i]].map(\.bitPattern) == cDrift[b][i], "band \(b + 1) cloud \(i)")
+            }
+            for (k, f) in cFrames.enumerated() {
+                let at = d.offsets(t: (Double(f) + 0.5) / KnobTempDrift.fps)
+                #expect(at.flatMap { [$0.dx, $0.dy] } == cOffsets[b][k], "band \(b + 1) frame \(f)")
+            }
+            var h: UInt32 = 2_166_136_261
+            for f in stride(from: 0, through: 9000, by: 150) {
+                for o in d.offsets(t: (Double(f) + 0.5) / KnobTempDrift.fps) { h = fnv(fnv(h, o.dx), o.dy) }
+            }
+            #expect(h == cSampledFNV[b], "band \(b + 1): every 150th frame up to 10 min")
+            let full = fullReplay(d, through: 2700)
+            for f in stride(from: 901, through: 2700, by: 29) where d.offsets(t: (Double(f) + 0.5) / KnobTempDrift.fps) != full[f] {
+                Issue.record("band \(b + 1) frame \(f): the bounded replay differs from the full one")
+            }
+            for a in stride(from: 0, through: 54000, by: 2700) {
+                #expect(d.anchor(from: a, to: a + KnobTempDrift.window) != nil, "band \(b + 1): a known state within a minute of frame \(a)")
+            }
         }
-        for (k, f) in cFrames.enumerated() {
-            let at = d.offsets(t: (Double(f) + 0.5) / KnobTempDrift.fps)
-            #expect(at.flatMap { [$0.dx, $0.dy] } == cOffsets[b][k], "band \(b + 1) frame \(f)")
-        }
-        var h: UInt32 = 2_166_136_261
-        for f in stride(from: 0, through: 9000, by: 150) {
-            for o in d.offsets(t: (Double(f) + 0.5) / KnobTempDrift.fps) { h = fnv(fnv(h, o.dx), o.dy) }
-        }
-        #expect(h == cSampledFNV[b], "band \(b + 1): every 150th frame up to 10 min")
-        let full = fullReplay(d, through: 2700)
-        for f in stride(from: 901, through: 2700, by: 29) where d.offsets(t: (Double(f) + 0.5) / KnobTempDrift.fps) != full[f] {
-            Issue.record("band \(b + 1) frame \(f): the bounded replay differs from the full one")
-        }
-        for a in stride(from: 0, through: 54000, by: 2700) {
-            #expect(d.anchor(from: a, to: a + KnobTempDrift.window) != nil, "band \(b + 1): a known state within a minute of frame \(a)")
-        }
+        #expect(KnobTempDrift(back: []).offsets(t: 9).isEmpty && KnobTempDrift(KnobTempSky.bands[1]).offsets(t: -0.1) == [.init(dx: 0, dy: 0)])
+        #expect(KnobTempDrift(back: [false]).path(0, 0) == .init(dx: 0, dy: 0), "every path starts at rest")
+        #expect(KnobTempDrift(back: [false], starts: 2) != KnobTempDrift(back: [false]), "a second start takes new paths")
     }
-    #expect(KnobTempDrift(back: []).offsets(t: 9).isEmpty && KnobTempDrift(KnobTempSky.bands[1]).offsets(t: -0.1) == [.init(dx: 0, dy: 0)])
-    #expect(KnobTempDrift(back: [false]).path(0, 0) == .init(dx: 0, dy: 0), "every path starts at rest")
-    #expect(KnobTempDrift(back: [false], starts: 2) != KnobTempDrift(back: [false]), "a second start takes new paths")
-}
 
-@Test func rayFanMatchesTheCHarness() throws {
-    for s in cRaySamples {
-        #expect(KnobTempSky.rayAlpha(Float(s.x) + 0.5, Float(s.y) + 0.5).bitPattern == s.bits, "ray alpha at \(s.x),\(s.y)")
-    }
-    var h: UInt32 = 2_166_136_261, sum = 0
-    for y in 0..<466 {
-        for x in 0..<466 {
-            let q = KnobTempSky.rayRange.contains(x) && KnobTempSky.rayRange.contains(y) ? KnobTempSky.alpha8(KnobTempSky.rayAlpha(Float(x) + 0.5, Float(y) + 0.5)) : 0
-            h = (h ^ UInt32(q)) &* 16_777_619
-            sum += Int(q)
+    @Test func rayFanMatchesTheCHarness() throws {
+        for s in cRaySamples {
+            #expect(KnobTempSky.rayAlpha(Float(s.x) + 0.5, Float(s.y) + 0.5).bitPattern == s.bits, "ray alpha at \(s.x),\(s.y)")
         }
+        var h: UInt32 = 2_166_136_261, sum = 0
+        for y in 0..<466 {
+            for x in 0..<466 {
+                let q = KnobTempSky.rayRange.contains(x) && KnobTempSky.rayRange.contains(y) ? KnobTempSky.alpha8(KnobTempSky.rayAlpha(Float(x) + 0.5, Float(y) + 0.5)) : 0
+                h = (h ^ UInt32(q)) &* 16_777_619
+                sum += Int(q)
+            }
+        }
+        #expect(h == cRaysFNV && sum == cRaysSum)
+        let rays = try #require(KnobFaceRender.tempRays)
+        #expect(rays.box == CGRect(x: 40, y: 39, width: 360, height: 358) && rays.image.width == 360 && rays.image.height == 358)
     }
-    #expect(h == cRaysFNV && sum == cRaysSum)
-    let rays = try #require(KnobFaceRender.tempRays)
-    #expect(rays.box == CGRect(x: 40, y: 39, width: 360, height: 358) && rays.image.width == 360 && rays.image.height == 358)
-}
 
-@Test func moonGeometryFollowsPhaseAndIllumination() {
-    let waning = KnobTempSky.moon(sky(0, night: true, moon: moon))
-    #expect(!waning.waxing && waning.r == 50 && waning.glowR == 80 && waning.glow == 0.2 && abs(waning.rx - 20) < 1e-5)
-    #expect(abs(waning.lightX - 162.1) < 1e-4 && abs(waning.lightY - 134.6) < 1e-4 && abs(waning.lightR - 60) < 1e-4)
-    let small = KnobTempSky.moon(sky(3, night: true, moon: .init(phasePct: 10, illumPct: 30, up: true)))
-    #expect(small.waxing && small.cx == 300 && small.cy == 72 && small.r == 34 && small.glowR == 54 && small.glow == 0.14)
-}
+    @Test func moonGeometryFollowsPhaseAndIllumination() {
+        let waning = KnobTempSky.moon(sky(0, night: true, moon: moon))
+        #expect(!waning.waxing && waning.r == 50 && waning.glowR == 80 && waning.glow == 0.2 && abs(waning.rx - 20) < 1e-5)
+        #expect(abs(waning.lightX - 162.1) < 1e-4 && abs(waning.lightY - 134.6) < 1e-4 && abs(waning.lightR - 60) < 1e-4)
+        let small = KnobTempSky.moon(sky(3, night: true, moon: .init(phasePct: 10, illumPct: 30, up: true)))
+        #expect(small.waxing && small.cx == 300 && small.cy == 72 && small.r == 34 && small.glowR == 54 && small.glow == 0.14)
+    }
 
-@Test func cloudyTemperatureLoopsAndClearSkiesSettle() {
-    #expect(KnobWeatherMotion(.weather(sky(1))) == .loop, "the cloud drifts forever, like cinder's")
-    #expect(KnobWeatherMotion(.weather(sky(4, night: true))) == .loop)
-    #expect(KnobWeatherMotion(.weather(sky(0))) == .arrival(until: KnobArrive.subRestS), "a clear sky settles once the sun has faded in")
-    #expect(KnobWeatherMotion(.weather(sky(2)), reduceMotion: true) == .still)
-    #expect(KnobWeatherMotion(.weather(KnobTempFace(value: nil, cloudBand: 2))) == .still)
+    @Test func cloudyTemperatureLoopsAndClearSkiesSettle() {
+        #expect(KnobWeatherMotion(.weather(sky(1))) == .loop, "the cloud drifts forever, like cinder's")
+        #expect(KnobWeatherMotion(.weather(sky(4, night: true))) == .loop)
+        #expect(KnobWeatherMotion(.weather(sky(0))) == .arrival(until: KnobArrive.subRestS), "a clear sky settles once the sun has faded in")
+        #expect(KnobWeatherMotion(.weather(sky(2)), reduceMotion: true) == .still)
+        #expect(KnobWeatherMotion(.weather(KnobTempFace(value: nil, cloudBand: 2))) == .still)
+    }
 }
 
 @MainActor
@@ -200,27 +204,29 @@ private func near(_ a: RGB, _ b: RGB, _ tol: Int = 24) -> Bool {
 
 private let black = RGB(r: 0, g: 0, b: 0)
 
-@MainActor @Test func theRestPoseDrawsNoSkyAndStaysAsItWas() throws {
-    for f in [sky(1), sky(4, night: true, moon: moon), sky(0, night: true, moon: moon)] {
-        var bare = KnobTempFace(value: 9.4, todayMinC: 6, todayMaxC: 15, sub: "Clear")
-        bare.cloudBand = f.cloudBand
-        #expect(sameImage(try render(f, t: nil), try render(bare, t: nil)), "band \(f.cloudBand ?? -1) \(f.hero): pixel-identical without t")
-        #expect(!sameImage(try render(f, t: 5), try render(bare, t: nil)), "band \(f.cloudBand ?? -1): the tolerance still sees the sky")
+extension KnobTempSkyTests {
+    @MainActor @Test func theRestPoseDrawsNoSkyAndStaysAsItWas() throws {
+        for f in [sky(1), sky(4, night: true, moon: moon), sky(0, night: true, moon: moon)] {
+            var bare = KnobTempFace(value: 9.4, todayMinC: 6, todayMaxC: 15, sub: "Clear")
+            bare.cloudBand = f.cloudBand
+            #expect(sameImage(try render(f, t: nil), try render(bare, t: nil)), "band \(f.cloudBand ?? -1) \(f.hero): pixel-identical without t")
+            #expect(!sameImage(try render(f, t: 5), try render(bare, t: nil)), "band \(f.cloudBand ?? -1): the tolerance still sees the sky")
+        }
     }
-}
 
-@MainActor @Test func theSkyBackLayerShowsAtTimeZeroAndTheCloudsOnceSpritesFadeIn() throws {
-    func bare(_ f: KnobTempFace, band: Int? = nil) -> KnobTempFace {
-        var b = KnobTempFace(value: 9.4, todayMinC: 6, todayMaxC: 15, sub: "Clear")
-        b.cloudBand = band
-        return b
+    @MainActor @Test func theSkyBackLayerShowsAtTimeZeroAndTheCloudsOnceSpritesFadeIn() throws {
+        func bare(_ f: KnobTempFace, band: Int? = nil) -> KnobTempFace {
+            var b = KnobTempFace(value: 9.4, todayMinC: 6, todayMaxC: 15, sub: "Clear")
+            b.cloudBand = band
+            return b
+        }
+        for f in [sky(1), sky(0, night: true, moon: moon)] {
+            #expect(!sameImage(try render(f, t: 0), try render(bare(f, band: f.cloudBand), t: 0)), "band \(f.cloudBand ?? -1) \(f.hero): the back layer is drawn at t=0")
+        }
+        let clouds = sky(4)
+        #expect(sameImage(try render(clouds, t: 0), try render(bare(clouds), t: 0)), "band 4 draws nothing at t=0 (sprites are invisible)")
+        #expect(!sameImage(try render(clouds, t: 5), try render(bare(clouds), t: 5)), "band 4 clouds are drawn at t=5")
     }
-    for f in [sky(1), sky(0, night: true, moon: moon)] {
-        #expect(!sameImage(try render(f, t: 0), try render(bare(f, band: f.cloudBand), t: 0)), "band \(f.cloudBand ?? -1) \(f.hero): the back layer is drawn at t=0")
-    }
-    let clouds = sky(4)
-    #expect(sameImage(try render(clouds, t: 0), try render(bare(clouds), t: 0)), "band 4 draws nothing at t=0 (sprites are invisible)")
-    #expect(!sameImage(try render(clouds, t: 5), try render(bare(clouds), t: 5)), "band 4 clouds are drawn at t=5")
 }
 
 private let cinderPixels: [(face: KnobTempFace, x: Int, y: Int, rgb: RGB)] = [
@@ -233,56 +239,58 @@ private let cinderPixels: [(face: KnobTempFace, x: Int, y: Int, rgb: RGB)] = [
     (sky(4), 120, 180, RGB(r: 80, g: 92, b: 104)), (sky(4), 330, 175, RGB(r: 80, g: 92, b: 104)), (sky(2), 130, 160, RGB(r: 224, g: 236, b: 240)),
 ]
 
-@MainActor @Test func theSkyDrawsLikeCindersBakeOnceAFrameRuns() throws {
-    #expect(KnobTempDrift(KnobTempSky.bands[1]).offsets(t: 5 - KnobArrive.seconds) == [.init(dx: -5, dy: 0)])
-    for p in cinderPixels {
-        let drawn = pixel(try render(p.face, t: 5), p.x, p.y)
-        #expect(near(drawn, p.rgb, 12), "band \(p.face.cloudBand ?? -1) \(p.face.hero) at \(p.x),\(p.y): \(drawn), cinder \(p.rgb)")
-        #expect(pixel(try render(p.face, t: nil), p.x, p.y) == black, "no sky without a frame at \(p.x),\(p.y)")
-    }
-    #expect(pixel(try render(sky(0, night: true, moon: moon), t: 5), 180, 145) == black, "the waning moon's right side is dark")
-    #expect(pixel(try render(sky(1), t: 1.4), 279, 136) == black, "the cloud has not drifted yet")
-}
-
-@MainActor @Test func heroAndCloudsFadeInOnTheSpriteClock() throws {
-    let x = 360, y = 140
-    #expect(KnobTempSky.rayAlpha(Float(x) + 0.5, Float(y) + 0.5) == 0, "a cloud pixel with no ray behind it")
-    let full = pixel(try render(sky(1), t: 5), x, y), early = pixel(try render(sky(1), t: 0.2), x, y)
-    let k = Double(KnobArrive.spriteOpacity(0.2)) / 255
-    func scaled(_ c: UInt8) -> UInt8 { UInt8((Double(c) * k).rounded()) }
-    #expect(near(early, RGB(r: scaled(full.r), g: scaled(full.g), b: scaled(full.b)), 3), "\(early) is \(k) of \(full)")
-    let start = try render(sky(1), t: 0)
-    #expect(pixel(start, x, y) == black && pixel(start, 116, 116) == black, "no hero or cloud at t 0")
-    #expect(near(pixel(start, 140, 185), RGB(r: 87, g: 65, b: 26), 12), "the rays are background: no fade")
-}
-
-@Test func reduceMotionSettlesTheTemperatureSky() {
-    #expect(KnobWeatherLive.rest(.weather(sky(1)), animated: true, reduceMotion: true) == (KnobArrive.subRestS, 0.0))
-    #expect(KnobArrive.subOpacity(KnobArrive.subRestS) == 255 && KnobArrive.spriteOpacity(KnobArrive.subRestS) == 255
-        && KnobArrive.eased(KnobArrive.subRestS) == 1 && KnobArrive.count(21, KnobArrive.subRestS) == 21, "every arrival has settled")
-    #expect(KnobTempDrift(KnobTempSky.bands[4]).offsets(t: 0) == KnobTempDrift(KnobTempSky.bands[4]).rest, "the clouds at rest")
-    #expect(KnobWeatherLive.rest(.weather(sky(1)), animated: true, reduceMotion: false) == (nil, nil), "animating: the timeline gives t")
-    #expect(KnobWeatherLive.rest(.weather(sky(1)), animated: false, reduceMotion: true) == (nil, nil), "the page strip stays the static rest pose")
-    #expect(KnobWeatherLive.rest(.rain(KnobRainFace(dry: false, intensity: 2, pop: 60)), animated: true, reduceMotion: true) == (nil, nil),
-            "the other faces' rest pose is their t-less draw")
-}
-
-@MainActor @Test func reduceMotionDrawsTheSettledSkyOverTheRestPose() throws {
-    for f in [sky(1), sky(4), sky(0, night: true, moon: moon)] {
-        let rest = KnobWeatherLive.rest(.weather(f), animated: true, reduceMotion: true)
-        let r = ImageRenderer(content: KnobFaceView(.weather(f), t: rest.t, drift: rest.drift).frame(width: 466, height: 466)
-            .environment(\.colorScheme, .dark))
-        r.scale = 1
-        let settled = try #require(r.cgImage), bare = try render(f, t: nil)
-        let below = 230 * 466 * 4
-        if f.hero == .none && !f.stars {
-            #expect(Array(bytes(settled)[below...]) == Array(bytes(bare)[below...]), "band \(f.cloudBand ?? -1): the value, sub-line and gauge at rest")
+extension KnobTempSkyTests {
+    @MainActor @Test func theSkyDrawsLikeCindersBakeOnceAFrameRuns() throws {
+        #expect(KnobTempDrift(KnobTempSky.bands[1]).offsets(t: 5 - KnobArrive.seconds) == [.init(dx: -5, dy: 0)])
+        for p in cinderPixels {
+            let drawn = pixel(try render(p.face, t: 5), p.x, p.y)
+            #expect(near(drawn, p.rgb, 12), "band \(p.face.cloudBand ?? -1) \(p.face.hero) at \(p.x),\(p.y): \(drawn), cinder \(p.rgb)")
+            #expect(pixel(try render(p.face, t: nil), p.x, p.y) == black, "no sky without a frame at \(p.x),\(p.y)")
         }
-        for p in cinderPixels where p.face == f && !(p.x == 279 && p.y == 136) {
-            #expect(near(pixel(settled, p.x, p.y), p.rgb, 12), "band \(f.cloudBand ?? -1) \(f.hero) at \(p.x),\(p.y)")
-        }
+        #expect(pixel(try render(sky(0, night: true, moon: moon), t: 5), 180, 145) == black, "the waning moon's right side is dark")
+        #expect(pixel(try render(sky(1), t: 1.4), 279, 136) == black, "the cloud has not drifted yet")
     }
-    let sun = try #require(ImageRenderer(content: KnobFaceView(.weather(sky(1)), t: KnobArrive.subRestS, drift: 0).frame(width: 466, height: 466)
-        .environment(\.colorScheme, .dark)).cgImage)
-    #expect(pixel(sun, 279, 136) == black && near(pixel(sun, 289, 136), RGB(r: 224, g: 236, b: 240), 12), "the cloud sits at its rest place")
+
+    @MainActor @Test func heroAndCloudsFadeInOnTheSpriteClock() throws {
+        let x = 360, y = 140
+        #expect(KnobTempSky.rayAlpha(Float(x) + 0.5, Float(y) + 0.5) == 0, "a cloud pixel with no ray behind it")
+        let full = pixel(try render(sky(1), t: 5), x, y), early = pixel(try render(sky(1), t: 0.2), x, y)
+        let k = Double(KnobArrive.spriteOpacity(0.2)) / 255
+        func scaled(_ c: UInt8) -> UInt8 { UInt8((Double(c) * k).rounded()) }
+        #expect(near(early, RGB(r: scaled(full.r), g: scaled(full.g), b: scaled(full.b)), 3), "\(early) is \(k) of \(full)")
+        let start = try render(sky(1), t: 0)
+        #expect(pixel(start, x, y) == black && pixel(start, 116, 116) == black, "no hero or cloud at t 0")
+        #expect(near(pixel(start, 140, 185), RGB(r: 87, g: 65, b: 26), 12), "the rays are background: no fade")
+    }
+
+    @Test func reduceMotionSettlesTheTemperatureSky() {
+        #expect(KnobWeatherLive.rest(.weather(sky(1)), animated: true, reduceMotion: true) == (KnobArrive.subRestS, 0.0))
+        #expect(KnobArrive.subOpacity(KnobArrive.subRestS) == 255 && KnobArrive.spriteOpacity(KnobArrive.subRestS) == 255
+            && KnobArrive.eased(KnobArrive.subRestS) == 1 && KnobArrive.count(21, KnobArrive.subRestS) == 21, "every arrival has settled")
+        #expect(KnobTempDrift(KnobTempSky.bands[4]).offsets(t: 0) == KnobTempDrift(KnobTempSky.bands[4]).rest, "the clouds at rest")
+        #expect(KnobWeatherLive.rest(.weather(sky(1)), animated: true, reduceMotion: false) == (nil, nil), "animating: the timeline gives t")
+        #expect(KnobWeatherLive.rest(.weather(sky(1)), animated: false, reduceMotion: true) == (nil, nil), "the page strip stays the static rest pose")
+        #expect(KnobWeatherLive.rest(.rain(KnobRainFace(dry: false, intensity: 2, pop: 60)), animated: true, reduceMotion: true) == (nil, nil),
+                "the other faces' rest pose is their t-less draw")
+    }
+
+    @MainActor @Test func reduceMotionDrawsTheSettledSkyOverTheRestPose() throws {
+        for f in [sky(1), sky(4), sky(0, night: true, moon: moon)] {
+            let rest = KnobWeatherLive.rest(.weather(f), animated: true, reduceMotion: true)
+            let r = ImageRenderer(content: KnobFaceView(.weather(f), t: rest.t, drift: rest.drift).frame(width: 466, height: 466)
+                .environment(\.colorScheme, .dark))
+            r.scale = 1
+            let settled = try #require(r.cgImage), bare = try render(f, t: nil)
+            let below = 230 * 466 * 4
+            if f.hero == .none && !f.stars {
+                #expect(Array(bytes(settled)[below...]) == Array(bytes(bare)[below...]), "band \(f.cloudBand ?? -1): the value, sub-line and gauge at rest")
+            }
+            for p in cinderPixels where p.face == f && !(p.x == 279 && p.y == 136) {
+                #expect(near(pixel(settled, p.x, p.y), p.rgb, 12), "band \(f.cloudBand ?? -1) \(f.hero) at \(p.x),\(p.y)")
+            }
+        }
+        let sun = try #require(ImageRenderer(content: KnobFaceView(.weather(sky(1)), t: KnobArrive.subRestS, drift: 0).frame(width: 466, height: 466)
+            .environment(\.colorScheme, .dark)).cgImage)
+        #expect(pixel(sun, 279, 136) == black && near(pixel(sun, 289, 136), RGB(r: 224, g: 236, b: 240), 12), "the cloud sits at its rest place")
+    }
 }

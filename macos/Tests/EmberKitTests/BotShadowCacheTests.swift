@@ -41,34 +41,36 @@ private func largestDifference(_ a: CGImage, _ b: CGImage) -> Int {
     zip(bytes(a), bytes(b)).reduce(0) { max($0, abs(Int($1.0) - Int($1.1))) }
 }
 
-@Test(arguments: [(256, 6), (128, 12)])
-func cachedShadowsLookLikeLiveShadows(size: Int, bound: Int) {
-    for (name, p) in poses {
-        let old = image(p, size: size, cached: false), new = image(p, size: size, cached: true)
-        let diff = largestDifference(old, new)
-        #expect(diff <= bound, "\(name) at \(size) px differs by \(diff)")
+struct BotShadowCacheTests {
+    @Test(arguments: [(256, 6), (128, 12)])
+    func cachedShadowsLookLikeLiveShadows(size: Int, bound: Int) {
+        for (name, p) in poses {
+            let old = image(p, size: size, cached: false), new = image(p, size: size, cached: true)
+            let diff = largestDifference(old, new)
+            #expect(diff <= bound, "\(name) at \(size) px differs by \(diff)")
+        }
     }
-}
 
-@Test func cachedShadowsAreSizedInDevicePixels() {
-    for (name, p) in poses where !transitional.contains(name) {
-        let once = image(p, size: 256, cached: true), retina = image(p, size: 256, cached: true, scale: 2)
-        #expect(sameImage(once, retina), "\(name)")
+    @Test func cachedShadowsAreSizedInDevicePixels() {
+        for (name, p) in poses where !transitional.contains(name) {
+            let once = image(p, size: 256, cached: true), retina = image(p, size: 256, cached: true, scale: 2)
+            #expect(sameImage(once, retina), "\(name)")
+        }
     }
-}
 
-@Test func changingSilhouettesKeepTheLiveBodyShadow() {
-    for (name, p) in poses where transitional.contains(name) {
-        let diff = largestDifference(image(p, size: 256, cached: false), image(p, size: 256, cached: true))
-        #expect(diff <= 2, "\(name) differs by \(diff)")
+    @Test func changingSilhouettesKeepTheLiveBodyShadow() {
+        for (name, p) in poses where transitional.contains(name) {
+            let diff = largestDifference(image(p, size: 256, cached: false), image(p, size: 256, cached: true))
+            #expect(diff <= 2, "\(name) differs by \(diff)")
+        }
     }
-}
 
-@Test func cachedShadowsDoNotDependOnWhatWasDrawnBefore() {
-    for (name, p) in poses {
-        let first = image(p, size: 256, cached: true)
-        _ = image(BotPose(), size: 96, cached: true)
-        _ = image(pose { $0.triangle = p.triangle == 0 ? 1 : 0 }, size: 256, cached: true)
-        #expect(sameImage(first, image(p, size: 256, cached: true)), "\(name)")
+    @Test func cachedShadowsDoNotDependOnWhatWasDrawnBefore() {
+        for (name, p) in poses {
+            let first = image(p, size: 256, cached: true)
+            _ = image(BotPose(), size: 96, cached: true)
+            _ = image(pose { $0.triangle = p.triangle == 0 ? 1 : 0 }, size: 256, cached: true)
+            #expect(sameImage(first, image(p, size: 256, cached: true)), "\(name)")
+        }
     }
 }

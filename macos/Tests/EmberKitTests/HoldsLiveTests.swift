@@ -22,23 +22,25 @@ private struct PreviewStub: View {
     for _ in 0..<5 { await Task.yield(); try? await Task.sleep(for: .milliseconds(20)) }
 }
 
-@MainActor @Test func holdFollowsTheActivePage() async {
-    let clock = ManualClock()
-    let live = LiveModel(now: { Date() }, makeCoordinator: {
-        RefreshCoordinator(fetch: $0, sleep: clock.sleepFn, now: clock.nowFn)
-    })
-    let box = PageBox()
-    let host = NSHostingView(rootView: PreviewStub(box: box, live: live))
-    host.frame = NSRect(x: 0, y: 0, width: 200, height: 40)
-    let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: true)
-    window.contentView = host
-    await settle(host)
-    #expect(!live.isTracked(.weather))
-    box.page = "weather"
-    await settle(host)
-    #expect(live.isTracked(.weather))
-    box.page = "bot"
-    await settle(host)
-    #expect(!live.isTracked(.weather))
+struct HoldsLiveTests {
+    @MainActor @Test func holdFollowsTheActivePage() async {
+        let clock = ManualClock()
+        let live = LiveModel(now: { Date() }, makeCoordinator: {
+            RefreshCoordinator(fetch: $0, sleep: clock.sleepFn, now: clock.nowFn)
+        })
+        let box = PageBox()
+        let host = NSHostingView(rootView: PreviewStub(box: box, live: live))
+        host.frame = NSRect(x: 0, y: 0, width: 200, height: 40)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: true)
+        window.contentView = host
+        await settle(host)
+        #expect(!live.isTracked(.weather))
+        box.page = "weather"
+        await settle(host)
+        #expect(live.isTracked(.weather))
+        box.page = "bot"
+        await settle(host)
+        #expect(!live.isTracked(.weather))
+    }
 }
 #endif

@@ -61,67 +61,69 @@ private final class PtyKnob: @unchecked Sendable {
     }
 }
 
-@Test func serialLinkTalksToAScriptedKnobOverAPty() async throws {
-    let knob = try PtyKnob()
-    defer { knob.stop() }
-    knob.run()
-    let p = KnobProvisioner(opener: SerialPortOpener(ports: { [] }),
-                            mint: { _, _ in throw KnobSetupError.disconnected },
-                            checkedIn: { _, _ in false })
-    let (session, id) = try await p.connect(path: knob.path, usbHwID: nil)
-    #expect(id.info == ImprovDeviceInfo(firmware: "cinder", version: "0.5.0", chip: "ESP32-S3", name: "Knob 61FC8C"))
-    #expect(id.hwID == "3cdc7561fc8c")
-    #expect(id.deviceID == "knob-61fc8c")
-    #expect(id.isProvisioned)
-    await session.close()
-}
+struct KnobSerialLinkTests {
+    @Test func serialLinkTalksToAScriptedKnobOverAPty() async throws {
+        let knob = try PtyKnob()
+        defer { knob.stop() }
+        knob.run()
+        let p = KnobProvisioner(opener: SerialPortOpener(ports: { [] }),
+                                mint: { _, _ in throw KnobSetupError.disconnected },
+                                checkedIn: { _, _ in false })
+        let (session, id) = try await p.connect(path: knob.path, usbHwID: nil)
+        #expect(id.info == ImprovDeviceInfo(firmware: "cinder", version: "0.5.0", chip: "ESP32-S3", name: "Knob 61FC8C"))
+        #expect(id.hwID == "3cdc7561fc8c")
+        #expect(id.deviceID == "knob-61fc8c")
+        #expect(id.isProvisioned)
+        await session.close()
+    }
 
-@Test func serialLinkConfiguresRawWithoutHangup() throws {
-    let knob = try PtyKnob()
-    defer { knob.stop() }
-    let link = try SerialPortLink(path: knob.path)
-    defer { link.close() }
-    var t = termios()
-    #expect(tcgetattr(knob.slave, &t) == 0)
-    #expect(t.c_cflag & tcflag_t(HUPCL) == 0)
-    #expect(t.c_lflag & tcflag_t(ICANON) == 0)
-}
-
-@Test func serialLinkOpenFailsForMissingPort() {
-    #expect(throws: KnobLinkError.self) { _ = try SerialPortLink(path: "/dev/cu.ember-test-does-not-exist") }
-}
-
-@Test func knobPortFilterAndHwID() {
-    let knob = KnobSerialPort(path: "/dev/cu.usbmodem1101", vendorID: 0x303A, productID: 0x1001, serialNumber: "3C:DC:75:61:FC:8C")
-    #expect(knob.isKnobCandidate)
-    #expect(knob.hwID == "3cdc7561fc8c")
-    #expect(!KnobSerialPort(path: "/dev/tty.usbmodem1101", vendorID: 0x303A, productID: 0x1001, serialNumber: nil).isKnobCandidate)
-    #expect(!KnobSerialPort(path: "/dev/cu.usbserial", vendorID: 0x10C4, productID: 0xEA60, serialNumber: "0001").isKnobCandidate)
-    #expect(KnobSerialPort(path: "/dev/cu.x", vendorID: 0x303A, productID: 0x1001, serialNumber: "0001").hwID == nil)
-}
-
-@Test func serialLinkTakesThePortExclusively() throws {
-    let knob = try PtyKnob()
-    defer { knob.stop() }
-    let first = try SerialPortLink(path: knob.path)
-    #expect(throws: KnobLinkError.busy) { _ = try SerialPortLink(path: knob.path) }
-    first.close()
-    let again = try SerialPortLink(path: knob.path)
-    again.close()
-}
-
-@Test func droppedSerialLinkClosesItsDescriptor() async throws {
-    let knob = try PtyKnob()
-    defer { knob.stop() }
-    do {
+    @Test func serialLinkConfiguresRawWithoutHangup() throws {
+        let knob = try PtyKnob()
+        defer { knob.stop() }
         let link = try SerialPortLink(path: knob.path)
-        _ = link.path
+        defer { link.close() }
+        var t = termios()
+        #expect(tcgetattr(knob.slave, &t) == 0)
+        #expect(t.c_cflag & tcflag_t(HUPCL) == 0)
+        #expect(t.c_lflag & tcflag_t(ICANON) == 0)
     }
-    var reopened: SerialPortLink?
-    for _ in 0..<100 where reopened == nil {
-        reopened = try? SerialPortLink(path: knob.path)
-        if reopened == nil { try await Task.sleep(for: .milliseconds(10)) }
+
+    @Test func serialLinkOpenFailsForMissingPort() {
+        #expect(throws: KnobLinkError.self) { _ = try SerialPortLink(path: "/dev/cu.ember-test-does-not-exist") }
     }
-    #expect(reopened != nil)
-    reopened?.close()
+
+    @Test func knobPortFilterAndHwID() {
+        let knob = KnobSerialPort(path: "/dev/cu.usbmodem1101", vendorID: 0x303A, productID: 0x1001, serialNumber: "3C:DC:75:61:FC:8C")
+        #expect(knob.isKnobCandidate)
+        #expect(knob.hwID == "3cdc7561fc8c")
+        #expect(!KnobSerialPort(path: "/dev/tty.usbmodem1101", vendorID: 0x303A, productID: 0x1001, serialNumber: nil).isKnobCandidate)
+        #expect(!KnobSerialPort(path: "/dev/cu.usbserial", vendorID: 0x10C4, productID: 0xEA60, serialNumber: "0001").isKnobCandidate)
+        #expect(KnobSerialPort(path: "/dev/cu.x", vendorID: 0x303A, productID: 0x1001, serialNumber: "0001").hwID == nil)
+    }
+
+    @Test func serialLinkTakesThePortExclusively() throws {
+        let knob = try PtyKnob()
+        defer { knob.stop() }
+        let first = try SerialPortLink(path: knob.path)
+        #expect(throws: KnobLinkError.busy) { _ = try SerialPortLink(path: knob.path) }
+        first.close()
+        let again = try SerialPortLink(path: knob.path)
+        again.close()
+    }
+
+    @Test func droppedSerialLinkClosesItsDescriptor() async throws {
+        let knob = try PtyKnob()
+        defer { knob.stop() }
+        do {
+            let link = try SerialPortLink(path: knob.path)
+            _ = link.path
+        }
+        var reopened: SerialPortLink?
+        for _ in 0..<100 where reopened == nil {
+            reopened = try? SerialPortLink(path: knob.path)
+            if reopened == nil { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        #expect(reopened != nil)
+        reopened?.close()
+    }
 }
