@@ -2198,7 +2198,7 @@ writes and peak cover its first 16 minutes, its CPU the last 14 of those:
 
 | Process | CPU, % of a core | Written to disk | Peak memory |
 |---|---|---|---|
-| Ember.app | 0.5 | 8 KiB (200 KiB after 27 minutes) | 136 MiB (263 MiB after 27 minutes, cause not checked) |
+| Ember.app, no window open | 0.5 | 8 KiB (200 KiB after 27 minutes) | 136 MiB (263 MiB after 27 minutes, cause not checked) |
 | T3 producer | 0.3 | 8 KiB | 46 MiB |
 | Codex producer | 0.2 | 16 KiB | 15 MiB |
 | Claude producer | 0.1 | 20 KiB | 13 MiB |
