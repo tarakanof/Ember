@@ -2139,6 +2139,67 @@ count by ±2) and 2 for a producer. To change one, measure `main` again on
 both and update the measured column with it. A failure prints the
 measured number, its budget and the folder with the scratch logs.
 
+## Measuring the installed app
+
+The performance gate runs the server and the producers for a few minutes. It
+doesn't measure disk writes or Ember.app, so it passed both the T3 producer's
+1.6 GB a day of SQLite temp files (#905) and Settings' work while covered
+(#903). Read those from the running processes. This only reads counters and
+needs no `sudo`:
+
+```sh
+dir=$(mktemp -d)
+cat > "$dir/ember-usage.c" <<'EOF'
+#include <libproc.h>
+#include <mach/mach_time.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/resource.h>
+int main(int argc, char **argv) {
+  mach_timebase_info_data_t tb;
+  mach_timebase_info(&tb);
+  double tick = (double)tb.numer / tb.denom / 1e9;
+  for (int i = 1; i < argc; i++) {
+    struct rusage_info_v4 r;
+    char name[256] = "";
+    int pid = atoi(argv[i]);
+    if (proc_pid_rusage(pid, RUSAGE_INFO_V4, (rusage_info_t *)&r)) continue;
+    proc_name(pid, name, sizeof name);
+    printf("%-22s up_s %.0f cpu_s %.2f written_kib %llu peak_mib %.1f\n", name,
+           (mach_absolute_time() - r.ri_proc_start_abstime) * tick,
+           (r.ri_user_time + r.ri_system_time) * tick,
+           r.ri_diskio_byteswritten / 1024,
+           r.ri_lifetime_max_phys_footprint / 1048576.0);
+  }
+}
+EOF
+cc -o "$dir/ember-usage" "$dir/ember-usage.c"
+"$dir/ember-usage" $(pgrep -x 'Ember|ember-.*-producer')
+```
+
+The counters start with the process. Run the last line twice and compare the
+differences:
+
+- **Disk writes:** leave at least 15 minutes between readings. The T3
+  producer's full read runs every 5 minutes, so a one-minute sample misses it.
+- **CPU:** one minute is enough. Note whether Settings or the Dashboard is open
+  and whether another window covers it; that changes the result most.
+- **Units:** `ri_user_time` and `ri_system_time` are Mach ticks, not
+  nanoseconds. On Apple silicon, reading them as nanoseconds gives a CPU time
+  about 42 times too low.
+- **Where the time goes:** `sample Ember 20` lists the busy call stacks.
+
+v0.94.7 on an Apple-silicon Mac, 2026-12-30, with about 1,090 T3 threads. The
+producers' figures cover their first 22 minutes, start included; the app's CPU
+is over 14 minutes:
+
+| Process | CPU, % of a core | Written to disk | Peak memory |
+|---|---|---|---|
+| Ember.app | 0.5 | 8 KiB | 136 MiB (263 MiB after 27 minutes, cause not checked) |
+| T3 producer | 0.3 | 8 KiB | 46 MiB |
+| Codex producer | 0.2 | 16 KiB | 15 MiB |
+| Claude producer | 0.1 | 20 KiB | 13 MiB |
+
 ## App release (notarized zip, #835)
 
 `scripts/release.sh X.Y.Z "title"` ships Ember.app as `Ember-X.Y.Z.zip` on the
