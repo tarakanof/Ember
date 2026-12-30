@@ -603,3 +603,30 @@ func TestVersionHandler_ReportsClockDisabled(t *testing.T) {
 		t.Errorf("clock_disabled present with the clock on: %#v", body)
 	}
 }
+
+func TestAdminReload_AppliesRateLimit(t *testing.T) {
+	app, path := newAppForReload(t, `{"awtrix":{"http_base_url":"http://x"},"rate_limit":{"refill_per_sec":2}}`)
+	srv := httptest.NewServer(app.routes())
+	defer srv.Close()
+
+	newBody := `{"awtrix":{"http_base_url":"http://x"},"rate_limit":{"refill_per_sec":5,"disabled":true}}`
+	if err := os.WriteFile(path, []byte(newBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest("POST", srv.URL+"/admin/reload", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer tok")
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	if rl := app.cfg.Load().RateLimit; rl.RefillPerSec != 5 || !rl.Disabled {
+		t.Errorf("rate limit after reload = %+v, want refill 5 and disabled", rl)
+	}
+}
