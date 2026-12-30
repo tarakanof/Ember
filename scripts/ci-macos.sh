@@ -1,9 +1,6 @@
 #!/bin/bash
 set -uo pipefail
 
-# CI's macOS checks, the independent ones at the same time: the EmberKit tests,
-# the unsigned app build with its string catalog check, and the release scripts.
-
 cd "$(dirname "$0")/.." || exit 1
 LOGS="$(mktemp -d)"
 trap 'rm -rf "$LOGS"' EXIT
