@@ -9,6 +9,7 @@ import AppKit
 @MainActor @Observable private final class Box {
     var visible = true
     var id = 0
+    var enabled = true
     var worked = 0
     var followed = 0
 }
@@ -20,7 +21,7 @@ private struct Stub: View {
 
     var body: some View {
         Text(verbatim: "\(box.visible) \(box.id)")
-            .repeatsWhileVisible(every: .seconds(5), id: box.id, startsAfterWait: startsAfterWait,
+            .repeatsWhileVisible(every: .seconds(5), id: box.id, when: box.enabled, startsAfterWait: startsAfterWait,
                                  sleep: { try await clock.sleep($0) }) { box.worked += 1 }
             .task {
                 while !Task.isCancelled {
@@ -97,6 +98,16 @@ private struct Stub: View {
     await h.advance(5)
     #expect(h.box.worked == 1)
     h.box.id = 1
+    await h.settle()
+    #expect(h.box.worked == 1)
+}
+
+@MainActor @Test func disabledWorkStaysIdleUntilEnabled() async {
+    let h = Hosted()
+    h.box.enabled = false
+    await h.advance(30)
+    #expect(h.box.worked == 0)
+    h.box.enabled = true
     await h.settle()
     #expect(h.box.worked == 1)
 }
