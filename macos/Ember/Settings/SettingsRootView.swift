@@ -8,6 +8,8 @@ struct SettingsRootView: View {
     @AppStorage(SettingsRoute.revealKey) private var reveal = 0
     @AppStorage(DeveloperTools.storageKey) private var developerTools = false
 
+    @State private var isVisible = true
+
     static let windowWidth: CGFloat = 800
 
     private var tree: SettingsTree { SettingsTree(devices: devices, developerTools: developerTools) }
@@ -53,17 +55,14 @@ struct SettingsRootView: View {
                 .navigationSubtitle(subtitle(env.deviceSettings))
                 .frame(minWidth: 460, minHeight: 360)
         }
-        .task { await env.live.track(.clockHealth) }
-        .task {
-            while !Task.isCancelled {
-                await env.knob.load()
-                try? await Task.sleep(for: .seconds(30))
-            }
-        }
+        .taskWhileVisible { await env.live.track(.clockHealth) }
+        .repeatsWhileVisible(every: .seconds(30)) { await env.knob.load() }
         .onAppear { settle(tree) }
         .onChange(of: routeName) { settle(tree) }
         .onChange(of: reveal) { settle(tree) }
         .onChange(of: tree) { _, new in settle(new) }
+        .background(WindowVisibilityReader(isVisible: $isVisible))
+        .environment(\.windowVisible, isVisible)
     }
 
     private func settle(_ tree: SettingsTree) {
@@ -136,6 +135,7 @@ struct SettingsRootView: View {
 
 private struct DeviceRow: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.windowVisible) private var windowVisible
     let device: SettingsDevice
 
     private func online(at now: Date) -> Bool? {
@@ -149,7 +149,7 @@ private struct DeviceRow: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
+        TimelineView(WindowPeriodicSchedule(interval: 30, windowVisible: windowVisible)) { context in
             let online = online(at: context.date)
             Label {
                 HStack(spacing: 6) {

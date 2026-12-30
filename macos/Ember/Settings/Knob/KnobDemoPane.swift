@@ -36,7 +36,7 @@ struct KnobDemoPane: View {
             }
         }
         .formStyle(.grouped)
-        .task(id: TaskKey(device: knob.knob?.id, ready: availability == .ready, follow: demo.followID)) {
+        .taskWhileVisible(id: TaskKey(device: knob.knob?.id, ready: availability == .ready, follow: demo.followID)) {
             guard availability == .ready else { return }
             await demo.enter()
         }

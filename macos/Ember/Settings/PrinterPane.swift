@@ -89,13 +89,8 @@ private struct PrinterPaneBody: View {
         .formStyle(.grouped)
         .autosaves(config)
         .reloads { await model.load() }
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(10))
-                if Task.isCancelled { break }
-                if model.config.loadError == .featureOff { continue }
-                await model.refreshState()
-            }
+        .repeatsWhileVisible(every: .seconds(10), startsAfterWait: true) {
+            if model.config.loadError != .featureOff { await model.refreshState() }
         }
         .onChange(of: appearsActive) { _, active in
             if !active { model.commitAddress() }
@@ -185,13 +180,8 @@ private struct ClockPrinterAppBody: View {
             await model.load()
             model.refreshPreview()
         }
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(10))
-                if Task.isCancelled { break }
-                if model.config.loadError == .featureOff { continue }
-                if !model.previewMissing { model.refreshPreview() }
-            }
+        .repeatsWhileVisible(every: .seconds(10), startsAfterWait: true) {
+            if model.config.loadError != .featureOff, !model.previewMissing { model.refreshPreview() }
         }
         .onDisappear { model.resetLive() }
     }

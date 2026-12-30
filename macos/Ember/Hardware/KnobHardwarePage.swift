@@ -276,22 +276,18 @@ struct KnobHardwareContent: View {
 
 struct KnobHardwarePane: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var isVisible = true
+    @Environment(\.windowVisible) private var windowVisible
 
     var body: some View {
         if let k = env.knob.knob {
             HardwareScrollPage { columns in
-                TimelineView(.periodic(from: .now, by: 5)) { ctx in
+                TimelineView(WindowPeriodicSchedule(interval: 5, windowVisible: windowVisible)) { ctx in
                     VStack(alignment: .leading, spacing: HardwareMetrics.spacing) {
                         KnobHardwareContent(input: input(k), columns: columns, now: ctx.date)
                     }
                 }
             }
-            .background(WindowVisibilityReader(isVisible: $isVisible))
-            .task(id: KnobPoll(visible: isVisible, knobID: k.id)) {
-                guard isVisible else { return }
-                await env.knobStats.run(deviceID: k.id)
-            }
+            .taskWhileVisible(id: k.id) { await env.knobStats.run(deviceID: k.id) }
         }
     }
 
@@ -310,7 +306,3 @@ struct KnobHardwarePane: View {
     }
 }
 
-private struct KnobPoll: Hashable {
-    let visible: Bool
-    let knobID: String
-}

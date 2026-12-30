@@ -240,22 +240,18 @@ struct ClockHardwareContent: View {
 
 struct ClockHardwarePane: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var isVisible = true
+    @Environment(\.windowVisible) private var windowVisible
     @State private var webURL: URL?
 
     var body: some View {
         HardwareScrollPage { columns in
-            TimelineView(.periodic(from: .now, by: 15)) { ctx in
+            TimelineView(WindowPeriodicSchedule(interval: 15, windowVisible: windowVisible)) { ctx in
                 VStack(alignment: .leading, spacing: HardwareMetrics.spacing) {
                     ClockHardwareContent(input: input, columns: columns, now: ctx.date)
                 }
             }
         }
-        .background(WindowVisibilityReader(isVisible: $isVisible))
-        .task(id: isVisible) {
-            guard isVisible else { return }
-            await env.clockStats.run()
-        }
+        .taskWhileVisible { await env.clockStats.run() }
         .task(id: env.serverURL) { webURL = try? await env.connection.device.config().webURL }
     }
 

@@ -4131,7 +4131,17 @@ Dashboard rendering constraints:
 - **Visibility.** SwiftUI's `scenePhase` stays `.active` for a minimised or fully
   covered window on macOS, so the Dashboard tracks `NSWindow.occlusionState`; its
   extra feeds (notably the 1 s clock mirror) are held only while the window is
-  visible.
+  visible. Settings follows the same rule (#903): `SettingsRootView` reads
+  occlusion once and publishes it as the `windowVisible` environment value, and
+  periodic work below it goes through `taskWhileVisible` or
+  `repeatsWhileVisible`, not a bare `.task` loop. Both stop while the window is
+  covered and run again at once when it shows (a live feed refetches only if its
+  data is older than its cadence). SwiftUI also keeps a periodic or custom
+  `TimelineView` firing in a covered window, so Settings' timelines use
+  `WindowPeriodicSchedule` and the knob preview faces stop on the same value (the
+  Bot preview alone cost 3.6% of a core while covered). A firmware update's progress follow, a knob
+  setup and pending saves keep running; the menu bar's own feeds are not
+  Settings'.
 - **Charts.** The agent-time chart uses day keys as categories (a date axis
   centred labels between ticks and drew the last day's label off-centre); the
   focus bar chart and heatmap use numeric band/unit-square rows so bars and gaps

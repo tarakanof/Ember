@@ -130,13 +130,8 @@ struct ConnectionPane: View {
         }
         .onChange(of: env.serverURL) { _, _ in Task { await runProbe() } }
         .task { await env.serverDiscovery.browse() }
-        .task(id: server.mode) {
-            guard server.mode == .thisMac else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
-                guard !Task.isCancelled else { return }
-                await server.refresh()
-            }
+        .repeatsWhileVisible(every: .seconds(5), when: server.mode == .thisMac, startsAfterWait: true) {
+            await server.refresh()
         }
         .reloads {
             await server.refresh()
