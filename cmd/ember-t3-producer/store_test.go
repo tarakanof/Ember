@@ -430,6 +430,24 @@ func TestReadSnapshotIsReadOnly(t *testing.T) {
 	}
 }
 
+func TestReadOnlyConnectionKeepsTempStorageInMemory(t *testing.T) {
+	home := t.TempDir()
+	makeDB(t, home, "statev2.sqlite", "schema_v2.sql")
+	r := &storeReader{}
+	defer r.Close()
+	conn, err := r.handle(t.Context(), filepath.Join(home, "userdata", "statev2.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mode int
+	if err := scanOne(t.Context(), conn, `PRAGMA temp_store`, nil, &mode); err != nil {
+		t.Fatal(err)
+	}
+	if mode != 2 {
+		t.Fatalf("temp_store = %d, want 2 (memory)", mode)
+	}
+}
+
 func queryPlan(t *testing.T, query string, args []any, stmts ...string) string {
 	t.Helper()
 	home := t.TempDir()
