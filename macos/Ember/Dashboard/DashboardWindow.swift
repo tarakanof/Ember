@@ -51,7 +51,7 @@ struct DashboardWindow: View {
             ScrollView {
                 DashboardContent(source: source, onRetry: refresh)
             }
-            .overlay(alignment: .bottom) { ActionErrorBanner() }
+            .overlay(alignment: .bottom) { ActionErrorBanner(source: source) }
         }
     }
 
@@ -80,10 +80,10 @@ struct DashboardWindow: View {
                 }
                 .help(Text(item.title))
                 .disabled(!source.connection.isOnline || source.pomodoro.error == .featureOff
-                          || env.actions.running.contains(.pomodoro(item.action)))
+                          || source.actions.running.contains(.pomodoro(item.action)))
             }
         }
-        if let failure = env.actions.lastError, case .pomodoro = failure.action {
+        if let failure = source.actionFailure, case .pomodoro = failure.action {
             ToolbarItem {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
@@ -143,6 +143,7 @@ struct LiveDashboardSource: DashboardSource, Equatable {
     var remindersEnabled: Bool { shown { env.reminderWatcher.prefs?.enabled == true } }
     var pomoConfig: PomoConfig? { shown { env.settings.pomodoro.applied } }
     var meetingsEnabled: Bool? { shown { env.settings.meetings.applied?.enabled } }
+    var actionFailure: ActionRunner.Failure? { shown { env.actions.lastError } }
     var calendar: Calendar { .current }
     var fixedNow: Date? { nil }
     var actions: DashboardActions {
@@ -160,10 +161,10 @@ extension Notification.Name {
 }
 
 private struct ActionErrorBanner: View {
-    @Environment(AppEnvironment.self) private var env
+    let source: LiveDashboardSource
 
     var body: some View {
-        if let failure = env.actions.lastError, case .clock = failure.action {
+        if let failure = source.actionFailure, case .clock = failure.action {
             Label { Text(failure.error.message) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                 .font(.callout)
                 .foregroundStyle(.red)
