@@ -4142,7 +4142,15 @@ Dashboard rendering constraints:
 - **Visibility.** SwiftUI's `scenePhase` stays `.active` for a minimised or fully
   covered window on macOS, so the Dashboard tracks `NSWindow.occlusionState`; its
   extra feeds (notably the 1 s clock mirror) are held only while the window is
-  visible. Settings follows the same rule (#903): `SettingsRootView` reads
+  visible. Holding fewer feeds is not enough, because the menu bar's own feeds
+  keep changing values the Dashboard observes (#916). So while the window is off
+  screen `LiveDashboardSource` answers from `HeldWhileHidden`, the values last
+  shown, and reads nothing from the live models; the window's subtitle and
+  toolbar go through it too, and the cards' clock timelines use
+  `WindowPeriodicSchedule`. The content stays in place, and showing the window
+  redraws it from the live values. A new Dashboard value goes through that
+  source, not straight from `AppEnvironment`. Settings follows the same rule
+  (#903): `SettingsRootView` reads
   occlusion once and publishes it as the `windowVisible` environment value, and
   periodic work below it goes through `taskWhileVisible` or
   `repeatsWhileVisible`, not a bare `.task` loop. Both stop while the window is
