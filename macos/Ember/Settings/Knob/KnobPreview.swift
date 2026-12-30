@@ -309,7 +309,8 @@ private struct KnobPreviewFeeds: ViewModifier {
     @Binding var weatherMemo: KnobWeatherMemo
     @Binding var weatherNow: Date
     @Binding var shownWindow: Bool
-    @State private var windowVisible = true
+    @State private var nowPlayingSource: String?
+    @Environment(\.windowVisible) private var windowVisible
     @Environment(\.controlActiveState) private var activeState
 
     private var visible: Bool { windowVisible && activeState != .inactive }
@@ -330,19 +331,21 @@ private struct KnobPreviewFeeds: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .holdsLive(.weather, in: env.live, while: page == nil || page == "weather")
+            .holdsLive(.weather, in: env.live, while: windowVisible && (page == nil || page == "weather"))
             .holdsLive(.print, in: env.live, while: showsPrint && visible)
-            .task(id: "\(env.connection.serverURL?.absoluteString ?? "")|\(page ?? "")|\(overviewNeedsNowPlaying)") {
+            .taskWhileVisible(id: "\(env.connection.serverURL?.absoluteString ?? "")|\(page ?? "")|\(overviewNeedsNowPlaying)") {
                 let overview = page == nil
                 guard page == "nowplaying" || (overview && overviewNeedsNowPlaying) else { return }
-                let feed = KnobNowPlayingFeed(client: env.connection.client, thumbnail: overview)
+                let source = "\(env.connection.serverURL?.absoluteString ?? "")|\(page ?? "")"
+                let kept = source == nowPlayingSource ? nowPlaying : nil
+                let feed = kept ?? KnobNowPlayingFeed(client: env.connection.client, thumbnail: overview)
                 nowPlaying = feed
+                nowPlayingSource = source
                 let pusher = env.musicWatcher.pusher
                 pusher.holdPreview()
                 defer { pusher.releasePreview() }
                 await feed.run()
             }
-            .background(WindowVisibilityReader(isVisible: $windowVisible))
             .task(id: "\(env.connection.serverURL?.absoluteString ?? "")|\(showsWeather)") {
                 shown?.setVisible(false)
                 weatherMemo = KnobWeatherMemo()
@@ -356,11 +359,8 @@ private struct KnobPreviewFeeds: ViewModifier {
                 shown = feed
                 weatherNow = .now
                 feed.setVisible(visible)
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(60))
-                    weatherNow = .now
-                }
             }
+            .repeatsWhileVisible(every: .seconds(60), when: showsWeather, startsAfterWait: true) { weatherNow = .now }
             .onChange(of: visible) { _, v in
                 shown?.setVisible(v)
                 if v { weatherNow = .now }
@@ -370,13 +370,9 @@ private struct KnobPreviewFeeds: ViewModifier {
                 shown?.setVisible(false)
                 weatherMemo = KnobWeatherMemo()
             }
-            .task(id: env.knob.settings.draft.brightness.followEmber) {
-                guard env.knob.settings.draft.brightness.followEmber else { return }
-                while !Task.isCancelled {
-                    if let l: Level = try? await env.connection.client.get("/v1/display/brightness") {
-                        brightness = l.level
-                    }
-                    try? await Task.sleep(for: .seconds(60))
+            .repeatsWhileVisible(every: .seconds(60), when: env.knob.settings.draft.brightness.followEmber) {
+                if let l: Level = try? await env.connection.client.get("/v1/display/brightness") {
+                    brightness = l.level
                 }
             }
     }

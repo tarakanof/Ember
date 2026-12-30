@@ -41,13 +41,10 @@ struct KnobDetail: View {
             async let e: Void = printer.config.load()
             _ = await (a, b, c, d, e)
         }
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(KnobModel.reloadEvery))
-                await knob.load(reuseFreshList: true)
-            }
+        .repeatsWhileVisible(every: .seconds(KnobModel.reloadEvery), startsAfterWait: true) {
+            await knob.load(reuseFreshList: true)
         }
-        .task(id: knob.isLoaded) {
+        .taskWhileVisible(id: knob.isLoaded) {
             if knob.isLoaded { await knob.pairing.poll() }
         }
         .onAppear { Task { await knob.probePorts(retryFailed: true) } }

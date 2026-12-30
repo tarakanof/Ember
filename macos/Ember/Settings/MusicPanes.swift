@@ -46,12 +46,7 @@ struct MusicSourcePane: View {
             }
         }
         .formStyle(.grouped)
-        .task {
-            while !Task.isCancelled {
-                await refresh()
-                try? await Task.sleep(for: .seconds(5))
-            }
-        }
+        .repeatsWhileVisible(every: .seconds(5)) { await refresh() }
     }
 
     private func pictures(_ s: NowPlayingState) -> LocalizedStringKey {

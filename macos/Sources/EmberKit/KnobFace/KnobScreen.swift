@@ -56,6 +56,7 @@ public struct KnobBotLive: View {
     @State private var driver = KnobBotDriver()
     @State private var visible = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.windowVisible) private var windowVisible
 
     public init(mood: KnobMood, sleepAfter: Double, sourceLabel: Bool = true, workingRing: Bool = true,
                 animated: Bool = true, theme: KnobTheme = .standard, brightness: Double = 1) {
@@ -72,6 +73,10 @@ public struct KnobBotLive: View {
 
     private var glintOn: Bool { workingRing && mood.mood == .working }
 
+    static func ticks(animated: Bool, onScreen: Bool, windowVisible: Bool) -> Bool {
+        animated && onScreen && windowVisible
+    }
+
     private func glint(at date: Date) -> Double? {
         guard glintOn else { return nil }
         let g = theme.bot.glint, step = 1 / g.fps
@@ -82,7 +87,7 @@ public struct KnobBotLive: View {
 
     public var body: some View {
         Group {
-            if animated && visible {
+            if Self.ticks(animated: animated, onScreen: visible, windowVisible: windowVisible) {
                 TimelineView(KnobBotSchedule(clock: driver.clock, mood: mood.mood,
                                              continuous: glintOn && !reduceMotion ? 1 / theme.bot.glint.fps : nil)) { tl in
                     KnobFaceView(.bot(pose: driver.pose(at: Date(), mood: mood.mood, config: config)
@@ -265,6 +270,8 @@ public struct KnobPomoLive: View {
     let theme: KnobTheme
     let brightness: Double
 
+    @Environment(\.windowVisible) private var windowVisible
+
     public init(state: PomoState?, fetchedAt: Date?, note: String? = nil, animated: Bool = true,
                 theme: KnobTheme = .standard, brightness: Double = 1) {
         self.state = state; self.fetchedAt = fetchedAt; self.note = note; self.animated = animated; self.theme = theme
@@ -273,7 +280,7 @@ public struct KnobPomoLive: View {
 
     public var body: some View {
         if animated {
-            TimelineView(.periodic(from: .now, by: 1)) { tl in face(at: tl.date) }
+            TimelineView(WindowPeriodicSchedule(interval: 1, windowVisible: windowVisible)) { tl in face(at: tl.date) }
         } else {
             face(at: fetchedAt ?? .now)
         }
@@ -365,6 +372,8 @@ public struct KnobNowPlayingLive: View {
     let theme: KnobTheme
     let brightness: Double
 
+    @Environment(\.windowVisible) private var windowVisible
+
     public init(state: NowPlayingState?, offline: Bool = false, offset: TimeInterval = 0,
                 pictures: KnobNowPlayingPictures = .init(),
                 animated: Bool = true, theme: KnobTheme = .standard, brightness: Double = 1) {
@@ -374,7 +383,7 @@ public struct KnobNowPlayingLive: View {
 
     public var body: some View {
         if animated {
-            TimelineView(.periodic(from: .now, by: 1)) { tl in face(at: tl.date) }
+            TimelineView(WindowPeriodicSchedule(interval: 1, windowVisible: windowVisible)) { tl in face(at: tl.date) }
         } else {
             face(at: .now)
         }

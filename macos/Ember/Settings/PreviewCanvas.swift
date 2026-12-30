@@ -29,12 +29,8 @@ struct PreviewCanvas: View {
                         .padding(3)
                 }
             }
-            .task(id: frames.count) {
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(2))
-                    guard !Task.isCancelled, !frames.isEmpty else { continue }
-                    index = (index + 1) % frames.count
-                }
+            .repeatsWhileVisible(every: .seconds(2), id: frames.count, when: frames.count > 1, startsAfterWait: true) {
+                index = (index + 1) % frames.count
             }
             .onChange(of: frames.count) { _, n in if index >= n { index = 0 } }
     }

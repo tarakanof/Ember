@@ -112,7 +112,7 @@ struct ClockStatusSection: View {
                 }
             }
         }
-        .task { await env.live.track(.clockHealth) }
+        .taskWhileVisible { await env.live.track(.clockHealth) }
         .confirmationDialog("Restart the clock?", isPresented: $confirmRestart, titleVisibility: .visible) {
             Button("Restart", role: .destructive) { Task { await env.actions.run(.clock(.reboot)) } }
             Button("Cancel", role: .cancel) {}
