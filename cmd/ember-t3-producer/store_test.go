@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-func makeDB(t *testing.T, home, file, schema string, stmts ...string) {
+func makeDB(t testing.TB, home, file, schema string, stmts ...string) {
 	t.Helper()
 	dir := filepath.Join(home, "userdata")
 	if err := os.MkdirAll(dir, 0o700); err != nil {

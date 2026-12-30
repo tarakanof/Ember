@@ -3,16 +3,14 @@ import EmberKit
 
 struct ClockCard: View {
     let screen: Loadable<[Int]>
-    var actions = DashboardActions()
-    var disabledNotice: LocalizedStringResource?
+    var actions = ClockDisplayActions()
 
     var body: some View {
-        DashboardCard(title: "Clock", systemImage: "clock", height: DashboardCardHeight.mirror) {
+        DashboardCard(title: "Live display", systemImage: "clock", height: DashboardCardHeight.mirror) {
             HStack(alignment: .center, spacing: 24) {
                 mirror
                 controls
                     .fixedSize()
-                    .disabled(disabledNotice != nil)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } accessory: {
@@ -26,11 +24,7 @@ struct ClockCard: View {
         MatrixScreenView(pixels: pixels)
             .ledBezel(padding: 10, cornerRadius: 10)
             .overlay {
-                if let disabledNotice {
-                    Label(String(localized: disabledNotice), systemImage: "clock.badge.xmark")
-                        .font(.callout)
-                        .foregroundStyle(.white.opacity(0.7))
-                } else if screen.value == nil, !screen.isLoading {
+                if screen.value == nil, !screen.isLoading {
                     Label("Clock unreachable", systemImage: "wifi.slash")
                         .font(.callout)
                         .foregroundStyle(.white.opacity(0.7))
@@ -55,7 +49,9 @@ struct ClockCard: View {
             if let power = actions.displayPower {
                 let pending = actions.pendingDisplayPower
                 HStack(spacing: 6) {
+                    Text("Display").accessibilityHidden(true)
                     Toggle("Display", isOn: Binding(get: { pending ?? power }, set: { actions.clock(.power($0)) }))
+                        .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.small)
                         .disabled(pending != nil)
@@ -69,5 +65,30 @@ struct ClockCard: View {
         Button(title, systemImage: symbol) { actions.clock(action) }
             .help(title)
             .disabled(screen.value == nil || actions.running.contains(.clock(action)))
+    }
+}
+
+struct ClockDisplayActions {
+    var clock: (ClockAction) -> Void = { _ in }
+    var running: Set<EmberAction> = []
+    var displayPower: Bool?
+    var pendingDisplayPower: Bool?
+}
+
+struct ClockActionErrorBanner: View {
+    @Environment(AppEnvironment.self) private var env
+
+    var body: some View {
+        if let failure = env.actions.lastError, case .clock = failure.action {
+            Label { Text(failure.error.message) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                .font(.callout)
+                .foregroundStyle(.red)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.background, in: Capsule())
+                .overlay(Capsule().strokeBorder(.separator))
+                .padding(.bottom, 16)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
     }
 }

@@ -757,14 +757,31 @@ field existed), so a leftover of another tool is never re-posted or reaped.
 - **Codex CLI producer — `cmd/ember-codex-producer`.** Codex has **no hook
   system**, so this is a long-lived **daemon that tails rollout JSONL**
   (`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`). Single-goroutine poll loop
-  (2 s), live-session map keyed by rollout UUID, byte-offset tailing (line by line, so memory
+  (2 s), live-session map keyed by rollout path, byte-offset tailing (line by line, so memory
   follows the longest line and not the file), keepalive
   re-POST (15 s) to stay under the server staleness reap. Day dirs are named in
   **local** time (scanned yesterday/today/tomorrow); a 30 s walk of the whole
   tree also picks up resumed sessions, which Codex appends to their original,
   older day dir. A rollout already idle past the activity window when found
-  is cached by (mtime, size) and not opened until it changes; only sessions
-  this producer posted get a DELETE. Shows `session_meta.source` kinds from
+  is skipped based on mtime. Active rollouts at EOF skip the read. When a
+  tracked session ages out, the watcher keeps up to 64 recent offsets and
+  derived states in memory (#918). Resume checks the file identity, session
+  ID, length and digest of the last 4 KiB before the offset. On clean shutdown the helper
+  saves changed checkpoints for up to 64 sessions with at least 8 KiB of
+  complete lines in `$XDG_STATE_HOME/ember/codex-restart.json` (0600, atomic).
+  The file contains hashed keys, state, offsets, checksums and timestamps.
+  Message and activity text stay in the rollout. Restart verifies file identity,
+  configuration and the last 4 KiB before the saved position, then rereads the
+  records needed for display and usage and processes appended lines. This
+  assumes append-only history. Sessions with pending prompt deliveries skip
+  checkpoint updates so the next start can retry from the prior position.
+  A missing or invalid checkpoint falls back to scanning from the beginning.
+  During that scan, large (at least 1 KiB) Codex `response_item` records in
+  the standard field order contribute their timestamps without decoding the
+  full payload. Function call output skips prompt detection. Other response
+  items still pass through the TUI prompt filter. Unrecognized headers and
+  state changes use the full JSON decoder.
+  Only sessions this producer posted get a DELETE. Shows `session_meta.source` kinds from
   `EMBER_CODEX_SOURCES` (default `cli,vscode`; `exec`/`mcp` opt-in;
   object-valued sources such as `subagent` decode to their key) and skips
   originator `Claude Code` (the Claude Code Codex plugin, already shown as
@@ -1039,12 +1056,15 @@ field existed), so a leftover of another tool is never re-posted or reaped.
     `MATERIALIZED`, else SQLite evaluates the holds once per reference.
     Together a scoped read takes 1.3 ms on 910 threads.
   - **Temp data stays in memory** (`temp_store=2` on the read-only
-    connection). The full read materializes `facts` and `judged` with every
-    payload, which outgrows the page cache: on disk SQLite spilled 6.5 MB to a
-    temp file every 5 minutes on 1,082 rows, ~1.8 GB a day (#905).
+    connection, #905). The materialized `facts` and `judged` tables keep
+    only the fields the status query uses. Full thread and run JSON stays
+    out of both temporary tables (#919).
   - **Prompts** (`queryPrompts…`, every 10 s) seek each thread's messages by
     `created_at` instead of scanning every user message (34 ms → 2 ms), on
-    the same connection, so there is one page cache.
+    the same connection, so there is one page cache. An exhausted prompt
+    range is reused only while SQLite's `data_version` is unchanged on that
+    connection and the cursor has not moved backwards. Delivery retries
+    still read from the last successfully saved cursor.
   - **Full read** on a new handle, after a migration change, and at least every
     5 minutes (`fullReadEvery`; it costs ~110 ms). T3 writes `updated_at` for its own thread
     events (settle, archive, PR link and sync, …) from the thread's
@@ -1231,7 +1251,10 @@ Claude producer constraints:
   approved permission dialog stays `waiting` until the tool finishes (no hook
   fires on approval), a dialog dismissed with Esc and an Esc-interrupted turn
   fire nothing at all (no Stop), so the marker stays `waiting`/`running` until
-  the next prompt. The daemon reads the documented `claude agents --json`
+  the next prompt. The watcher caches up to 128 parsed session markers of
+  at most 16 KiB each. Each scan checks file identity, size and modification
+  time. Corrections still recheck the current marker under lock (#919).
+  The daemon reads the documented `claude agents --json`
   (`status busy|waiting|idle`, `waitingFor`, `sessionId`) and corrects a
   marker: busy ends a wait, waiting starts one (flagged `agents_wait` so the
   watcher may end it; any hook write clears the flag), idle → `done`
@@ -1343,27 +1366,31 @@ without relaunch. Hybrid layout:
 - **`Ember` (`macos/Ember/`, thin Xcode app)** — an `LSUIElement` agent
   app: a `MenuBarExtra` (`.menu` style: session header and activity, other
   sessions, 5h usage per tool, next meeting or reminder, Pomodoro status and
-  controls, today vs the goal, the last failed action, and a Clock submenu
+  controls, today vs the goal, the last failed action, and a Clock Controls submenu
   with next/previous app, dismiss, display power and Show on Clock; rows a
   server lacks are hidden, e.g. usage falls back to `/state` and display
   power needs 0.28+), the animated bot or tool glyph as its icon, a
-  fixed-width sidebar `Settings` window (height resizable only, like System
-  Settings; three groups: **App** (General, Connection, Permissions,
+  single resizable window with a searchable sidebar. **Dashboard** (⌘0)
+  shares the window with Devices and two expandable settings groups. Command-comma returns to the last settings page.
+  ⌘F focuses the sidebar search. Terms match across group, device and page
+  names plus one control label from `SettingsSearch`. The index contains
+  labels only, never stored values. Keep it in sync when adding controls.
+  Results open the containing page. Return opens the first result and Escape
+  clears the filter. **App** (General, Connection, Permissions,
   Sounds & Alerts), **Sources** (Agents, Day Clock, Focus, Weather, Calendar,
   Music, Printer: where data comes from, set once; Day Clock moved there from
   App in #741, and a stored `app/day-clock` selection opens it; the Printer
   pane has its own `PrinterSettingsModel` (config, state poll, preview), kept
   per server in `PrinterModelCache` so pending saves and edits outlive the
   pane, and shows the server's PrusaLink status, never the password, #792) and **Devices** (Clock
-  and Knob, each with its hardware pages and an Apps subtree holding that
+  and Knob, each with toolbar controls for status, rotation or pages, device settings and apps holding that
   device's presentation of each source; the knob's Day Clock app shows only
   when its caps list the `day` page (#739); a source pane and its device apps bind the same config model,
-  so a pending edit shows in both; the selection and expanded nodes persist
+  so a pending edit shows in both; the selected settings page persists
   in `UserDefaults`, and a route under a device still loading is held, not
   replaced by the fallback); the title follows the pane, the
-  subtitle is the one save status of every config model, controls stay
-  disabled until their model has loaded), a resizable **Dashboard** window ("Ember", ⌘0), and a Dock
-  menu while a window is open. `Ember/Shared/` holds the views all three
+  subtitle identifies the settings scope until a save status takes priority, controls stay
+  disabled until their model has loaded. The Dock menu is available while the window is open. `Ember/Shared/` holds the views all three
   surfaces use (`FeedStateView`, `StatTile`, `StaleChip`,
   `PhaseBadge`, `EmberColors`). Every 32×8 matrix is drawn by
   `MatrixScreenView`, which sizes itself via EmberKit's `LEDMatrixLayout`:
@@ -1690,6 +1717,11 @@ shows the app's Local Network hint instead. The server agent joins the
 producers' update reconcile (`ManagedJob.server`; `bundleFingerprint` digests
 `ember-server` and its plist too), so a new app build re-registers it and it
 runs the new binary; Repair in Settings › Agents leaves it alone.
+
+At launch, `fileDigest` reads each bundled file in 64 KiB chunks with an
+autorelease pool per read (#921). Without that pool, Foundation retained
+temporary buffers across the entire scan, adding roughly the combined size
+of the binaries to the app's peak memory footprint.
 
 **App updates (#861).** `AppUpdater` (`macos/Ember/Services/`) owns the one
 `SPUStandardUpdaterController` (Sparkle 2.10.1, a Swift package on the
@@ -4100,24 +4132,33 @@ TestDashboardGolden -update` to regenerate), and EmberKit's decode tests read
 those same files. EmberKit's models are in `Sources/EmberKit/Models/`; each
 feed's route is in `LiveModel`'s fetch switch.
 
-**The Dashboard window (#111)** is a card grid (`macos/Ember/Dashboard/`):
-Clock (live mirror + next/previous/dismiss/power), Focus, Usage, Upcoming,
-Day (Today, This week, the 28-day Each day strip, Stop time, Weeks; from
-`/v1/day/{state,history,weeks}`, hidden on a server without them, and
-`day.enabled` off leaves only Today with a link to Settings › Day Clock),
-Agents, Last 7 days, 12 weeks, When you focus (weekday × hour heatmap +
-12-week strip), Agent time, Weather. The strip's axis is 06:00–04:00 (hours
+**The Dashboard window (#111, #915)** has four sidebar destinations.
+The four reports are Today, Focus trends, Agent activity and Work hours.
+Today shows focus minutes and the activity summary’s daily totals for active
+agent time, sessions and waits for input. Missing totals use a dash. Today
+also brings together the timer, upcoming events, live sessions, Day Clock
+and weather. The small weather forecast draws its curve and gradient with
+SwiftUI paths and supplies a chart descriptor for VoiceOver. A Swift Charts
+plot here caused RenderBox to allocate about 97 MiB of graphics surfaces
+during minute updates on macOS (#920). Focus trends has the week, 12-week trend and heatmap. Agent activity has live
+sessions, daily totals by tool or source, recorded time and usage. Work hours has Today, This week, Each day,
+Stop time and Weeks. Its history hides when disabled.
+Device selections replace the report in the same detail pane. Clock status owns the AWTRIX mirror and controls.
+Knob status previews its configured home page, which can differ from what is
+on the device. Apps and Device settings each reveal a floating strip of
+labeled page glyphs below the window toolbar. Each strip uses the device’s
+supported pages and keeps the selected page highlighted.
+The strip's axis is 06:00–04:00 (hours
 6…28, wall-clock, DST-safe); days and weeks, never streaks. Debug-only
-`EMBER_DASHBOARD_SNAPSHOTS=<dir>` renders the Day cards from fixtures through
+`EMBER_DASHBOARD_SNAPSHOTS=<dir>` renders the dashboard pages from fixtures through
 an off-screen window (build with a scratch bundle id). Device hardware health is not
 here: it lives in Settings › Devices › {Clock, Knob} › Hardware (see
-"Hardware pages", #246). 3/2/1 columns
-at ≥1040/≥700 pt; a wide card waits for a half-filled row to fill. Every
-card reads plain values (`DashboardData`, built from `LiveModel` by
-`DashboardWindow`) and renders through `FeedStateView`, so previews and
-snapshot renders use fixtures (`Dashboard/Preview/`, the goldens above plus
-synthetic history). The window holds its tier-C feeds with one `.task` for as
-long as it's open. Chart transforms (bucketing, zero-fill, goal line, DST-safe
+"Hardware pages", #246). Two columns from 700 pt of detail width, one below that. Cards read `LiveDashboardSource` in the app and `DashboardData` in previews
+and snapshots. The window tracks only the selected page’s feeds while visible.
+When covered, the report leaves a placeholder at its measured height to preserve
+scroll position and stop card timelines and observations of shared menu-bar feeds.
+The visible sidebar refreshes only the device registry every 30 seconds. Knob
+detail handles settings, crash reports and firmware refreshes. Chart transforms (bucketing, zero-fill, goal line, DST-safe
 day keys, wall-clock work spans, locale week order) live in
 `Sources/EmberKit/Dashboard/` with unit tests. A pre-0.28 server shows
 "Needs server 0.28" on the cards whose routes 404; Usage falls back to the
@@ -4141,16 +4182,12 @@ Dashboard rendering constraints:
   too much for the lossy link.
 - **Visibility.** SwiftUI's `scenePhase` stays `.active` for a minimised or fully
   covered window on macOS, so the Dashboard tracks `NSWindow.occlusionState`; its
-  extra feeds (notably the 1 s clock mirror) are held only while the window is
-  visible. Holding fewer feeds is not enough, because the menu bar's own feeds
-  keep changing values the Dashboard observes (#916). So while the window is off
-  screen `LiveDashboardSource` answers from `HeldWhileHidden`, the values last
-  shown, and reads nothing from the live models; the window's subtitle and
-  toolbar go through it too, and the cards' clock timelines use
-  `WindowPeriodicSchedule`. The content stays in place, and showing the window
-  redraws it from the live values. A new Dashboard value goes through that
-  source, not straight from `AppEnvironment`. Settings follows the same rule
-  (#903): `SettingsRootView` reads
+  extra feeds run only while the window is visible. The 1 s clock mirror
+  runs only on the visible Clock status page. Off screen the dashboard
+  replaces its report with a spacer of the measured height. Its toolbar and
+  subtitle read the last values from `HeldWhileHidden` through
+  `LiveDashboardSource` so menu bar updates do not redraw them (#916).
+  Settings follows the same rule (#903). `SettingsRootView` reads
   occlusion once and publishes it as the `windowVisible` environment value, and
   periodic work below it goes through `taskWhileVisible` or
   `repeatsWhileVisible`, not a bare `.task` loop. Both stop while the window is
@@ -5012,8 +5049,7 @@ migration) the same config is a façade over the overlay slices, as in #230.
   Ember.app uses the façade when `GET /v1/devices` lists an `awtrix-ng`
   record; that record exists only on a server that has the façade, so no
   `/version` feature is needed. The Settings clock node is then keyed by the
-  record id (`clock-…`); without one it stays `clock`, and stored routes and
-  expanded sidebar groups move between the two by kind. Settings › Clock › Apps › Agents, Focus, Weather
+  record id (`clock-…`); without one it stays `clock`, and stored routes move between the two by kind. Settings › Clock › Apps › Agents, Focus, Weather
   and Calendar read and write their façade fields through `ClockAppLens`: the
   pane edits the old config type (`weather.Config`, …), the lens overlays the
   façade slice on the old model's draft for reading and writes only the

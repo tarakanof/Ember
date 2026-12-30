@@ -29,74 +29,155 @@ struct AgentsCard: View {
     }
 }
 
-private struct SessionsTable: View {
+private struct SessionsTable: NSViewRepresentable {
     let rows: [AgentsTable.Row]
     let now: Date
 
-    var body: some View {
-        Table(rows) {
-            TableColumn("Source") { r in
-                HStack(spacing: 6) {
-                    if let hex = r.session.sourceColor {
-                        Circle().fill(EmberColors.hex(hex, fallback: .secondary)).frame(width: 6, height: 6)
-                            .accessibilityHidden(true)
-                    }
-                    Text(verbatim: r.session.source.isEmpty ? "—" : r.session.source)
-                }
+    enum Column: String, CaseIterable {
+        case source, tool, state, activity, context, rate, updated
+
+        var layout: (title: String, min: CGFloat, ideal: CGFloat, max: CGFloat) {
+            switch self {
+            case .source: (String(localized: "Source"), 44, 56, 110)
+            case .tool: (String(localized: "Tool"), 48, 58, 90)
+            case .state: (String(localized: "State"), 70, 80, 100)
+            case .activity: (String(localized: "Activity"), 90, 170, .greatestFiniteMagnitude)
+            case .context: (String(localized: "Context"), 70, 82, 120)
+            case .rate: (String(localized: "5h"), 34, 40, 56)
+            case .updated: (String(localized: "Updated"), 60, 76, 100)
             }
-            .width(min: 44, ideal: 56, max: 110)
-            TableColumn("Tool") { r in Text(AppNames.display(r.session.tool)) }
-                .width(min: 48, ideal: 58, max: 90)
-            TableColumn("State") { r in PhaseBadge(state: r.session.stateEnum) }
-                .width(min: 70, ideal: 80, max: 100)
-            TableColumn("Activity") { r in
-                Text(verbatim: SessionPresentation(r.session).subtitle(maxLength: 120) ?? "—")
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .help(SessionPresentation(r.session).subtitle(maxLength: 400) ?? "")
-            }
-            .width(min: 90, ideal: 170)
-            TableColumn("Context") { r in ContextCell(pct: r.session.contextPct) }
-                .width(min: 70, ideal: 82, max: 120)
-            TableColumn("5h") { r in
-                Text(r.session.rateWindowPct.map { Percent.text(Double($0)) } ?? "—")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            .width(min: 34, ideal: 40, max: 56)
-            TableColumn("Updated") { r in
-                Text(RelativeText.short(r.session.updatedAt, now: now))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            .width(min: 60, ideal: 76, max: 100)
         }
-        .tableStyle(.inset(alternatesRowBackgrounds: false))
-        .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 24)
-        .accessibilityLabel("Agent sessions")
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = true
+        scroll.autohidesScrollers = true
+        let table = NSTableView()
+        table.style = .inset
+        table.rowHeight = 24
+        table.backgroundColor = .clear
+        table.allowsColumnReordering = false
+        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        table.setAccessibilityLabel(String(localized: "Agent sessions"))
+        for field in Column.allCases {
+            let layout = field.layout
+            let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(field.rawValue))
+            column.title = layout.title
+            column.minWidth = layout.min
+            column.maxWidth = layout.max
+            column.width = layout.ideal
+            table.addTableColumn(column)
+        }
+        table.dataSource = context.coordinator
+        table.delegate = context.coordinator
+        scroll.documentView = table
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        guard let table = scroll.documentView as? NSTableView else { return }
+        let model = context.coordinator
+        guard model.rows != rows || model.now != now else { return }
+        model.rows = rows
+        model.now = now
+        table.reloadData()
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+        var rows: [AgentsTable.Row] = []
+        var now = Date.distantPast
+
+        func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+        func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
+
+        func tableView(_ table: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
+            guard let id = column?.identifier, let field = Column(rawValue: id.rawValue) else { return nil }
+            let cell = table.makeView(withIdentifier: id, owner: self) as? SessionCell ?? SessionCell()
+            cell.identifier = id
+            cell.configure(field, session: rows[row].session, now: now)
+            return cell
+        }
     }
 }
 
-private struct ContextCell: View {
-    let pct: Int?
+private final class SessionCell: NSTableCellView {
+    private let label = NSTextField(labelWithString: "")
+    private var dot: NSColor?
+    private var percent: Int?
 
-    var body: some View {
-        if let pct {
-            HStack(spacing: 6) {
-                Gauge(value: Double(min(max(pct, 0), 100)), in: 0...100) { Text("Context") }
-                    .gaugeStyle(.accessoryLinearCapacity)
-                    .tint(pct >= 80 ? .orange : .accentColor)
-                    .labelsHidden()
-                    .frame(width: 36)
-                Text(Percent.text(Double(pct))).monospacedDigit()
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        label.lineBreakMode = .byTruncatingTail
+        addSubview(label)
+        textField = label
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func configure(_ field: SessionsTable.Column, session: Session, now: Date) {
+        dot = nil
+        percent = nil
+        toolTip = nil
+        label.textColor = .labelColor
+        label.font = .systemFont(ofSize: NSFont.systemFontSize)
+        switch field {
+        case .source:
+            dot = session.sourceColor.map { NSColor(EmberColors.hex($0, fallback: .secondary)) }
+            label.stringValue = session.source.isEmpty ? "—" : session.source
+        case .tool:
+            label.stringValue = String(localized: AppNames.display(session.tool))
+        case .state:
+            dot = NSColor(EmberColors.state(session.stateEnum))
+            label.stringValue = String(localized: session.stateEnum.displayName)
+        case .activity:
+            let presentation = SessionPresentation(session)
+            label.stringValue = presentation.subtitle(maxLength: 120) ?? "—"
+            label.textColor = .secondaryLabelColor
+            toolTip = presentation.subtitle(maxLength: 400)
+        case .context, .rate, .updated:
+            label.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            if field == .context {
+                percent = session.contextPct
+                label.stringValue = percent.map { Percent.text(Double($0)) } ?? "—"
+            } else {
+                label.textColor = .secondaryLabelColor
+                label.stringValue = field == .rate
+                    ? session.rateWindowPct.map { Percent.text(Double($0)) } ?? "—"
+                    : RelativeText.short(session.updatedAt, now: now)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Context")
-            .accessibilityValue(Percent.text(Double(pct)))
-        } else {
-            Text(verbatim: "—").foregroundStyle(.secondary)
+        }
+        needsLayout = true
+        needsDisplay = true
+    }
+
+    private var barWidth: CGFloat { min(36, max(0, bounds.width - label.intrinsicContentSize.width - 6)) }
+
+    override func layout() {
+        super.layout()
+        let x: CGFloat = dot != nil ? 14 : percent != nil ? barWidth + 6 : 0
+        let height = label.intrinsicContentSize.height
+        label.frame = NSRect(x: x, y: floor(bounds.midY - height / 2), width: max(0, bounds.width - x), height: height)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        if let dot {
+            dot.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 0, y: bounds.midY - 4, width: 8, height: 8)).fill()
+        }
+        if let percent, barWidth > 0 {
+            var bar = NSRect(x: 0, y: bounds.midY - 2, width: barWidth, height: 4)
+            NSColor.quaternaryLabelColor.setFill()
+            NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
+            bar.size.width *= CGFloat(min(100, max(0, percent))) / 100
+            (percent >= 80 ? NSColor.systemOrange : NSColor.controlAccentColor).setFill()
+            NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
         }
     }
 }

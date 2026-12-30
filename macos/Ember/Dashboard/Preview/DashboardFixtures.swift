@@ -22,8 +22,6 @@ enum DashboardFixtures {
         d.stats = .loaded(stats(days: 120), at: loadedAt)
         d.usage = .loaded(golden("usage"), at: loadedAt)
         d.meetings = .loaded(meetings, at: loadedAt)
-        d.screen = .loaded(ledFrame, at: loadedAt)
-        d.clockHealth = .loaded(golden("clock_health"), at: loadedAt)
         d.weather = .loaded(weather, at: loadedAt)
         d.activity = .loaded(activity(days: 7), at: loadedAt)
         d.dayState = .loaded(dayState, at: loadedAt)
@@ -58,7 +56,6 @@ enum DashboardFixtures {
         var d = established
         d.usage = .failed(.featureOff, last: nil, lastAt: nil)
         d.activity = .failed(.featureOff, last: nil, lastAt: nil)
-        d.clockHealth = .failed(.featureOff, last: nil, lastAt: nil)
         d.weather = .failed(.featureOff, last: nil, lastAt: nil)
         d.dayState = .failed(.featureOff, last: nil, lastAt: nil)
         var s = stats(days: 120)
@@ -90,8 +87,6 @@ enum DashboardFixtures {
         let since = now.addingTimeInterval(-180)
         d.snapshot = d.snapshot.afterFailure(.offline)
         d.stats = .failed(.offline, last: d.stats.value, lastAt: since)
-        d.clockHealth = .failed(.offline, last: d.clockHealth.value, lastAt: since)
-        d.screen = .failed(.offline, last: d.screen.value, lastAt: since)
         return d
     }
 
@@ -103,8 +98,6 @@ enum DashboardFixtures {
         d.stats = .failed(.offline, last: nil, lastAt: nil)
         d.usage = .failed(.offline, last: nil, lastAt: nil)
         d.meetings = .failed(.offline, last: nil, lastAt: nil)
-        d.screen = .failed(.offline, last: nil, lastAt: nil)
-        d.clockHealth = .failed(.offline, last: nil, lastAt: nil)
         d.weather = .failed(.offline, last: nil, lastAt: nil)
         d.activity = .failed(.offline, last: nil, lastAt: nil)
         d.dayState = .failed(.offline, last: nil, lastAt: nil)

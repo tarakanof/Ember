@@ -242,3 +242,15 @@ extension DashboardChartsTests {
         #expect(AgentTimeChart(summary: summary, calendar: calendar()).isEmpty)
     }
 }
+
+extension DashboardChartsTests {
+    @Test func agentTotalsUseServerUnionAndHideStaleData() throws {
+        var sample = try activityGolden()
+        sample.today.total.activeSec = 600
+        let feed = Loadable.loaded(sample, at: sample.generatedAt)
+        #expect(feed.dailyAgentTotals?.activeSec == 600)
+        #expect(feed.dailyAgentTotals?.attention == 1)
+        #expect(feed.afterFailure(.offline).dailyAgentTotals == nil)
+        #expect(Loadable<ActivitySummary>.loading.dailyAgentTotals == nil)
+    }
+}

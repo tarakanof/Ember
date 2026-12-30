@@ -26,7 +26,7 @@ private func dayFeedState<T, C: View>(_ feed: Loadable<T>, placeholder: T?, isEm
                                       @ViewBuilder content: @escaping (T) -> C) -> some View {
     FeedStateView(feed: feed, placeholder: placeholder, isEmpty: isEmpty, emptyTitle: "No days on the clock yet",
                   emptySymbol: "clock.badge.questionmark",
-                  offTitle: "Day clock is off", offDescription: "Turn it on in Settings › Day Clock.",
+                  offTitle: "Day clock is off", offDescription: "Turn it on in Settings › Sources › Day Clock.",
                   offSymbol: "clock.badge.xmark", offSettingsPane: .source(.dayClock), content: content)
 }
 
@@ -56,7 +56,7 @@ struct DayTodayCard: View {
     }
 
     var body: some View {
-        DashboardCard(title: "Today", systemImage: "clock") {
+        DashboardCard(title: "Day Clock", systemImage: "clock.badge.checkmark") {
             dayFeedState(model(), placeholder: DashboardPlaceholders.dayState, isEmpty: { _ in false }) { s in
                 content(s)
             }
@@ -332,7 +332,7 @@ struct StopTrendCard: View {
         DashboardCard(title: "Stop time", systemImage: "chart.line.downtrend.xyaxis") {
             FeedStateView(feed: feed, placeholder: model(DashboardPlaceholders.dayHistory), isEmpty: \.isEmpty,
                           emptyTitle: "No stops yet", emptySymbol: "chart.line.downtrend.xyaxis",
-                          offTitle: "Day clock is off", offDescription: "Turn it on in Settings › Day Clock.",
+                          offTitle: "Day clock is off", offDescription: "Turn it on in Settings › Sources › Day Clock.",
                           offSymbol: "clock.badge.xmark", offSettingsPane: .source(.dayClock)) { t in
                 FocusTintReader { tint in chart(t, tint: tint) }
             }

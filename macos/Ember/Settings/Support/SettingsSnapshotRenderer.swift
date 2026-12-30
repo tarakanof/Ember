@@ -14,11 +14,73 @@ enum SettingsSnapshotRenderer {
         let out = URL(fileURLWithPath: dir, isDirectory: true)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         Task { @MainActor in
+            let tree = SettingsTree(devices: DeviceKind.allCases.map {
+                SettingsDevice(id: $0.placeholderID, kind: $0, name: String(localized: $0.title), state: .ready)
+            })
+            let fullKnob = SettingsDevice(id: "knob", kind: .knob, name: "Knob", state: .ready,
+                                          supportedPages: AppID.allCases.compactMap(AppCatalog.knobPage))
+            let devices = SettingsTree(devices: [tree.devices[0].device, fullKnob])
+            for width in [550, 824] {
+                let strips = VStack(spacing: 14) {
+                    ForEach(devices.devices) { node in
+                        if let app = node.apps.first, let setting = node.hardware.first {
+                            DeviceToolbar(node: node, route: app, compact: width < 740)
+                            DevicePageStrip(node: node, route: app)
+                            DevicePageStrip(node: node, route: setting)
+                        }
+                    }
+                }
+                .padding(.vertical)
+                .frame(width: CGFloat(width))
+                .environment(\.settingsTree, devices)
+                await render(strips, scheme: width == 550 ? .light : .dark,
+                             to: out.appending(path: "device-navigation-\(width).png"))
+            }
+            let search = HStack(spacing: 1) {
+                ForEach(["brightness", "quiet hours", "weekly goal", "knob wifi"], id: \.self) { query in
+                    SearchSample(tree: devices, query: query)
+                }
+            }
+            await render(search, scheme: .light, to: out.appending(path: "settings-search.png"))
+            let sample = HStack(spacing: 0) {
+                List { SettingsResults(tree: tree, query: "clock") }
+                    .listStyle(.sidebar)
+                    .frame(width: 220)
+                VStack {
+                    DeviceToolbar(node: tree.devices[0], route: tree.devices[0].route, compact: false)
+                    Form {
+                    ClockCard(screen: .loaded(DashboardFixtures.ledFrame, at: DashboardFixtures.now),
+                              actions: ClockDisplayActions(displayPower: true))
+                    }
+                }
+                .formStyle(.grouped)
+                .environment(\.settingsTree, tree)
+            }
+            .frame(width: 900, height: 520)
+            await render(sample, scheme: .light, to: out.appending(path: "clock-search.png"))
             for scheme in [ColorScheme.light, .dark] {
                 await render(SidebarSample(), scheme: scheme,
                              to: out.appending(path: "printer-sidebar-\(scheme == .dark ? "dark" : "light").png"))
             }
             exit(0)
+        }
+    }
+
+    private struct SearchSample: View {
+        let tree: SettingsTree
+        let query: String
+        @FocusState private var focused: Bool
+
+        var body: some View {
+            List {
+                DashboardRows(query: query)
+                SettingsResults(tree: tree, query: query)
+            }
+            .listStyle(.sidebar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SettingsSearchField(query: .constant(query), focused: $focused)
+            }
+            .frame(width: 236, height: 280)
         }
     }
 

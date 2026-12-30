@@ -335,3 +335,48 @@ extension SettingsTreeTests {
         for pane in oldPanes { #expect(controlHomes.contains { $0.pane == pane }, "\(pane) lost every control") }
     }
 }
+
+extension SettingsTreeTests {
+    @Test func sidebarKeepsDeviceSelectedAcrossPages() {
+        let tree = SettingsTree(devices: [clock, knob])
+        let weather = SettingsRoute.device("knob", .app(.weather))
+        #expect(tree.sidebarRoute(weather, searching: false) == .device(knob.id, .hardware(.status)))
+        #expect(tree.sidebarRoute(weather, searching: true) == .device(knob.id, .app(.weather)))
+        #expect(tree.sidebarRoute(.device("clock", .hardware(.buttons)), searching: false) == .device("clock", .hardware(.status)))
+        #expect(tree.sidebarRoute(.source(.weather), searching: false) == .source(.weather))
+    }
+}
+
+extension SettingsTreeTests {
+    @Test func devicePageStripFollowsTheSelectedSection() {
+        let devices = SettingsTree(devices: [clock, knob]).devices
+        for node in devices {
+            #expect(node.pages(for: node.route).isEmpty)
+            #expect(node.pages(for: .device(node.id, .apps)).isEmpty)
+            for route in node.apps { #expect(node.pages(for: route) == node.apps) }
+            for route in node.hardware { #expect(node.pages(for: route) == node.hardware) }
+        }
+        #expect(devices[0].pages(for: .device(knob.id, .app(.weather))).isEmpty)
+    }
+}
+
+extension SettingsTreeTests {
+    @Test func controlSearchUsesOnlyTheSelectedDevicesSettings() {
+        let display = DevicePage.hardware(.display)
+        let clockDisplay = SettingsRoute.device(clock.id, display)
+        let knobDisplay = SettingsRoute.device(knob.id, display)
+        #expect(SettingsSearch.hit("brightness", labels: ["Display"], route: clockDisplay) == .control("Brightness"))
+        #expect(SettingsSearch.hit("knob brightness", labels: ["Desk Knob", "Display"], route: knobDisplay) != nil)
+        #expect(SettingsSearch.hit("knob brightness", labels: ["Clock", "Display"], route: clockDisplay) == nil)
+        #expect(SettingsSearch.hit("dim after", labels: ["Clock", "Display"], route: clockDisplay) == nil)
+        #expect(SettingsSearch.hit("display", labels: ["Clock", "Display"], route: clockDisplay) == .page)
+    }
+
+    @Test func controlSearchMatchesPhrasesAndCommonSpellings() {
+        #expect(SettingsSearch.hit("quiet hours", labels: ["Sounds & Alerts"], route: .app(.sounds)) != nil)
+        #expect(SettingsSearch.hit("wifi", labels: ["Behavior"], route: .device(knob.id, .hardware(.behavior))) != nil)
+        #expect(SettingsSearch.hit("weekly goal", labels: ["Focus"], route: .source(.focus)) == .control("Weekly goal"))
+        #expect(SettingsSearch.hit("pomodoro weekly goal", labels: ["Focus"], route: .source(.focus)) == .control("Weekly goal"))
+        #expect(SettingsSearch.hit("daily weekly", labels: ["Focus"], route: .source(.focus)) == nil)
+    }
+}

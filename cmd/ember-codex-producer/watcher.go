@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,7 +18,9 @@ const (
 )
 
 type sessionState struct {
+	records      restartRecords
 	path         string
+	info         os.FileInfo
 	uuid         string
 	offset       int64
 	derived      derived
@@ -30,12 +33,8 @@ type sessionState struct {
 	repo         string
 }
 
-type fileStamp struct {
-	modTime time.Time
-	size    int64
-}
-
 type watcher struct {
+	checkpoints    map[string]checkpoint
 	cfg            Config
 	now            func() time.Time
 	activityWindow time.Duration
@@ -44,7 +43,7 @@ type watcher struct {
 	loc            *time.Location
 	recent         map[string]bool
 	lastWalk       time.Time
-	idle           map[string]fileStamp
+	paused         []pausedSession
 	usagePost      producer.Repost
 	owned          map[string]bool
 	pending        map[string]bool
@@ -69,7 +68,6 @@ func newWatcher(cfg Config) *watcher {
 		ignored:        map[string]bool{},
 		loc:            time.Local,
 		recent:         map[string]bool{},
-		idle:           map[string]fileStamp{},
 	}
 }
 
@@ -178,12 +176,9 @@ func (w *watcher) tickWith(acct codexAccount) (posts []producer.StatusRequest, d
 		}
 		ss := w.sessions[path]
 		if ss == nil {
-			stamp := fileStamp{modTime: info.ModTime(), size: info.Size()}
-			if now.Sub(stamp.modTime) > w.activityWindow {
-				w.idle[path] = stamp
+			if now.Sub(info.ModTime()) > w.activityWindow {
 				continue
 			}
-			delete(w.idle, path)
 			w.reads++
 			meta, ok, complete := readFirstMeta(path)
 			if !ok {
@@ -196,25 +191,37 @@ func (w *watcher) tickWith(acct codexAccount) (posts []producer.StatusRequest, d
 				w.ignored[path] = true
 				continue
 			}
-			ss = &sessionState{path: path, uuid: meta.id, viaClaude: meta.originator == claudeOriginator, project: producer.ProjectFromCwd(meta.cwd), startedAt: meta.started}
-			if meta.originator == tuiOriginator {
-				ss.tui, ss.repo = true, w.cfg.Project(producer.RepoFromCwd(meta.cwd))
+			ss = w.resume(path, info, meta)
+			if ss == nil {
+				ss = &sessionState{path: path, uuid: meta.id, viaClaude: meta.originator == claudeOriginator, project: producer.ProjectFromCwd(meta.cwd), startedAt: meta.started}
+				if meta.originator == tuiOriginator {
+					ss.tui, ss.repo = true, w.cfg.Project(producer.RepoFromCwd(meta.cwd))
+				}
+				w.restoreCheckpoint(ss, info)
 			}
 			w.sessions[path] = ss
 		}
+		ss.info = info
 		if info.Size() < ss.offset {
 			ss.offset = 0
 			ss.derived = derived{}
+			ss.records = restartRecords{}
 		}
-		w.reads++
-		seq := ss.derived.rateSeq
-		ss.derived.eraStarts = eraStarts
-		ss.offset, _ = eachNewLine(path, ss.offset, func(ln []byte) {
-			ss.derived.foldEvent(ln, w.cfg.ContextPctEnabled, w.cfg.RatePctEnabled, w.cfg.ActivityTrailEnabled)
-			w.notePrompt(ss, ln)
-		})
-		if ss.derived.rateSeq != seq {
-			w.bindSession(ss)
+		if info.Size() > ss.offset {
+			w.reads++
+			seq := ss.derived.rateSeq
+			ss.derived.eraStarts = eraStarts
+			start := ss.offset
+			ss.offset, _ = eachNewLine(path, ss.offset, func(ln []byte) {
+				before := ss.derived
+				w.foldLine(ss, ln)
+				size := int64(len(ln) + 1)
+				ss.records.track(recordRef{start, size}, &before, &ss.derived)
+				start += size
+			})
+			if ss.derived.rateSeq != seq {
+				w.bindSession(ss)
+			}
 		}
 		ss.derived.expireWindows(now)
 		ss.lastModified = info.ModTime()
@@ -251,6 +258,9 @@ func (w *watcher) tickWith(acct codexAccount) (posts []producer.StatusRequest, d
 			if ss.post.Posted() {
 				deletes = append(deletes, producer.DeleteRequest{Source: w.cfg.Source, Tool: "codex", Session: ss.uuid})
 			}
+			if !gone[path] {
+				w.pause(ss)
+			}
 			delete(w.sessions, path)
 		}
 	}
@@ -259,12 +269,21 @@ func (w *watcher) tickWith(acct codexAccount) (posts []producer.StatusRequest, d
 			delete(w.ignored, path)
 		}
 	}
-	for path := range w.idle {
-		if !candidates[path] {
-			delete(w.idle, path)
+	return posts, deletes, usages
+}
+
+func (w *watcher) foldLine(ss *sessionState, line []byte) {
+	if len(line) >= 1024 {
+		if stamp, payload := responseHeader(line); payload != nil {
+			ss.derived.observeTimestamp(stamp)
+			if !bytes.HasPrefix(payload, []byte(`"type":"function_call_output",`)) {
+				w.notePrompt(ss, line)
+			}
+			return
 		}
 	}
-	return posts, deletes, usages
+	ss.derived.foldEvent(line, w.cfg.ContextPctEnabled, w.cfg.RatePctEnabled, w.cfg.ActivityTrailEnabled)
+	w.notePrompt(ss, line)
 }
 
 func (w *watcher) observeAccount(now time.Time) (acct codexAccount, since time.Time, switched bool) {

@@ -275,8 +275,13 @@ shown AS (
     base.presented_id) AS shown_id
   FROM base),
 facts AS MATERIALIZED (
-  SELECT f.*, presented.status, presented.requested_at, presented.completed_at,
-    presented.payload_json AS presented_payload, presented.run_id AS presented_run_id,
+  SELECT f.thread_id, f.title, f.session_error,
+    COALESCE(f.archived_at, json_extract(f.payload_json, '$.archivedAt')) AS archived_at,
+    json_extract(f.payload_json, '$.lineage.sideChat') IS 1 AS side_chat,
+    json_extract(f.payload_json, '$.settledOverride') IS 'settled' AS settled,
+    presented.status, presented.requested_at, presented.completed_at,
+    CASE WHEN presented.status = 'failed' THEN json_extract(presented.payload_json, '$.rootNodeId') END AS root_node,
+    presented.run_id AS presented_run_id,
     CASE WHEN presented.status IN ('cancelled', 'completed', 'failed', 'interrupted', 'waiting') THEN (
       EXISTS (SELECT 1 FROM ` + sqlOn(rosterSQL, "task", "f") + `
           AND (json_extract(task.value, '$.awaited') IS 1
@@ -310,7 +315,7 @@ facts AS MATERIALIZED (
   LEFT JOIN orchestration_v2_projection_runs presented ON presented.run_id = f.shown_id),
 judged AS MATERIALIZED (
   SELECT facts.*,
-    (json_extract(payload_json, '$.settledOverride') IS 'settled' AND NOT work_hold)
+    (settled AND NOT work_hold)
       OR (status = 'completed' AND (stop_requested OR quiet OR delegated) AND NOT (work_hold OR wake_hold))
       OR (status = 'failed' AND delegated) AS hidden
   FROM facts)
@@ -330,9 +335,9 @@ SELECT
     (SELECT json_extract(i.payload_json, '$.failure.message') FROM orchestration_v2_projection_turn_items i
       WHERE j.status = 'failed' AND i.run_id = j.presented_run_id AND i.thread_id = j.thread_id
         AND i.type = 'error' AND i.status = 'failed'
-        AND i.node_id IS json_extract(j.presented_payload, '$.rootNodeId')
+        AND i.node_id IS j.root_node
       ORDER BY i.updated_at DESC, i.ordinal DESC, i.turn_item_id DESC LIMIT 1)),
-  COALESCE(j.archived_at, json_extract(j.payload_json, '$.archivedAt')),
+  j.archived_at,
   j.requested_at,
   j.completed_at,
   COALESCE(
@@ -348,7 +353,7 @@ SELECT
   j.status = 'completed' AND (j.work_hold OR j.wake_hold) AND NOT j.hidden,
   0,
   j.hidden,
-  json_extract(j.payload_json, '$.lineage.sideChat') IS 1
+  j.side_chat
 FROM judged j
 LEFT JOIN card ON card.thread_id = j.thread_id
 LEFT JOIN need ON need.thread_id = j.thread_id

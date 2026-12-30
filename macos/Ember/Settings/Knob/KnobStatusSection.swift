@@ -14,6 +14,13 @@ struct KnobStatusSection: View {
         if let knob = model.knob {
             let checkin = knob.lastCheckin
             KnobPairingSection()
+            if model.settings.isLoaded {
+                let home = model.settings.draft.home
+                if model.settings.draft.pagesShown(on: knob).contains(where: { $0.id == home }) {
+                    KnobAppPreviewSection(page: home, isHome: true)
+                        .id(home)
+                }
+            }
             statusGroup(knob, model: model)
             KnobFirmwareSection(checkin: checkin)
             diagnosticsGroup(knob, checkin: checkin)

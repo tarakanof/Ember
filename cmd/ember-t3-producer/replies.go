@@ -30,6 +30,11 @@ type replyCursor struct {
 	ID string `json:"id"`
 }
 
+type emptyPromptRange struct {
+	version int64
+	after   replyCursor
+}
+
 type t3Prompt struct {
 	ID, Thread, At, Head, Cwd string
 }
@@ -65,6 +70,14 @@ func (r *storeReader) prompts(ctx context.Context, home string, after replyCurso
 	if err != nil {
 		return nil, err
 	}
+	var version int64
+	if err := scanOne(ctx, db, "PRAGMA data_version", nil, &version); err != nil {
+		r.Close()
+		return nil, err
+	}
+	if last := r.emptyPrompts; last != nil && last.version == version && (after.At > last.after.At || after.At == last.after.At && after.ID >= last.after.ID) {
+		return nil, nil
+	}
 	root := "NULL"
 	var n int
 	if err := scanOne(ctx, db, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'projection_projects'`, nil, &n); err != nil {
@@ -91,7 +104,17 @@ func (r *storeReader) prompts(ctx context.Context, home string, after replyCurso
 		}
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if limit > 0 && len(out) < limit {
+		if len(out) > 0 {
+			last := out[len(out)-1]
+			after = replyCursor{At: last.At, ID: last.ID}
+		}
+		r.emptyPrompts = &emptyPromptRange{version: version, after: after}
+	}
+	return out, nil
 }
 
 func (d *daemon) replyCursorPath() string { return filepath.Join(d.cfg.StateDir, replyCursorFile) }

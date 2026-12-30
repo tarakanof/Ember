@@ -115,3 +115,19 @@ public struct SettingsTree: Equatable, Sendable {
         set.sorted().joined(separator: ",")
     }
 }
+
+extension SettingsTree {
+    public func sidebarRoute(_ route: SettingsRoute, searching: Bool) -> SettingsRoute {
+        let resolved = resolve(route)
+        guard !searching, let id = resolved.deviceID else { return resolved }
+        return .device(id, .hardware(.status))
+    }
+}
+
+extension SettingsTree.Device {
+    public func pages(for route: SettingsRoute) -> [SettingsRoute] {
+        if apps.contains(route) { return apps }
+        if hardware.contains(route) { return hardware }
+        return []
+    }
+}

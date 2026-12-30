@@ -87,3 +87,10 @@ public struct AgentTimeChart: Equatable, Sendable {
         isRecording = summary.recording
     }
 }
+
+extension Loadable where T == ActivitySummary {
+    public var dailyAgentTotals: ActivitySummary.Totals? {
+        guard case .loaded(let summary, _) = self else { return nil }
+        return summary.today.total
+    }
+}

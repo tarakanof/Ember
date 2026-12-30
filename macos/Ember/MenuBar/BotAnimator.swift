@@ -89,7 +89,9 @@ final class BotAnimator {
         let app = NSApplication.shared
         let tile = app.dockTile
         if on {
-            app.applicationIconImage = Self.staticIcon()
+            let icon = Self.staticIcon()
+            icon.cacheMode = .never
+            app.applicationIconImage = icon
             dockView.frame = NSRect(origin: .zero, size: tile.size)
             dockView.pose = pose
             tile.contentView = dockView
@@ -108,6 +110,10 @@ final class BotAnimator {
         let regular = policy == .regular
         guard regular != isRegular else { return }
         isRegular = regular
+        if !regular {
+            showInDock(false)
+            NSApplication.shared.applicationIconImage = nil
+        }
         onDockVisibilityChange?(regular)
     }
 

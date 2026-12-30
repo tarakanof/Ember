@@ -189,9 +189,115 @@ extension EnvironmentValues {
 
 @MainActor
 func showSettings(_ route: SettingsRoute) {
+    WindowNavigation.shared.page = nil
     let defaults = UserDefaults.standard
     defaults.set(route.stored, forKey: SettingsRoute.storageKey)
     defaults.set(defaults.integer(forKey: SettingsRoute.revealKey) &+ 1, forKey: SettingsRoute.revealKey)
 }
 
 let clockDeviceID = DeviceKind.clock.placeholderID
+
+struct SettingsResults: View {
+    let tree: SettingsTree
+    let query: String
+
+    private struct Result: Identifiable {
+        let id: SettingsRoute
+        let hit: SettingsSearch.Hit
+    }
+
+    private struct Group: Identifiable {
+        let id: String
+        let title: String
+        let routes: [Result]
+    }
+
+    var firstRoute: SettingsRoute? { groups.first?.routes.first?.id }
+
+    private var groups: [Group] {
+        var result: [Group] = []
+        func add(_ id: String, _ title: String, _ routes: [SettingsRoute], aliases: [String] = []) {
+            let matches = routes.compactMap { route -> Result? in
+                var labels = aliases + [title, String(localized: tree.title(for: route))]
+                if case .device(_, .app) = route { labels.append(String(localized: "Apps")) }
+                guard let hit = SettingsSearch.hit(query, labels: labels, route: route) else { return nil }
+                return Result(id: route, hit: hit)
+            }
+            if !matches.isEmpty { result.append(Group(id: id, title: title, routes: matches)) }
+        }
+        for node in tree.devices where node.device.state != .loading {
+            let routes = [node.route] + node.hardware + [node.appsRoute].compactMap { $0 } + node.apps
+            add(node.id, node.device.name, routes, aliases: [String(localized: node.device.kind.title), node.device.kind.rawValue])
+        }
+        add("sources", String(localized: "Sources"), tree.sources)
+        add("app", String(localized: "App"), tree.app + tree.tools)
+        return result
+    }
+
+    var body: some View {
+        let matches = groups
+        if matches.isEmpty && DashboardRows.matching(query).isEmpty {
+            Text("No matching settings or reports").foregroundStyle(.secondary)
+        }
+        ForEach(matches) { group in
+            Section {
+                ForEach(group.routes) { result in
+                    let route = result.id
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tree.title(for: route))
+                            if case .control(let label) = result.hit {
+                                Text(verbatim: label).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                    } icon: {
+                        SymbolImage(tree.systemImage(for: route))
+                    }
+                    .tag(SidebarDestination.settings(route))
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                Text(verbatim: group.title)
+            }
+        }
+    }
+}
+
+extension Notification.Name {
+    static let findEmberSettings = Notification.Name("com.ember.findSettings")
+}
+
+struct SettingsSearchField: View {
+    @Binding var query: String
+    var focused: FocusState<Bool>.Binding
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField("Search settings", text: $query)
+                .textFieldStyle(.plain)
+                .focused(focused)
+                .onExitCommand {
+                    query = ""
+                    focused.wrappedValue = false
+                }
+            if !query.isEmpty {
+                Button("Clear search", systemImage: "xmark.circle.fill") {
+                    query = ""
+                    focused.wrappedValue = true
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            } else if !focused.wrappedValue {
+                Text(verbatim: "⌘F").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, 9)
+        .frame(height: 30)
+        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(focused.wrappedValue ? Color.accentColor : .clear, lineWidth: 2))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+}

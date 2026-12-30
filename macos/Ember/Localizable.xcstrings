@@ -129,9 +129,6 @@
     "%@ left" : {
       "comment" : "VoiceOver, Focus ring: time left in the current phase (\"18:42\")."
     },
-    "%@ loading…" : {
-      "comment" : "Settings sidebar: a device's row while the device list loads (\"Knob loading…\")."
-    },
     "%@ lx" : {
       "comment" : "A light level in lux (\"42 lx\")."
     },
@@ -159,17 +156,6 @@
     },
     "%@ of focus over 7 days." : {
       "comment" : "VoiceOver chart summary: total focus time over the last 7 days (\"6h 15m\")."
-    },
-    "%@ on %@" : {
-      "comment" : "VoiceOver label of a Settings sidebar row under a device: the page (\"Weather\"), then the device's name (\"Clock\").",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ on %2$@"
-          }
-        }
-      }
     },
     "%@ on %@ — %@" : {
       "comment" : "An agent session: tool name, the Mac it runs on, then its state (\"Claude on m4 — Running\").",
@@ -697,6 +683,7 @@
     "Active minutes" : {},
     "Activity" : {},
     "Activity card" : {},
+    "Activity recording off" : {},
     "Activity trail" : {},
     "Add the server's token in Connection settings." : {},
     "Address" : {},
@@ -769,6 +756,7 @@
     "App" : {},
     "App Colors" : {},
     "App Rotation" : {},
+    "App settings" : {},
     "Apple Music" : {},
     "Apple Reminders" : {},
     "AppleScript" : {},
@@ -785,10 +773,11 @@
     "Apps" : {},
     "Apps and Alerts are shares of the master volume. Alerts covers Ember's chimes and popups. Set Master to 0 to silence the clock completely." : {},
     "Apps volume" : {},
-    "Apps, %@" : {
-      "comment" : "VoiceOver label of a device's Apps row in the Settings sidebar; the argument is the device's name (\"Clock\")."
-    },
     "Artist" : {},
+    "Artwork" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "As of %@" : {
       "comment" : "Hardware page Now card while the device is offline: the time of the readings shown (\"As of 21:43\")."
     },
@@ -815,6 +804,10 @@
     },
     "Automatic updates install only Release builds." : {},
     "Automatic uses the knob's own light sensor while it reports, then the clock's, then sunrise and sunset. Pick the clock or another knob when this knob's sensor sits in a bad spot, for example where its own screen lights it; a source that stops reporting falls back to Automatic. Default: Automatic." : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
+    "Automation" : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
     },
@@ -889,6 +882,10 @@
     "Bottom bar" : {},
     "Bounce" : {},
     "Break" : {},
+    "Break color" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Break colour" : {},
     "Break hint" : {},
     "Breaks" : {},
@@ -915,6 +912,10 @@
     },
     "Calendar" : {},
     "Calendar Box" : {},
+    "Calendar feeds" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Calendar icon, title and minutes to go." : {},
     "Calendar, bar above" : {},
     "Calendar, bar below" : {},
@@ -977,9 +978,12 @@
     "Claude hooks are paused (~/.config/ember/claude-hooks.disabled), so Claude Code sessions don't report." : {},
     "Claude hooks are registered twice, by the ember@ember plugin and in settings.json, so every event is sent twice." : {},
     "Clear" : {},
+    "Clear search" : {},
     "Clear this failed update." : {},
     "Clock" : {},
     "Clock Agent Settings…" : {},
+    "Clock Controls" : {},
+    "Clock Settings…" : {},
     "Clock Sounds…" : {},
     "Clock Web UI" : {},
     "Clock buttons control Pomodoro" : {},
@@ -1055,6 +1059,7 @@
       "extractionState" : "manual"
     },
     "Connection" : {},
+    "Connection, alerts and more" : {},
     "Context" : {},
     "Context glass" : {},
     "Context glass fills with the session's context use; turning it off also stops reporting it." : {},
@@ -1193,9 +1198,13 @@
     "Custom focus" : {},
     "Daily goal" : {},
     "Daily goal met" : {},
+    "Daily totals" : {},
+    "Dashboard" : {},
+    "Data shared by devices" : {},
     "Date" : {},
     "Day" : {},
     "Day Clock" : {},
+    "Day Clock unavailable" : {},
     "Day clock" : {},
     "Day clock is off" : {},
     "Day clock, last 28 days" : {},
@@ -1230,6 +1239,8 @@
     "Desk knob" : {},
     "Developer" : {},
     "Device" : {},
+    "Device apps" : {},
+    "Device settings" : {},
     "Devices" : {},
     "Diagnostics" : {},
     "Diagnostics Settings" : {},
@@ -1243,6 +1254,10 @@
     "Dimming" : {},
     "Direction" : {},
     "Disabled row" : {},
+    "Discover Clocks" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Discover Clocks…" : {},
     "Discovered Servers" : {},
     "Dismiss" : {},
@@ -1424,11 +1439,19 @@
       }
     },
     "Firmware & updates" : {},
+    "Firmware update" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Firmware updates" : {},
     "First model" : {},
     "Fix Hooks" : {},
     "Flash cinder onto it first; Ember can't flash firmware." : {},
     "Focus" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
+    "Focus color" : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
     },
@@ -1444,7 +1467,9 @@
     "Focus phase ends" : {},
     "Focus sessions finished rather than stopped or skipped, last 30 days" : {},
     "Focus sessions today" : {},
+    "Focus time" : {},
     "Focus today" : {},
+    "Focus trends" : {},
     "Fog" : {},
     "Follow Ember brightness" : {},
     "Follow the app-server daemon" : {},
@@ -1493,6 +1518,7 @@
     "Good" : {},
     "Grace" : {},
     "Green under 70%, amber, red from 90%." : {},
+    "Group activity by" : {},
     "Hardware" : {},
     "Hardware stats" : {},
     "Has no effect while Scrolling is set to Don't scroll." : {
@@ -1509,6 +1535,11 @@
     "Hold the knob down and turn it to change pages. Drag to reorder, or Control-click a page. The knob goes back to the home page when it wakes." : {},
     "Hold the knob down and turn it, or swipe up or down, to change pages. Drag to reorder, or Control-click a page. The knob goes back to the home page when it wakes." : {},
     "Home page" : {},
+    "Home page preview" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
+    "Home page preview. The knob may be showing another page." : {},
     "Hooks: none registered" : {},
     "Hooks: the ember@ember plugin" : {},
     "Hooks: the ember@ember plugin and ~/.claude/settings.json" : {},
@@ -1632,6 +1663,11 @@
     "Knob %@ wants to pair" : {
       "comment" : "Settings › Knob pairing request; the argument is the knob's short ID (\"61FC8C\")."
     },
+    "Knob Settings…" : {},
+    "Knob animations" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Knob didn't respond to %@" : {
       "comment" : "Demo page status: the knob never started the scene within 10 seconds; the argument is the scene's title (\"Hop\")."
     },
@@ -1671,6 +1707,11 @@
     "Light level" : {},
     "Line" : {},
     "Live" : {},
+    "Live display" : {},
+    "Live stats" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Live stats every" : {},
     "Loading" : {},
     "Loading…" : {},
@@ -1685,6 +1726,10 @@
     "Location access off" : {},
     "Location access on" : {},
     "Location is off for Ember. Turn it on in System Settings › Privacy & Security › Location Services." : {},
+    "Login Items" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Long Break" : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
@@ -1778,6 +1823,10 @@
     },
     "Needs token" : {},
     "Network" : {},
+    "Network discovery" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Network discovery is unavailable" : {},
     "Network name" : {},
     "Networks come from the knob's own scan. The knob uses 2.4 GHz only." : {},
@@ -1831,6 +1880,7 @@
     "No info here" : {},
     "No knob connected" : {},
     "No knob set up" : {},
+    "No matching settings or reports" : {},
     "No meetings in the next 36 hours." : {},
     "No music data from Ember." : {},
     "No observation yet" : {},
@@ -1894,6 +1944,7 @@
     "Now" : {},
     "Now Playing" : {},
     "Now Playing on the Server" : {},
+    "Number of times agents entered the waiting state today" : {},
     "Off" : {},
     "Off keeps the current app on screen until you press a button or Ember switches to something that needs you. A running Pomodoro turns this off until it stops, then puts your setting back. Default: on." : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
@@ -1967,6 +2018,7 @@
     "Open Status" : {},
     "Open Web UI" : {},
     "Open in Browser" : {},
+    "Open settings for this source" : {},
     "Open the clock's own web page" : {},
     "Open the server's statistics page" : {},
     "Open-Meteo picks the best local model for your location and blends it with a global one. In much of central Europe that is DWD ICON, which can miss showers other models see. Has every value, UV included. Outside central Europe and the US, 15-minute rain is the hourly amount split evenly." : {
@@ -2000,6 +2052,10 @@
       }
     },
     "Pages" : {},
+    "Pairing" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Pairing request" : {},
     "Panic" : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
@@ -2121,8 +2177,16 @@
     "Processor" : {},
     "Processor load" : {},
     "Processor, memory, temperature and Wi-Fi, every minute." : {},
+    "Producers" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Progress" : {},
     "Provider" : {},
+    "PrusaLink" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Publishes" : {},
     "Publishing" : {},
     "Pulsing" : {},
@@ -2144,6 +2208,7 @@
     "Reads the playing track's position and artwork from Music. Needed while Apple Music is sent to Ember." : {},
     "Ready: the printer is on and idle." : {},
     "Reconnects" : {},
+    "Recorded active time across all agents today" : {},
     "Redraws the screen faster (a full frame in about 25 ms instead of 35) and halves the time in which a redraw can tear. 80 MHz is beyond the panel's rated speed, so the knob checks the link at startup and every 5 s and drops back to 40 MHz by itself if a check fails. Changing it restarts the knob; default: on." : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
@@ -2205,6 +2270,10 @@
       "comment" : "Usage card tooltip: when the usage window resets, relative (\"in 2 hours\")."
     },
     "Restart" : {},
+    "Restart Clock" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Restart Clock…" : {},
     "Restart the clock?" : {},
     "Restarted by software" : {
@@ -2297,6 +2366,8 @@
     "Scrolling" : {},
     "Scrolling applies to text that doesn't fit the panel. A running Pomodoro may briefly override button navigation." : {},
     "Search Again" : {},
+    "Search Settings" : {},
+    "Search settings" : {},
     "Searching the local network…" : {},
     "Searching…" : {},
     "Second model" : {},
@@ -2329,6 +2400,7 @@
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
     },
+    "Sessions" : {},
     "Set EMBER_PRUSALINK_PASSWORD in the Ember server's container. Read it on the printer under Settings → Network → PrusaLink. This app never asks for or stores it." : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
@@ -2340,6 +2412,7 @@
     "Set by the EMBER_CLAUDE_AGENTS_POLL environment variable." : {},
     "Set by the EMBER_STATUSLINE_TIMEOUT_MS environment variable." : {},
     "Set up a knob to play demos on it." : {},
+    "Set up device" : {},
     "Settings" : {},
     "Settings are kept." : {},
     "Settings…" : {},
@@ -2347,6 +2420,7 @@
     "Severe weather" : {},
     "Severe weather alert" : {},
     "Severe weather and air quality alerts are set in Sources › Weather; the severe weather sound in Clock › Sounds." : {},
+    "Shared source settings" : {},
     "Short Break" : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
@@ -2417,10 +2491,12 @@
     },
     "Slowest" : {},
     "Snow" : {},
+    "Some totals unavailable" : {},
     "Sound" : {},
     "Sounds" : {},
     "Sounds & Alerts" : {},
     "Source" : {},
+    "Source Settings" : {},
     "Source Settings…" : {},
     "Source card" : {},
     "Source color" : {},
@@ -2446,6 +2522,7 @@
     "State" : {},
     "Status" : {},
     "Status line timeout" : {},
+    "Status unknown" : {},
     "Status: %@" : {
       "comment" : "VoiceOver label of a permission status badge, e.g. \"Status: On\"."
     },
@@ -2778,6 +2855,7 @@
     },
     "This server can't reach a clock. Check the clock's address below or discover one." : {},
     "This server can't store knob firmware. Update the Ember server." : {},
+    "This server does not support Day Clock." : {},
     "This server doesn't keep reminder settings. Update the Ember server." : {},
     "This server doesn't support Pomodoro settings. Update the Ember server." : {},
     "This server doesn't support meetings. Update the Ember server." : {},
@@ -2875,7 +2953,7 @@
     },
     "Turn On Diagnostics" : {},
     "Turn On Full Diagnostics" : {},
-    "Turn it on in Settings › Day Clock." : {},
+    "Turn it on in Settings › Sources › Day Clock." : {},
     "Turn it on in Settings › Sources › Focus." : {},
     "Turn off after" : {},
     "Turn off when nobody is near after" : {},
@@ -2980,6 +3058,10 @@
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
     },
+    "Usage accounts" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Usage cards" : {},
     "Usage cards join the rotation once the 5-hour window reaches this level. Server-wide." : {},
     "Use" : {},
@@ -3007,6 +3089,10 @@
       "extractionState" : "manual"
     },
     "VS Code" : {},
+    "Version" : {
+      "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
+      "extractionState" : "manual"
+    },
     "Version %@" : {
       "comment" : "Settings › General › Updates: the installed version and build (\"0.91.0 (109)\")."
     },
@@ -3043,6 +3129,7 @@
     "Waiting: an agent on %@ needs you." : {
       "comment" : "Knob bot preview: the host whose agent is waiting (\"DT-MBP\")."
     },
+    "Waits for input" : {},
     "Wake when someone comes near" : {},
     "Watchdog" : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
@@ -3158,6 +3245,7 @@
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
     },
+    "Work hours" : {},
     "Working: an agent is running." : {},
     "Worldwide, free and without a key for non-commercial use, up to 10,000 calls a day. Rain comes in 15-minute steps. Air quality always comes from Open-Meteo. The model below decides what you get." : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",

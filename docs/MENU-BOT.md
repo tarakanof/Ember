@@ -201,8 +201,12 @@ These cost real debugging time.
   the Dock shows a still picture.
 - **The Dock tile is only visible while the app is `.regular`.** Ember is an
   `LSUIElement` agent and only becomes `.regular` while Settings or the
-  Dashboard is open. The loop skips Dock drawing otherwise, and `AppDelegate`
-  re-applies the icon on each promotion.
+  Dashboard is open. Ember applies the selected icon on promotion and clears
+  both the tile view and the custom application icon on return to accessory
+  mode. The static bot image uses `.never` for its drawing cache because AppKit
+  already keeps its own rendered copy. To check this, compare the CG Image
+  rows in `vmmap -summary` with the Dock bot visible and after closing the
+  last window. The 8 MiB icon buffer should disappear (#922).
 - **With two displays the menu bar you see may be a copy.** The status item
   lives on one display's menu bar; AppKit mirrors it to the others as a
   snapshot (`NSStatusItemReplicantView`), refreshed (`_updateReplicants`)

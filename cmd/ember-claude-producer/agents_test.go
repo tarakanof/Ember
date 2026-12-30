@@ -634,10 +634,11 @@ func TestAgents_ResumedWithoutToolName(t *testing.T) {
 func TestApplyCorrection_MarkerChangedSinceSnapshot_NoWrite(t *testing.T) {
 	f := newAgentsFixture(t)
 	snap := f.writeMarker(t, "s1", waitingMarker())
+	view, _, _ := hookView(snap)
 	var m marker
 	m.State, m.Message = "running", "Edit"
 	f.writeMarker(t, "s1", m)
-	a := activeMarker{sessionID: "s1", markerP: filepath.Join(f.h.sessionsDir(), "s1.json"), lockP: lockPath(f.h.sessionsDir(), "s1"), body: snap, m: waitingMarker()}
+	a := activeMarker{sessionID: "s1", markerP: filepath.Join(f.h.sessionsDir(), "s1.json"), lockP: lockPath(f.h.sessionsDir(), "s1"), view: view, m: waitingMarker()}
 	applyCorrection(context.Background(), f.cfg, NewDaemonClient(f.cfg), a, correction{"done", interruptedMessage})
 	if got := f.readMarker(t, "s1"); got.State != "running" || got.Message != "Edit" || f.h.posts.Load() != 0 {
 		t.Fatalf("marker = %s/%q posts=%d; a write after the snapshot must win", got.State, got.Message, f.h.posts.Load())

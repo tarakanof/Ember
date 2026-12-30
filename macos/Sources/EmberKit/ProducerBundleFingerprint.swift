@@ -20,7 +20,7 @@ func fileDigest(_ url: URL) -> String {
     guard let handle = try? FileHandle(forReadingFrom: url) else { return "missing" }
     defer { try? handle.close() }
     var hasher = SHA256()
-    while let chunk = try? handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+    while let chunk = autoreleasepool(invoking: { try? handle.read(upToCount: 64 * 1024) }), !chunk.isEmpty {
         hasher.update(data: chunk)
     }
     return hasher.finalize().prefix(8).map { String(format: "%02x", $0) }.joined()

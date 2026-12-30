@@ -56,3 +56,118 @@ struct ShownOnSection: View {
         }
     }
 }
+
+private extension View {
+    func deviceNavigationBar() -> some View {
+        padding(4)
+            .background(.regularMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(.separator.opacity(0.5)))
+            .buttonStyle(.plain)
+    }
+
+    func deviceNavigationItem(selected: Bool, compact: Bool = false) -> some View {
+        font(compact ? .caption.weight(.medium) : .body.weight(.medium))
+            .fixedSize()
+            .padding(.horizontal, compact ? 5 : 12)
+            .frame(height: 28)
+            .background(selected ? Color.accentColor.opacity(0.2) : .clear, in: Capsule())
+            .contentShape(Capsule())
+    }
+}
+
+struct DeviceToolbar: View {
+    let node: SettingsTree.Device
+    let route: SettingsRoute
+    let compact: Bool
+    @State private var lastApp: SettingsRoute?
+    @State private var lastSetting: SettingsRoute?
+
+    var body: some View {
+        HStack(spacing: 2) {
+            item("Status", "info.circle", node.route)
+            if let target = node.appsRoute {
+                item(node.device.kind.appsTitle, node.device.kind.appsSystemImage, target)
+            }
+            if let target = destination(node.apps, previous: lastApp) {
+                item("Apps", "square.grid.2x2", target)
+            }
+            if let target = destination(node.hardware, previous: lastSetting) {
+                item("Device settings", "slider.horizontal.3", target)
+            }
+        }
+        .fixedSize()
+        .deviceNavigationBar()
+        .onChange(of: route, initial: true) { _, current in
+            if node.apps.contains(current) { lastApp = current }
+            if node.hardware.contains(current) { lastSetting = current }
+        }
+    }
+
+    private func destination(_ pages: [SettingsRoute], previous: SettingsRoute?) -> SettingsRoute? {
+        if pages.contains(route) { return route }
+        if let previous, pages.contains(previous) { return previous }
+        return pages.first
+    }
+
+    private func item(_ title: LocalizedStringResource, _ symbol: String, _ target: SettingsRoute) -> some View {
+        Button { showSettings(target) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: symbol).frame(width: 16, height: 16)
+                if !compact { Text(title) }
+            }
+            .deviceNavigationItem(selected: route == target)
+        }
+        .help(Text(title))
+        .accessibilityLabel(Text(title))
+        .accessibilityAddTraits(route == target ? .isSelected : [])
+    }
+}
+
+struct DevicePageStrip: View {
+    @Environment(\.settingsTree) private var tree
+    let node: SettingsTree.Device
+    let route: SettingsRoute
+
+    var body: some View {
+        let pages = node.pages(for: route)
+        if !pages.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                choices(pages, compact: false)
+                choices(pages, compact: true)
+                ScrollView(.horizontal) {
+                    choices(pages, compact: true)
+                }
+                .scrollIndicators(.hidden)
+                .scrollPosition(id: .constant(route), anchor: .center)
+            }
+            .deviceNavigationBar()
+            .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func choices(_ pages: [SettingsRoute], compact: Bool) -> some View {
+        HStack(spacing: 2) {
+            ForEach(pages, id: \.self) { target in
+                let selected = route == target
+                let title = tree.title(for: target)
+                Button { showSettings(target) } label: {
+                    HStack(spacing: compact ? 3 : 5) {
+                        SymbolImage(tree.systemImage(for: target))
+                            .frame(width: 16, height: 16)
+                        Text(title)
+                    }
+                    .deviceNavigationItem(selected: selected, compact: compact)
+                }
+                .help(Text(title))
+                .accessibilityLabel(Text(title))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .id(target)
+            }
+        }
+        .scrollTargetLayout()
+        .fixedSize()
+    }
+}

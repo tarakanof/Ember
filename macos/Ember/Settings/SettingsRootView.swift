@@ -4,13 +4,14 @@ import EmberKit
 struct SettingsRootView: View {
     @Environment(AppEnvironment.self) private var env
     @AppStorage(SettingsRoute.storageKey) private var routeName = SettingsRoute.fallback.stored
-    @AppStorage(SettingsRoute.expandedKey) private var expandedName = ""
     @AppStorage(SettingsRoute.revealKey) private var reveal = 0
     @AppStorage(DeveloperTools.storageKey) private var developerTools = false
 
+    @Bindable private var navigation = WindowNavigation.shared
     @State private var isVisible = true
-
-    static let windowWidth: CGFloat = 800
+    @State private var compactToolbar = false
+    @State private var columns = NavigationSplitViewVisibility.all
+    @FocusState private var searching: Bool
 
     private var tree: SettingsTree { SettingsTree(devices: devices, developerTools: developerTools) }
 
@@ -28,38 +29,98 @@ struct SettingsRootView: View {
         ]
     }
 
-    private var selection: Binding<SettingsRoute?> {
+    private var selection: Binding<SidebarDestination?> {
         Binding(
-            get: { tree.resolve(SettingsRoute(stored: routeName)) },
-            set: { if let route = $0 { routeName = route.stored } })
+            get: {
+                if let page = navigation.page { return .dashboard(page) }
+                return .settings(tree.sidebarRoute(SettingsRoute(stored: routeName), searching: !navigation.query.isEmpty))
+            },
+            set: { destination in
+                switch destination {
+                case .dashboard(let page):
+                    navigation.page = page
+                case .settings(let route):
+                    routeName = route.stored
+                    navigation.page = nil
+                case nil: break
+                }
+            })
     }
 
     var body: some View {
         let tree = tree
         let route = tree.resolve(SettingsRoute(stored: routeName))
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(selection: selection) {
-                Section("App") { ForEach(tree.app, id: \.self) { row($0, in: tree) } }
-                Section("Sources") { ForEach(tree.sources, id: \.self) { row($0, in: tree) } }
-                Section("Devices") {
-                    ForEach(tree.devices) { deviceNode($0, in: tree) }
-                    ForEach(tree.tools, id: \.self) { row($0, in: tree) }
+                DashboardRows(query: navigation.query)
+                if navigation.query.isEmpty {
+                    Section("Devices") {
+                        ForEach(tree.devices) { node in
+                            DeviceRow(device: node.device)
+                                .tag(SidebarDestination.settings(node.route))
+                        }
+                    }
+                    SettingsGroups(tree: tree, route: navigation.page == nil ? route : nil)
+                } else {
+                    SettingsResults(tree: tree, query: navigation.query)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 250)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SettingsSearchField(query: $navigation.query, focused: $searching)
+                    .onSubmit {
+                        let query = navigation.query.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !query.isEmpty else { return }
+                        if let page = DashboardRows.matching(query).first {
+                            selection.wrappedValue = .dashboard(page)
+                        } else if let route = SettingsResults(tree: tree, query: query).firstRoute {
+                            selection.wrappedValue = .settings(route)
+                        } else {
+                            return
+                        }
+                        searching = false
+                    }
+            }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 236, max: 270)
         } detail: {
-            SettingsDetail(route: route, tree: tree)
-                .environment(env.deviceSettings)
-                .environment(\.settingsTree, tree)
-                .navigationTitle(tree.windowTitle(for: route))
-                .navigationSubtitle(subtitle(env.deviceSettings))
-                .frame(minWidth: 460, minHeight: 360)
+            if let page = navigation.page {
+                DashboardDetail(page: page)
+            } else {
+                let node = tree.node(for: route)
+                SettingsDetail(route: route, tree: tree)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if let node { DevicePageStrip(node: node, route: route) }
+                    }
+                    .onGeometryChange(for: Bool.self) { $0.size.width < 740 } action: { compactToolbar = $0 }
+                    .toolbar {
+                        if let node, node.appsRoute != nil {
+                            ToolbarItem(placement: .principal) {
+                                DeviceToolbar(node: node, route: route, compact: compactToolbar)
+                            }
+                            .sharedBackgroundVisibility(.hidden)
+                        }
+                    }
+                    .environment(env.deviceSettings)
+                    .environment(\.settingsTree, tree)
+                    .navigationTitle(tree.windowTitle(for: route))
+                    .navigationSubtitle(subtitle(env.deviceSettings, route: route))
+                    .onAppear { env.isSettingsOpen = true }
+                    .onDisappear { env.isSettingsOpen = false }
+            }
         }
+        .frame(minWidth: 820, minHeight: 560)
         .taskWhileVisible { await env.live.track(.clockHealth) }
-        .repeatsWhileVisible(every: .seconds(30)) { await env.knob.load() }
+        .repeatsWhileVisible(every: .seconds(30)) { await env.knob.loadRegistry() }
         .onAppear { settle(tree) }
+        .onReceive(NotificationCenter.default.publisher(for: .findEmberSettings)) { _ in
+            columns = .all
+            searching = true
+        }
         .onChange(of: routeName) { settle(tree) }
-        .onChange(of: reveal) { settle(tree) }
+        .onChange(of: reveal) {
+            navigation.query = ""
+            settle(tree)
+        }
         .onChange(of: tree) { _, new in settle(new) }
         .background(WindowVisibilityReader(isVisible: $isVisible))
         .environment(\.windowVisible, isVisible)
@@ -67,69 +128,18 @@ struct SettingsRootView: View {
 
     private func settle(_ tree: SettingsTree) {
         let route = tree.resolve(SettingsRoute(stored: routeName))
-        let expanded = tree.expanded(SettingsTree.expandedSet(expandedName), revealing: route)
-        let stored = SettingsTree.storedExpanded(expanded)
-        if stored != expandedName { expandedName = stored }
         if !tree.holdsStoredRoute, route.stored != routeName { routeName = route.stored }
     }
 
-    private func isExpanded(_ id: String) -> Binding<Bool> {
-        Binding(
-            get: { SettingsTree.expandedSet(expandedName).contains(id) },
-            set: { open in
-                var set = SettingsTree.expandedSet(expandedName)
-                if open { set.insert(id) } else { set.remove(id) }
-                expandedName = SettingsTree.storedExpanded(set)
-            })
-    }
-
-    private func row(_ route: SettingsRoute, in tree: SettingsTree) -> some View {
-        Label { Text(tree.title(for: route)) } icon: { SymbolImage(tree.systemImage(for: route)) }
-            .tag(route)
-            .accessibilityLabel(accessibilityLabel(route, in: tree))
-    }
-
-    private func accessibilityLabel(_ route: SettingsRoute, in tree: SettingsTree) -> Text {
-        guard let node = tree.node(for: route) else { return Text(tree.title(for: route)) }
-        return Text("\(String(localized: tree.title(for: route))) on \(node.device.name)",
-                    comment: "VoiceOver label of a Settings sidebar row under a device: the page (\"Weather\"), then the device's name (\"Clock\").")
-    }
-
-    @ViewBuilder
-    private func deviceNode(_ node: SettingsTree.Device, in tree: SettingsTree) -> some View {
-        switch node.device.state {
-        case .loading:
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
-                Text("\(String(localized: node.device.kind.title)) loading…",
-                     comment: "Settings sidebar: a device's row while the device list loads (\"Knob loading…\").")
-                    .foregroundStyle(.secondary)
-            }
-        case .notSetUp, .unavailable:
-            DeviceRow(device: node.device).tag(node.route)
-        case .ready:
-            DisclosureGroup(isExpanded: isExpanded(node.expansionID)) {
-                ForEach(node.hardware, id: \.self) { row($0, in: tree) }
-                DisclosureGroup(isExpanded: isExpanded(node.appsExpansionID)) {
-                    ForEach(node.apps, id: \.self) { row($0, in: tree) }
-                } label: {
-                    if let apps = node.appsRoute {
-                        Label { Text("Apps") } icon: { Image(systemName: "square.grid.2x2") }
-                            .tag(apps)
-                            .accessibilityLabel(Text("Apps, \(node.device.name)",
-                                                     comment: "VoiceOver label of a device's Apps row in the Settings sidebar; the argument is the device's name (\"Clock\")."))
-                            .accessibilityHint(Text(node.device.kind.appsTitle))
-                    }
-                }
-            } label: {
-                DeviceRow(device: node.device).tag(node.route)
-            }
-        }
-    }
-
-    private func subtitle(_ device: DeviceSettingsModel) -> Text {
+    private func subtitle(_ device: DeviceSettingsModel, route: SettingsRoute) -> Text {
         let status = AggregateSaveStatus.combine((env.settings.all + device.all + env.knob.all + [env.clockConfig]).map(\.status))
-        return status.subtitle.map { Text($0) } ?? Text(verbatim: "")
+        if let message = status.subtitle { return Text(message) }
+        switch route {
+        case .source: return Text("Shared source settings")
+        case .device(_, .app), .device(_, .apps): return Text("Device apps")
+        case .device: return Text("Device settings")
+        case .app, .demo: return Text("App settings")
+        }
     }
 }
 
@@ -151,20 +161,7 @@ private struct DeviceRow: View {
     var body: some View {
         TimelineView(WindowPeriodicSchedule(interval: 30, windowVisible: windowVisible)) { context in
             let online = online(at: context.date)
-            Label {
-                HStack(spacing: 6) {
-                    Text(verbatim: device.name)
-                    Spacer(minLength: 4)
-                    if let online {
-                        Image(systemName: "circle.fill")
-                            .font(.system(size: 7))
-                            .foregroundStyle(online ? .green : .secondary)
-                            .accessibilityHidden(true)
-                    }
-                }
-            } icon: {
-                Image(systemName: device.kind.systemImage)
-            }
+            DeviceLabel(device: device, online: online)
             .accessibilityLabel(accessibilityText(online: online))
         }
     }

@@ -2,7 +2,7 @@ import SwiftUI
 import EmberKit
 
 enum DashboardCardID: Hashable, Sendable, CaseIterable {
-    case clock, focus, usage, upcoming, agents, lastSeven, twelveWeeks, heatmap
+    case focus, usage, upcoming, agents, lastSeven, twelveWeeks, heatmap
     case agentTime, weather
     case dayToday, dayWeek, dayStrip, stopTrend, dayWeeks
 
@@ -10,35 +10,54 @@ enum DashboardCardID: Hashable, Sendable, CaseIterable {
         switch self {
         case .usage, .upcoming, .agents, .weather, .dayToday: 60
         case .twelveWeeks, .heatmap, .dayWeek, .dayWeeks: 600
-        case .clock, .focus, .lastSeven, .agentTime, .dayStrip, .stopTrend: nil
+        case .focus, .lastSeven, .agentTime, .dayStrip, .stopTrend: nil
         }
     }
 }
 
 struct DashboardContent<Source: DashboardSource>: View {
     let source: Source
+    var page: DashboardPage = .today
     var onRetry: () -> Void = {}
 
     @State private var columns = 2
     @Environment(\.openWindow) private var openWindow
 
     private var cards: [(id: DashboardCardID, size: CardSize)] {
-        var out: [(id: DashboardCardID, size: CardSize)] = [(.clock, .wide), (.focus, .standard)]
-        if source.showsUsage { out.append((.usage, .standard)) }
-        if source.showsUpcoming { out.append((.upcoming, .standard)) }
-        if source.showsDay {
-            out.append((.dayToday, .standard))
+        var out: [(id: DashboardCardID, size: CardSize)] = []
+        switch page {
+        case .today:
+            if source.stats.error != .featureOff { out.append((.focus, .standard)) }
+            if source.showsUpcoming { out.append((.upcoming, .standard)) }
+            out.append((.agents, .wide))
+            if source.showsDayHistory { out.append((.dayToday, .standard)) }
+            if source.showsWeather && source.weather.error != .featureOff { out.append((.weather, .standard)) }
+        case .focus:
+            out = [(.focus, .standard), (.lastSeven, .standard), (.twelveWeeks, .wide), (.heatmap, .wide)]
+        case .agents:
+            out = [(.agents, .wide), (.agentTime, .standard)]
+            if source.showsUsage { out.append((.usage, .standard)) }
+        case .dayClock:
+            out = [(.dayToday, .standard)]
             if source.showsDayHistory {
                 out += [(.dayWeek, .standard), (.dayStrip, .wide), (.stopTrend, .wide), (.dayWeeks, .wide)]
             }
         }
-        out += [(.agents, .wide), (.lastSeven, .standard), (.twelveWeeks, .standard),
-                (.heatmap, .wide), (.agentTime, .standard)]
-        if source.showsWeather { out.append((.weather, .standard)) }
         return out
     }
 
+    @Environment(\.windowVisible) private var visible
+    @State private var lastHeight: CGFloat = 0
+
     var body: some View {
+        if visible {
+            report.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { lastHeight = $0 }
+        } else {
+            Color.clear.frame(height: lastHeight)
+        }
+    }
+
+    @ViewBuilder private var report: some View {
         if source.isOfflineWithNothingLoaded, source.snapshot.error == .localNetworkDenied {
             ContentUnavailableView {
                 Label("Local Network access is off", systemImage: "wifi.exclamationmark")
@@ -71,6 +90,10 @@ struct DashboardContent<Source: DashboardSource>: View {
                 Button("Open Connection Settings") { openSettings(.app(.connection), using: openWindow) }
             }
             .frame(maxWidth: .infinity, minHeight: 480)
+        } else if page == .dayClock && !source.showsDay {
+            ContentUnavailableView("Day Clock unavailable", systemImage: "clock.badge.questionmark",
+                                   description: Text("This server does not support Day Clock."))
+                .frame(maxWidth: .infinity, minHeight: 480)
         } else {
             grid
         }
@@ -78,13 +101,16 @@ struct DashboardContent<Source: DashboardSource>: View {
 
     private var grid: some View {
         VStack(spacing: Self.spacing) {
+            if page == .today || page == .agents {
+                TodayMetrics(activity: source.activity, stats: page == .today ? source.stats : nil)
+            }
             ForEach(Array(DashboardLayout.runs(cards, columns: columns).enumerated()), id: \.offset) { _, run in
                 switch run {
                 case .wide(let id):
                     DashboardCardSlot(id: id, source: source)
                 case .grid(let ids):
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing, alignment: .top),
-                                             count: columns),
+                                             count: min(columns, ids.count)),
                               spacing: Self.spacing) {
                         ForEach(ids, id: \.self) { DashboardCardSlot(id: $0, source: source) }
                     }
@@ -92,7 +118,7 @@ struct DashboardContent<Source: DashboardSource>: View {
             }
         }
         .padding(20)
-        .onGeometryChange(for: Int.self) { DashboardLayout.columns(forWidth: $0.size.width) } action: { columns = $0 }
+        .onGeometryChange(for: Int.self) { min(2, DashboardLayout.columns(forWidth: $0.size.width)) } action: { columns = $0 }
     }
 
     static var spacing: CGFloat { 16 }
@@ -122,9 +148,6 @@ struct DashboardCardSlot<Source: DashboardSource>: View {
     private func card(now: Date) -> some View {
         let s = source
         switch id {
-        case .clock:
-            ClockCard(screen: s.screen, actions: s.actions,
-                      disabledNotice: ClockHealthReadout.disabledNotice(s.clockHealth))
         case .focus:
             FocusCard(stats: s.stats, pomodoro: s.pomodoro, config: s.pomoConfig, now: now)
         case .usage:
