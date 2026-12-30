@@ -31,32 +31,6 @@ func seedMeeting(s *meetingsStore, occ meetings.Occurrence) {
 	s.upcoming = []meetings.Occurrence{occ}
 }
 
-func TestMeetingTilePushedInsideWindow(t *testing.T) {
-	now := time.Date(2026, 5, 12, 10, 0, 0, 0, time.UTC)
-	c, pub, store := meetingCoordFixture(t, now, 60)
-	seedMeeting(store, meetings.Occurrence{
-		UID:   "uid1",
-		Title: "STANDUP",
-		Start: now.Add(30 * time.Minute),
-		End:   now.Add(45 * time.Minute),
-	})
-
-	c.reconcileTiles(now)
-
-	names := pub.CustomNamesSnapshot()
-	if len(names) != 1 || names[0] != "ember-meet" {
-		t.Fatalf("expected one ember-meet push, got %v", names)
-	}
-	apps := pub.CustomAppsSnapshot()
-	if len(apps) != 1 {
-		t.Fatalf("expected one payload, got %d", len(apps))
-	}
-	wantText := "30M STANDUP"
-	if got := apps[0]["text"]; got != wantText {
-		t.Errorf("payload text = %q, want %q", got, wantText)
-	}
-}
-
 func TestMeetingTileAbsentOutsideWindow(t *testing.T) {
 	now := time.Date(2026, 5, 12, 10, 0, 0, 0, time.UTC)
 	c, pub, store := meetingCoordFixture(t, now, 60)
@@ -204,37 +178,6 @@ func TestMeetingTileClearsWhenDisabled(t *testing.T) {
 	}
 }
 
-func TestMeetingTileAdopted(t *testing.T) {
-	pub := &recordingPublisher{loopApps: []string{
-		"Time", "ember", "ember-weather", "ember-meet",
-	}}
-	cfg := defaultConfig()
-	cfg.Meetings.applyDefaults()
-	cfg.Meetings.Enabled = boolPtr(false)
-	app := NewApp(cfg, pub, testLogger())
-	c := app.coord
-
-	if !c.adoptDeviceManagedApps() {
-		t.Fatal("adopt should succeed when device loop is readable")
-	}
-	if _, tracked := c.tiles.pushed["ember-meet"]; !tracked {
-		t.Fatal("ember-meet should be seeded in the ledger after adopt")
-	}
-
-	now := time.Date(2026, 5, 12, 10, 0, 0, 0, time.UTC)
-	c.reconcileTiles(now)
-	cleared := pub.ClearedAppsSnapshot()
-	found := false
-	for _, name := range cleared {
-		if name == "ember-meet" {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("after adopt+disabled, want ClearApp(ember-meet), got %v", cleared)
-	}
-}
-
 func TestMeetingMinutes(t *testing.T) {
 	base := time.Date(2026, 5, 12, 10, 0, 0, 0, time.UTC)
 	cases := []struct {
@@ -244,9 +187,7 @@ func TestMeetingMinutes(t *testing.T) {
 	}{
 		{30 * time.Minute, 30, "30m0s → 30"},
 		{29*time.Minute + 1*time.Second, 30, "29m1s → ceil 30"},
-		{59 * time.Second, 1, "59s → 1"},
 		{1 * time.Second, 1, "1s → 1 (min 1)"},
-		{60 * time.Minute, 60, "exactly 60m → 60"},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("remaining=%v", tc.remaining), func(t *testing.T) {

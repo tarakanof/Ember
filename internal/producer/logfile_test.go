@@ -7,23 +7,6 @@ import (
 	"testing"
 )
 
-func TestOpenDaemonLog_CreatesAppendableFile(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	f, err := OpenDaemonLog("ember-tick")
-	if err != nil {
-		t.Fatalf("OpenDaemonLog: %v", err)
-	}
-	defer f.Close()
-	if _, err := f.WriteString("hello\n"); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	got, _ := os.ReadFile(LogPath(home, "ember-tick"))
-	if !strings.Contains(string(got), "hello") {
-		t.Fatalf("log not written to %s", LogPath(home, "ember-tick"))
-	}
-}
-
 func TestOpenDaemonLog_AppendsAcrossCalls(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

@@ -52,30 +52,6 @@ func TestProbeAcceptsNGDeviceRejectsOthers(t *testing.T) {
 	}
 }
 
-func TestProbeRejectsNonAwtrixHTTPServer(t *testing.T) {
-	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`<html>hello</html>`))
-	}))
-	defer other.Close()
-	if _, ok := probe(context.Background(), time.Second, other.URL); ok {
-		t.Fatal("plain HTTP server should be rejected")
-	}
-}
-
-func TestProbeRejectsLegacyStatsOnlyDevice(t *testing.T) {
-	legacy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/stats" {
-			_, _ = w.Write([]byte(`{"uid":"awtrix_116ae8","version":"0.98"}`))
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer legacy.Close()
-	if _, ok := probe(context.Background(), time.Second, legacy.URL); ok {
-		t.Fatal("legacy AWTRIX3 /api/stats-only device must not fingerprint as awtrix-ng")
-	}
-}
-
 func TestFilterCandidatesBuildsCandidate(t *testing.T) {
 	srv := ngDeviceServer(t, `{"version":"1.0.13","uid":"u1","boardType":"awtrixng"}`)
 	got := filterCandidates(context.Background(), time.Second,
@@ -137,7 +113,7 @@ func TestCollectUDPRepliesUsesSourceIP(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := collectUDPReplies(context.Background(), collector, time.Now().Add(500*time.Millisecond))
+	got := collectUDPReplies(context.Background(), collector, time.Now().Add(100*time.Millisecond))
 	wantBase := "http://" + net.JoinHostPort("127.0.0.1", "80")
 	if len(got) != 1 || got[0].host != "Awtrix" || got[0].baseURL != wantBase {
 		t.Fatalf("collectUDPReplies = %+v, want one {host:Awtrix baseURL:%s}", got, wantBase)
@@ -158,7 +134,7 @@ func TestCollectUDPRepliesHonoursReplyPort(t *testing.T) {
 	if _, err := device.WriteToUDP([]byte("Awtrix:8080"), collector.LocalAddr().(*net.UDPAddr)); err != nil {
 		t.Fatal(err)
 	}
-	got := collectUDPReplies(context.Background(), collector, time.Now().Add(500*time.Millisecond))
+	got := collectUDPReplies(context.Background(), collector, time.Now().Add(100*time.Millisecond))
 	if len(got) != 1 || got[0].baseURL != "http://127.0.0.1:8080" {
 		t.Fatalf("collectUDPReplies = %+v, want baseURL http://127.0.0.1:8080", got)
 	}

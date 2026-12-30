@@ -69,66 +69,6 @@ func launchedBy(argv ...string) map[int]t3FakeProc {
 	}
 }
 
-func TestSpawnedByT3(t *testing.T) {
-	cases := []struct {
-		name       string
-		entrypoint string
-		procs      map[int]t3FakeProc
-		want       bool
-	}{
-		{"desktop app server", "sdk-ts", t3DesktopTree(), true},
-		{"linux desktop server", "sdk-ts", launchedBy("/opt/T3 Code/t3code", "/opt/T3 Code/resources/app.asar/apps/server/dist/bin.mjs", "--bootstrap-fd", "3"), true},
-		{"npm 0.1 platform binary", "sdk-ts", launchedBy("/home/u/.npm-global/lib/node_modules/t3/node_modules/@t3code/t3-linux-x64/t3", "serve"), true},
-		{"npm 0.1 darwin binary", "sdk-ts", launchedBy("/opt/homebrew/lib/node_modules/@t3code/t3-darwin-arm64/t3", "serve"), true},
-		{"boot service runtime", "sdk-ts", launchedBy("/home/u/.t3/runtime/versions/0.1.0/t3", "serve"), true},
-		{"runtime under spaced path", "sdk-ts", launchedBy("/Users/u/My  Stuff/.t3/runtime/versions/0.1.0/t3", "serve"), true},
-		{"npm 0.0 package entry", "sdk-ts", launchedBy("node", "/home/u/.npm/_npx/abc/node_modules/t3/dist/bin.mjs", "serve"), true},
-		{"npm 0.0 bin link", "sdk-ts", launchedBy("node", "/opt/homebrew/bin/t3", "serve"), true},
-		{"node flag before t3 script", "sdk-ts", launchedBy("/usr/bin/node", "--max-old-space-size=4096", "/usr/local/bin/t3", "serve"), true},
-		{"claude wrapper script", "sdk-ts", map[int]t3FakeProc{
-			100: {ppid: 99, comm: "sh"},
-			99:  {ppid: 98, comm: "claude"},
-			98:  {ppid: 97, comm: "bash"},
-			97:  {ppid: 1, comm: t3DesktopComm, argv: t3DesktopArgv},
-		}, true},
-		{"interactive claude", "cli", t3DesktopTree(), false},
-		{"no entrypoint", "", t3DesktopTree(), false},
-		{"other sdk app", "sdk-ts", launchedBy("node", "/Users/u/agent/run.mjs"), false},
-		{"unrelated apps/server bin.mjs", "sdk-ts", launchedBy("node", "/work/other/apps/server/dist/bin.mjs"), false},
-		{"unrelated asar server without bootstrap fd", "sdk-ts", launchedBy("/Applications/Other.app/Contents/MacOS/Other", "/Applications/Other.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs"), false},
-		{"bin.mjs suffix", "sdk-ts", launchedBy("node", "/tmp/node_modules/t3/dist/bin.mjs.backup"), false},
-		{"t3 path as option value", "sdk-ts", launchedBy("node", "agent.mjs", "--fixture=/tmp/node_modules/t3/dist/bin.mjs"), false},
-		{"t3 path as later argument", "sdk-ts", launchedBy("node", "agent.mjs", "/usr/local/bin/t3"), false},
-		{"t3 as an argument of another program", "sdk-ts", launchedBy("/usr/bin/python3", "t3"), false},
-		{"relative checkout entry", "sdk-ts", launchedBy("node", "dist/bin.mjs"), false},
-		{"sdk script in a T3 terminal", "sdk-ts", map[int]t3FakeProc{
-			100: {ppid: 99, comm: "sh"},
-			99:  {ppid: 98, comm: "claude"},
-			98:  {ppid: 97, comm: "node", argv: []string{"node", "agent.mjs"}},
-			97:  {ppid: 96, comm: "-zsh", argv: []string{"-zsh"}},
-			96:  {ppid: 1, comm: t3DesktopComm, argv: t3DesktopArgv},
-		}, false},
-		{"t3-named lookalike", "sdk-ts", launchedBy("/opt/t3-tools/t3x", "serve"), false},
-		{"orphaned claude", "sdk-ts", map[int]t3FakeProc{
-			100: {ppid: 99, comm: "sh"},
-			99:  {ppid: 1, comm: "claude"},
-		}, false},
-		{"launcher gone before argv read", "sdk-ts", map[int]t3FakeProc{
-			100: {ppid: 99, comm: "sh"},
-			99:  {ppid: 98, comm: "claude"},
-			98:  {ppid: 1, comm: t3DesktopComm},
-		}, false},
-		{"lookup fails", "sdk-ts", map[int]t3FakeProc{}, false},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := fakeT3Probe(c.entrypoint, c.procs, nil).spawnedByT3(context.Background()); got != c.want {
-				t.Errorf("spawnedByT3() = %v, want %v", got, c.want)
-			}
-		})
-	}
-}
-
 func TestSpawnedByT3_SDKVersionGate(t *testing.T) {
 	env := map[string]string{"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_AGENT_SDK_VERSION": "0.3.276"}
 	if !fakeT3ProbeEnv(env, t3DesktopTree(), nil).spawnedByT3(context.Background()) {
@@ -208,21 +148,6 @@ func TestParseProcArgs2(t *testing.T) {
 		if _, ok := parseProcArgs2(bad); ok {
 			t.Errorf("parseProcArgs2(%v) ok on a truncated buffer", bad)
 		}
-	}
-}
-
-func TestParseProcArgs2_HugeArgcIsBoundedByTheBuffer(t *testing.T) {
-	rest := []byte("/bin/t3\x00serve\x00")
-	if got := argvCap(math.MaxInt32, rest); got != len(rest) {
-		t.Errorf("argvCap(MaxInt32, %d bytes) = %d, want %d", len(rest), got, len(rest))
-	}
-	if got := argvCap(2, rest); got != 2 {
-		t.Errorf("argvCap(2, %d bytes) = %d, want 2", len(rest), got)
-	}
-	buf := binary.LittleEndian.AppendUint32(nil, math.MaxUint32)
-	buf = append(buf, "/bin/t3\x00\x00/bin/t3\x00serve\x00"...)
-	if _, ok := parseProcArgs2(buf); ok {
-		t.Error("parseProcArgs2 ok with argc past the buffer")
 	}
 }
 

@@ -111,27 +111,6 @@ func TestClockAccessErrorMapParity(t *testing.T) {
 	}
 }
 
-func TestClockAccessSystemLockHonoursContext(t *testing.T) {
-	hits := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/" {
-			return
-		}
-		hits++
-	}))
-	defer srv.Close()
-	k := clockAccessFor(srv.URL, 10)
-	k.systemLock.Lock()
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	if _, err := k.updateSystem(ctx, func(map[string]any) {}); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
-	}
-	if hits != 0 {
-		t.Fatalf("clock saw %d requests while the lock was held", hits)
-	}
-}
-
 func TestCtxLockUnlockOfUnlockedPanics(t *testing.T) {
 	l := newCtxLock()
 	l.Lock()

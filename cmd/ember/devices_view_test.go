@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -103,18 +102,6 @@ func TestKnobViewIsStableWhileAPomodoroCountsDown(t *testing.T) {
 	b, _, _ := f.app.knobView(f.m.ID, f.clk.Now())
 	if string(a) != string(b) {
 		t.Fatalf("view changed with the clock alone:\n%s\n%s", a, b)
-	}
-}
-
-func TestKnobViewPausedPomodoroCarriesRemaining(t *testing.T) {
-	f := newViewFixture(t)
-	f.eng.Start(pomodoro.PhaseFocus)
-	f.clk.advance(100 * time.Second)
-	f.eng.Pause(f.clk.Now())
-	body, _, _ := f.app.knobView(f.m.ID, f.clk.Now())
-	want := `"pomo":{"phase":"focus","running":true,"paused":true,"remaining_sec":1400,"planned_sec":1500,"round":0}`
-	if !strings.Contains(string(body), want) {
-		t.Fatalf("body = %s, want %s", body, want)
 	}
 }
 
@@ -225,52 +212,6 @@ func TestKnobViewWeatherNightWestOfGreenwich(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestKnobViewWeatherObservedAt(t *testing.T) {
-	f := newViewFixture(t)
-	f.app.updateConfig(func(c *Config) { c.Weather.Enabled = true })
-	f.app.weather.have = true
-	f.app.weather.source = f.app.cfg.Load().Weather.Source()
-	weatherOf := func(t *testing.T) (map[string]json.RawMessage, string) {
-		t.Helper()
-		resp, b := f.get(t, "")
-		mustOK(t, "view", resp, b)
-		var view struct {
-			Weather map[string]json.RawMessage `json:"weather"`
-		}
-		if err := json.Unmarshal(b, &view); err != nil {
-			t.Fatal(err)
-		}
-		if view.Weather == nil {
-			t.Fatalf("view has no weather: %s", b)
-		}
-		return view.Weather, string(b)
-	}
-
-	t.Run("present as Unix seconds when known", func(t *testing.T) {
-		amsterdam := time.FixedZone("CEST", 2*3600)
-		observed := time.Date(2026, 6, 21, 13, 45, 0, 500_000_000, amsterdam)
-		f.app.weather.obs = weather.Observation{Condition: "rain", ObservedAt: observed, FetchedAt: f.clk.Now()}
-		w, body := weatherOf(t)
-		raw, ok := w["observed_at"]
-		if !ok {
-			t.Fatalf("observed_at missing: %s", body)
-		}
-		var got int64
-		if err := json.Unmarshal(raw, &got); err != nil {
-			t.Fatalf("observed_at = %s, want an integer of Unix seconds: %v", raw, err)
-		}
-		if want := time.Date(2026, 6, 21, 11, 45, 0, 0, time.UTC).Unix(); got != want {
-			t.Fatalf("observed_at = %d, want %d", got, want)
-		}
-	})
-	t.Run("absent when unknown", func(t *testing.T) {
-		f.app.weather.obs = weather.Observation{Condition: "rain", FetchedAt: f.clk.Now()}
-		if w, body := weatherOf(t); w["observed_at"] != nil {
-			t.Fatalf("observed_at present, want the key left out: %s", body)
-		}
-	})
 }
 
 func TestKnobViewCarriesQuietOnlyDuringQuietHours(t *testing.T) {

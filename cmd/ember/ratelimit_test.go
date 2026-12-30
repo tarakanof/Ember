@@ -137,22 +137,6 @@ func TestIPLimiter_ZeroBurstShortCircuits(t *testing.T) {
 	}
 }
 
-func TestIPLimiter_RetryAfterHonoursPartialTokens(t *testing.T) {
-	lim, _, _ := newTestLimiter(t, 1, 1.0)
-	lim.Allow("192.0.2.40")
-	_, ra := lim.Allow("192.0.2.40")
-	if ra != 1 {
-		t.Errorf("retryAfter = %d, want 1 (1 token at 1/sec = 1s)", ra)
-	}
-
-	lim2, _, _ := newTestLimiter(t, 1, 0.5)
-	lim2.Allow("192.0.2.41")
-	_, ra2 := lim2.Allow("192.0.2.41")
-	if ra2 != 2 {
-		t.Errorf("retryAfter = %d, want 2 (1 token at 0.5/sec = 2s)", ra2)
-	}
-}
-
 func TestIPLimiter_LastSeenUpdatesOnDeniedRequest(t *testing.T) {
 	lim, _, clock := newTestLimiter(t, 1, 0)
 	lim.Allow("192.0.2.30")

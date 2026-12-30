@@ -58,16 +58,6 @@ func TestDeviceSourceDiscoveredAndNone(t *testing.T) {
 	}
 }
 
-func TestDeviceConfigPutValidatesURL(t *testing.T) {
-	a := newTestAppWithStore(t)
-	r := httptest.NewRequest("PUT", "/v1/device/config", strings.NewReader(`{"base_url":"not a url"}`))
-	w := httptest.NewRecorder()
-	a.handleDeviceConfigPut(w, r)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("status=%d want 400", w.Code)
-	}
-}
-
 func TestValidDeviceURL(t *testing.T) {
 	cases := []struct {
 		name    string

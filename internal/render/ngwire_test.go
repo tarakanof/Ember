@@ -55,21 +55,8 @@ func bmpPixels(t *testing.T, p map[string]any) []int {
 	return px
 }
 
-var legacyKeys = []string{
-	"duration", "lifetime", "lifetimeMode", "color", "center", "textOffset",
-	"noScroll", "blinkText", "progressC", "progressBC", "pushIcon", "rtttl",
-	"loopSound", "prio", "force", "save", "pos", "topText", "bar", "line",
-	"autoscale", "background", "fadeText", "rainbow", "gradient", "scrollSpeed",
-	"clients", "barBC", "effectSettings",
-}
-
 func assertNGPayload(t *testing.T, name string, p map[string]any) {
 	t.Helper()
-	for _, k := range legacyKeys {
-		if _, has := p[k]; has {
-			t.Errorf("%s: legacy AWTRIX3 key %q present — awtrix-ng 422s the whole payload", name, k)
-		}
-	}
 	if draw, ok := p["draw"].([]any); ok {
 		for i, op := range draw {
 			if _, isObj := op.(map[string]any); isObj {

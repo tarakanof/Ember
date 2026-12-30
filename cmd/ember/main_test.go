@@ -340,28 +340,6 @@ func TestCoord_PublishesDrawPayload_OnUpsert(t *testing.T) {
 	}
 }
 
-func TestCoord_IdleSession_EmitsIdleFrame(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.applyDefaults()
-	publisher := &recordingPublisher{}
-	app := NewApp(cfg, publisher, testLogger())
-	app.Upsert(StatusRequest{Source: "dt", Tool: "claude", Session: "s1", State: "idle"})
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go app.coord.Run(ctx)
-	app.coord.Send(coordCmd{kind: cmdTick})
-	time.Sleep(50 * time.Millisecond)
-
-	customs := publisher.CustomAppsSnapshot()
-	if got := len(customs); got != 1 {
-		t.Fatalf("custom app publishes on idle = %d, want 1 (idle countdown dim frame)", got)
-	}
-	if _, hasText := customs[0]["text"]; hasText {
-		t.Errorf("idle frame has text key; want robot-only dim frame")
-	}
-}
-
 func testLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }

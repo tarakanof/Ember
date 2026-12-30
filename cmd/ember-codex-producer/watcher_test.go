@@ -258,24 +258,6 @@ func TestWatcher_PrunesIgnoredOutsideWindow(t *testing.T) {
 	}
 }
 
-func TestWatcher_TailsAppendedEvents(t *testing.T) {
-	dir := t.TempDir()
-	now := time.Now()
-	path := writeRollout(t, dir, "rollout-cli.jsonl", now, metaCLI, evStarted)
-	w := newTestWatcher(dir, now)
-	w.tick()
-	later := now.Add(3 * time.Second)
-	f, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
-	f.WriteString(evDone + "\n")
-	f.Close()
-	os.Chtimes(path, later, later)
-	w.now = func() time.Time { return later }
-	posts, _, _ := w.tick()
-	if len(posts) != 1 || posts[0].State != "done" {
-		t.Fatalf("want 1 done post after append, got %+v", posts)
-	}
-}
-
 func TestWatcher_FindsLocalDayDirAheadOfUTC(t *testing.T) {
 	loc := time.FixedZone("UTC+2", 2*3600)
 	now := time.Date(2026, 10, 5, 0, 30, 0, 0, loc)

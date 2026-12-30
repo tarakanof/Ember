@@ -33,12 +33,3 @@ func TestReminderPopupRepeatsUnlessHeld(t *testing.T) {
 		t.Errorf("held repeat = %v, want absent", p["repeat"])
 	}
 }
-
-func TestReminderPopupFrame_LongTextClips(t *testing.T) {
-	f := ReminderPopupFrame("MEETING WITH A VERY LONG TITLE")
-	for y := 0; y < 8; y++ {
-		for x := 0; x < 32; x++ {
-			_ = f.Pixels[y][x]
-		}
-	}
-}

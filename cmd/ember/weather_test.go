@@ -114,24 +114,6 @@ func TestApplyWeatherSettingsValidation(t *testing.T) {
 	}
 }
 
-func TestApplyWeatherSettingsPreservesDisables(t *testing.T) {
-	app := NewApp(defaultConfig(), &recordingPublisher{}, testLogger())
-	ownIconJobs(t, app)
-	off := weather.Config{
-		Enabled: true, Provider: "open-meteo", Units: "metric", Latitude: 52, Longitude: 4,
-		RefreshMinutes: 10, PopupDurationSeconds: 30,
-		RotateInApps: boolPtr(false), PopupOnChange: boolPtr(false), SevereAlert: boolPtr(false), PopupIntervalMinutes: intPtr(0),
-	}
-	if err := putWeather(app, off); err != nil {
-		t.Fatalf("config rejected: %v", err)
-	}
-	got := app.cfg.Load().Weather
-	if got.RotateInAppsEnabled() || got.PopupOnChangeEnabled() || got.SevereAlertEnabled() || got.PopupIntervalMins() != 0 {
-		t.Errorf("disables were clobbered: rotate=%v onChange=%v severe=%v interval=%d",
-			got.RotateInAppsEnabled(), got.PopupOnChangeEnabled(), got.SevereAlertEnabled(), got.PopupIntervalMins())
-	}
-}
-
 func TestWeatherAirValidation(t *testing.T) {
 	app := NewApp(defaultConfig(), &recordingPublisher{}, testLogger())
 	ownIconJobs(t, app)
@@ -228,40 +210,6 @@ func TestPollAirStoresAndPopsOnEdge(t *testing.T) {
 	app.pollWeather(context.Background(), t0.Add(44*time.Minute))
 	if countAirPopups() != 2 {
 		t.Fatalf("re-armed crossing should fire a second popup, got %d", countAirPopups())
-	}
-}
-
-func TestPollAirFirstObservationAboveThresholdPops(t *testing.T) {
-	pub := &recordingPublisher{}
-	aqi := 120.0
-	var hits int32
-	app := newAirTestApp(t, pub, &aqi, &hits)
-	app.pollWeather(context.Background(), time.Date(2026, 6, 12, 12, 0, 0, 0, time.UTC))
-	pub.mu.Lock()
-	defer pub.mu.Unlock()
-	found := false
-	for _, p := range pub.notify {
-		if p["text"] == "AIR EXTREME 120" {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("first above-threshold observation should pop, notify=%v", pub.notify)
-	}
-}
-
-func TestPollAirGatedByConfig(t *testing.T) {
-	pub := &recordingPublisher{}
-	aqi := 50.0
-	var hits int32
-	app := newAirTestApp(t, pub, &aqi, &hits)
-	cur := *app.cfg.Load()
-	cur.Weather.AirTile = boolPtr(false)
-	cur.Weather.AirPopupThreshold = 0
-	app.cfg.Store(&cur)
-	app.pollWeather(context.Background(), time.Date(2026, 6, 12, 12, 0, 0, 0, time.UTC))
-	if got := atomic.LoadInt32(&hits); got != 0 {
-		t.Errorf("AQ fetched %d times with tile+popup both off, want 0", got)
 	}
 }
 

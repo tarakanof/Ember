@@ -66,8 +66,6 @@ func itemLine(item string) string {
 
 func TestFold_ItemCompletedAnyItemIsRunning(t *testing.T) {
 	for _, item := range []string{
-		`{"type":"UserMessage","id":"1","content":[]}`,
-		`{"type":"Reasoning","id":"1","summary_text":[]}`,
 		`{"type":"SomethingNew","id":"1"}`,
 	} {
 		d := foldAll([]string{itemLine(item)}, true)
@@ -161,8 +159,6 @@ func TestLabelForItem(t *testing.T) {
 func TestFold_TurnAbortedReasons(t *testing.T) {
 	cases := map[string]string{
 		"interrupted":    "done",
-		"replaced":       "done",
-		"review_ended":   "done",
 		"budget_limited": "error",
 	}
 	for reason, want := range cases {

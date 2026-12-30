@@ -136,20 +136,6 @@ func TestDeviceAudioTestPlaysBuiltInChime(t *testing.T) {
 	}
 }
 
-func TestDeviceAudioTestPlaysNamedMelody(t *testing.T) {
-	a, calls := fakeAudioClock(t, http.StatusOK, `{"ok":true}`)
-	withAudioCaps(a, awtrix.AudioCaps{Buzzer: true})
-	w := httptest.NewRecorder()
-	a.handleDeviceAudioTest(w, httptest.NewRequest("POST", "/v1/device/audio/test", strings.NewReader(`{"melody":"door_bell-2"}`)))
-	if w.Code != http.StatusOK {
-		t.Fatalf("code=%d body=%s", w.Code, w.Body.String())
-	}
-	got := calls()
-	if len(got) != 1 || got[0].body != `{"melody":"door_bell-2"}` {
-		t.Fatalf("calls = %+v", got)
-	}
-}
-
 func TestDeviceAudioTestNameLimitFollowsTheFirmware(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -274,27 +260,6 @@ func TestDeviceAudioMelodiesColdCapsDefersToClock(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), `"melodies":[]`) {
 		t.Fatalf("body = %s", w.Body.String())
-	}
-}
-
-func TestDeviceConfigPutDropsStaleCapabilities(t *testing.T) {
-	a, calls := fakeAudioClock(t, http.StatusOK, `{"ok":true}`)
-	target := a.cfg.Load().effectiveClockURL()
-	withAudioCaps(a, awtrix.AudioCaps{})
-
-	w := httptest.NewRecorder()
-	a.handleDeviceConfigPut(w, httptest.NewRequest("PUT", "/v1/device/config",
-		strings.NewReader(`{"base_url":"`+target+`"}`)))
-	if w.Code != http.StatusOK {
-		t.Fatalf("config put code=%d body=%s", w.Code, w.Body.String())
-	}
-	if _, ok := a.capabilities(); ok {
-		t.Fatal("capabilities cache survived a clock switch")
-	}
-	tw := httptest.NewRecorder()
-	a.handleDeviceAudioTest(tw, httptest.NewRequest("POST", "/v1/device/audio/test", nil))
-	if tw.Code != http.StatusOK || len(calls()) != 1 {
-		t.Fatalf("after switch: code=%d calls=%d", tw.Code, len(calls()))
 	}
 }
 

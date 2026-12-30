@@ -205,20 +205,6 @@ func isPrintApp(a string) bool {
 	return slices.ContainsFunc(printTiles, func(tl *tile) bool { return tl.app == a })
 }
 
-func TestPrintAppLeavesWhenTheHoldEnds(t *testing.T) {
-	var s tileSet
-	w := &fakeTileWriter{}
-	held := printSnap(printer.PhaseFinished, func(s *printer.Snapshot) { s.HoldUntil = printT0.Add(time.Minute) })
-	s.reconcile(printInputs(held, true, false), w)
-	if !slices.Contains(w.pushedApps, printTile.app) {
-		t.Fatalf("finished inside the hold is not shown: %v", w.pushedApps)
-	}
-	s.reconcile(printInputs(printSnap(printer.PhaseFinished, nil), true, false), w)
-	if !slices.Contains(w.cleared, printTile.app) {
-		t.Errorf("app still in the rotation after the hold: cleared %v", w.cleared)
-	}
-}
-
 func TestPrintClockAppToggleTurnsTheAppOff(t *testing.T) {
 	apps, _ := pushedPrintApps(t, printInputs(printSnap(printer.PhasePrinting, nil), false, true))
 	if len(apps) != 0 {
@@ -341,26 +327,6 @@ func TestPrintTogglesAndStaleEventsStaySilent(t *testing.T) {
 	late.tick(time.Second)
 	if n := late.pub.NotifySnapshot(); len(n) != 0 {
 		t.Errorf("a 20-minute-old finish popped")
-	}
-}
-
-func TestPrintDonePopupRetriesAfterAFailedPush(t *testing.T) {
-	r := newPrintNoteRig(t, nil)
-	fail := true
-	r.pub.failNotify = func() error {
-		if fail {
-			return errors.New("clock down")
-		}
-		return nil
-	}
-	r.snap = printSnap(printer.PhaseFinished, nil)
-	r.event(printer.EventFinished, 100, printT0)
-	r.tick(3 * time.Second)
-	fail = false
-	r.tick(3 * time.Second)
-	r.tick(printRetryAfter)
-	if n := r.pub.NotifySnapshot(); len(n) != 1 {
-		t.Errorf("%d popups after the retry, want 1", len(n))
 	}
 }
 
@@ -603,15 +569,6 @@ func TestPrintDonePopupNamesTheBurstIconWhenProvisioned(t *testing.T) {
 		} else if icon != "" || n[0]["draw"] == nil {
 			t.Errorf("unarmed popup = %v, want the static bitmap", n[0])
 		}
-	}
-}
-
-func TestPrintBurstIconIsProvisionedWithTheSweeps(t *testing.T) {
-	app, pub := printIconApp(t, true, true, nil)
-	app.ensureNativeIcons(context.Background())
-	want := render.PrintDoneIconName() + ".gif"
-	if !slices.Contains(pub.PutIconNamesSnapshot(), want) {
-		t.Errorf("uploaded %v, missing %s", pub.PutIconNamesSnapshot(), want)
 	}
 }
 

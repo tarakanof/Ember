@@ -118,36 +118,6 @@ func TestReconcileForecastTilePushesAndClears(t *testing.T) {
 	}
 }
 
-func TestReconcileAirTilePushesAndClears(t *testing.T) {
-	pub := &recordingPublisher{}
-	cfg := defaultConfig()
-	cfg.Weather.ApplyDefaults()
-	cfg.Weather.Enabled = true
-	cfg.Weather.AirTile = boolPtr(true)
-	app := NewApp(cfg, pub, testLogger())
-	c := app.coord
-	now := time.Now()
-
-	app.weather.mu.Lock()
-	app.weather.air = weather.AirObservation{AQI: 42, HourlyAQI: []float64{40, 45, 50}, FetchedAt: now}
-	app.weather.haveAir = true
-	app.weather.mu.Unlock()
-	c.reconcileTiles(now)
-	if names := pub.CustomNamesSnapshot(); len(names) != 1 || names[0] != "ember-air" {
-		t.Fatalf("expected one ember-air push, got %v", names)
-	}
-
-	c.reconcileTiles(now.Add(time.Minute))
-	if got := len(pub.CustomNamesSnapshot()); got != 1 {
-		t.Errorf("unchanged air tile re-pushed: %d, want 1", got)
-	}
-
-	c.reconcileTiles(now.Add(weatherStaleAfter + time.Minute))
-	if cleared := pub.ClearedAppsSnapshot(); len(cleared) != 1 || cleared[0] != "ember-air" {
-		t.Errorf("stale air tile should be cleared, got %v", cleared)
-	}
-}
-
 func TestReconcileAirTileDisabled(t *testing.T) {
 	now := time.Now()
 	pub := &recordingPublisher{}

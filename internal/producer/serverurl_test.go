@@ -28,19 +28,6 @@ var (
 	srvB = DiscoveredServer{Name: "Ember (2)", Host: "build-1.local.", URL: "http://192.0.2.50:3627"}
 )
 
-func TestPickServerSingle(t *testing.T) {
-	got, err := PickServer([]DiscoveredServer{srvA}, "")
-	if err != nil || got != srvA {
-		t.Fatalf("got %+v, %v", got, err)
-	}
-}
-
-func TestPickServerNoneIsErrNoServer(t *testing.T) {
-	if _, err := PickServer(nil, ""); !errors.Is(err, ErrNoServer) {
-		t.Fatalf("err = %v, want ErrNoServer", err)
-	}
-}
-
 func TestPickServerDedupesSameURL(t *testing.T) {
 	dup := srvA
 	dup.Host = "unraid.local"

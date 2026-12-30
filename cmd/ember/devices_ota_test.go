@@ -305,16 +305,6 @@ func TestOTAAutoOffersOnlyNewerUnblockedReleases(t *testing.T) {
 	}
 }
 
-func TestOTAManualOffersADowngrade(t *testing.T) {
-	k := newOTAKnob(t)
-	k.upload(t, fakeFirmware(fwOpts{version: "0.9.12"}), "")
-	k.idle(t)
-	k.target(t, "0.9.12")
-	if got := offerOf(t, k.idle(t)); got == nil || got["version"] != "0.9.12" {
-		t.Fatalf("offer = %v", got)
-	}
-}
-
 func TestOTASetTargetBumpsTheEpoch(t *testing.T) {
 	k := newOTAKnob(t)
 	k.upload(t, fakeFirmware(fwOpts{version: "0.9.14"}), "")

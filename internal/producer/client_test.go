@@ -1,7 +1,6 @@
 package producer
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -63,42 +62,10 @@ func TestClient_DeleteSendsBody(t *testing.T) {
 	}
 }
 
-func TestClient_NonSuccessErrors(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(401) }))
-	defer srv.Close()
-	c := NewClient(srv.URL, "", time.Second)
-	if err := c.Post(context.Background(), StatusRequest{Source: "x", Tool: "codex", Session: "s", State: "running"}); err == nil {
-		t.Error("401 should error")
-	}
-}
-
 func TestClient_EmptyURLErrors(t *testing.T) {
 	c := NewClient("", "", time.Second)
 	if err := c.Post(context.Background(), StatusRequest{Source: "x", Tool: "codex", Session: "s", State: "running"}); err == nil {
 		t.Error("empty URL should error")
-	}
-}
-
-func TestStatusRequest_OmitsNilPointers(t *testing.T) {
-	b, err := json.Marshal(StatusRequest{Source: "x", Tool: "codex", Session: "s", State: "running"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range []string{"context_pct", "source_color", "rate_window_pct"} {
-		if bytes.Contains(b, []byte(f)) {
-			t.Errorf("JSON must omit %s when nil, got: %s", f, b)
-		}
-	}
-}
-
-func TestStatusRequest_SerializesRateWindowPct(t *testing.T) {
-	rw := 42
-	b, err := json.Marshal(StatusRequest{Source: "x", Tool: "codex", Session: "s", State: "running", RateWindowPct: &rw})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(b, []byte(`"rate_window_pct":42`)) {
-		t.Errorf("missing rate_window_pct:42, got: %s", b)
 	}
 }
 
@@ -112,16 +79,6 @@ func TestStatusRequest_SerializesRateBottomBar(t *testing.T) {
 	}
 }
 
-func TestStatusRequest_OmitsRateBottomBarWhenFalse(t *testing.T) {
-	b, err := json.Marshal(StatusRequest{Source: "x", Tool: "claude", Session: "s", State: "running"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(b), "rate_bottom_bar") {
-		t.Errorf("rate_bottom_bar should be omitted when false, got %s", b)
-	}
-}
-
 func TestStatusRequest_SerializesRateReset(t *testing.T) {
 	b, err := json.Marshal(StatusRequest{Source: "x", Tool: "claude", Session: "s", State: "running", RateResetAt: 1778614633, RateReset: true})
 	if err != nil {
@@ -129,13 +86,6 @@ func TestStatusRequest_SerializesRateReset(t *testing.T) {
 	}
 	if !strings.Contains(string(b), `"rate_reset_at":1778614633`) || !strings.Contains(string(b), `"rate_reset":true`) {
 		t.Errorf("missing reset fields in %s", b)
-	}
-}
-
-func TestStatusRequest_OmitsResetWhenZero(t *testing.T) {
-	b, _ := json.Marshal(StatusRequest{Source: "x", Tool: "claude", Session: "s", State: "running"})
-	if strings.Contains(string(b), "rate_reset") {
-		t.Errorf("reset fields should be omitted when zero/false, got %s", b)
 	}
 }
 

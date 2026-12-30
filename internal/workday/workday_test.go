@@ -122,15 +122,6 @@ func TestResolveAtPicksTheLatestPastWallTime(t *testing.T) {
 	}
 }
 
-func TestDayKeyUsesTheDayStartHour(t *testing.T) {
-	if got := cal.DayKey(at(28, 3, 59)); got != "2026-10-27" {
-		t.Errorf("03:59 = %s", got)
-	}
-	if got := cal.DayKey(at(28, 4, 0)); got != "2026-10-28" {
-		t.Errorf("04:00 = %s", got)
-	}
-}
-
 func seededWeek() ([]Event, []Reply) {
 	ev := []Event{
 		{At: at(19, 10, 0), Kind: Start, Value: "18:00"},

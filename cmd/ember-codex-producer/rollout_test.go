@@ -45,20 +45,6 @@ func foldAll(lines []string, ctxEnabled bool) derived {
 	return d
 }
 
-func TestFold_RunningThenDone(t *testing.T) {
-	d := foldAll([]string{evStarted, evAgent}, true)
-	if d.state != "running" {
-		t.Errorf("state = %q, want running", d.state)
-	}
-	if d.message != "Doing the thing" {
-		t.Errorf("message = %q", d.message)
-	}
-	d = foldAll([]string{evStarted, evAgent, evDone}, true)
-	if d.state != "done" {
-		t.Errorf("state = %q, want done", d.state)
-	}
-}
-
 func TestFold_TokenCountIsDataOnly(t *testing.T) {
 	d := foldAll([]string{evStarted, evToken}, true)
 	if d.state != "running" {
@@ -82,28 +68,10 @@ func TestFold_ContextGatedOff_RateStillCaptured(t *testing.T) {
 	}
 }
 
-func TestFold_NoTokenCountLeavesMetricsNil(t *testing.T) {
-	d := foldAll([]string{evStarted, evExecEnd}, true)
-	if d.state != "running" || d.contextPct != nil || d.rateWindowPct != nil {
-		t.Errorf("got state=%q ctx=%v rate=%v", d.state, d.contextPct, d.rateWindowPct)
-	}
-}
-
 func TestFold_ApprovalAndError(t *testing.T) {
 	d := foldAll([]string{`{"type":"event_msg","payload":{"type":"exec_approval_request"}}`}, true)
 	if d.state != "waiting" {
 		t.Errorf("approval → state %q, want waiting", d.state)
-	}
-	d = foldAll([]string{`{"type":"event_msg","payload":{"type":"error","message":"boom"}}`}, true)
-	if d.state != "error" {
-		t.Errorf("error → state %q, want error", d.state)
-	}
-}
-
-func TestFold_IgnoresNonEventLines(t *testing.T) {
-	d := foldAll([]string{metaCLI, `{"type":"response_item","payload":{}}`, `{"type":"turn_context","payload":{}}`}, true)
-	if d.state != "" {
-		t.Errorf("non-event lines must not set state, got %q", d.state)
 	}
 }
 

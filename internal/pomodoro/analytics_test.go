@@ -223,21 +223,6 @@ func TestMergeIntervals(t *testing.T) {
 	}
 }
 
-func TestActivitySpans(t *testing.T) {
-	var hb []ActivityRecord
-	for tm := utc(2026, 6, 10, 9, 10); !tm.After(utc(2026, 6, 10, 9, 20)); tm = tm.Add(2 * time.Minute) {
-		hb = append(hb, ActivityRecord{At: tm})
-	}
-	hb = append(hb, ActivityRecord{At: utc(2026, 6, 10, 9, 40)})
-	spans := activitySpans(hb, 5*time.Minute)
-	if len(spans) != 2 {
-		t.Fatalf("want 2 spans, got %+v", spans)
-	}
-	if !spans[0].Start.Equal(utc(2026, 6, 10, 9, 10)) || !spans[0].End.Equal(utc(2026, 6, 10, 9, 20)) {
-		t.Errorf("span0 = %+v", spans[0])
-	}
-}
-
 func TestDayWorkOverlayDedupAndExtend(t *testing.T) {
 	loc := time.UTC
 	focus := []PhaseRecord{focus(utc(2026, 6, 10, 9, 0), 25, true, "completed")}

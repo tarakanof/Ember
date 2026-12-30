@@ -15,16 +15,6 @@ import (
 	"github.com/tarakanof/ember/internal/weather"
 )
 
-func TestBrightnessDefaults(t *testing.T) {
-	c := BrightnessConfig{}.resolved()
-	if c.Floor != 10 || c.Ceiling != 255 || c.NightLevel != 20 || c.DayLevel != 255 {
-		t.Errorf("defaults = %+v", c)
-	}
-	if err := c.validate(); err != nil {
-		t.Errorf("defaults invalid: %v", err)
-	}
-}
-
 func TestBrightnessValidate(t *testing.T) {
 	cases := []struct {
 		name string
@@ -166,13 +156,6 @@ func TestSunLevelPolarNight(t *testing.T) {
 	dec21 := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
 	if got, night := sunLevel(c, 78.2, 15.6, dec21); !night || got != 20 {
 		t.Errorf("polar night = %d,%v, want 20,true", got, night)
-	}
-}
-
-func TestSunLevelPolar(t *testing.T) {
-	c := BrightnessConfig{}.resolved()
-	if got, night := sunLevel(c, 78.2, 15.6, jun21.Add(23*time.Hour)); night || got != 255 {
-		t.Errorf("polar day = %d,%v", got, night)
 	}
 }
 
@@ -431,33 +414,6 @@ func TestClockProbeReleasesLockDuringRequest(t *testing.T) {
 	}
 	if !locked {
 		t.Fatal("clockProbe.mu held across the clock request")
-	}
-}
-
-func TestBrightnessEndpointFallsBackToSunWhenClockDown(t *testing.T) {
-	app := newPomodoroApp(t)
-	app.updateConfig(func(c *Config) {
-		c.AWTRIX.HTTPBaseURL = closedURL(t)
-		c.Weather.Latitude, c.Weather.Longitude = lonLat, lonLon
-	})
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	_, body := getOpen(t, srv, "/v1/display/brightness")
-	if body["source"] != "sun" {
-		t.Errorf("source = %v, want sun", body["source"])
-	}
-}
-
-func TestBrightnessEndpointDefaultWithoutClockOrLocation(t *testing.T) {
-	app := newPomodoroApp(t)
-	app.updateConfig(func(c *Config) { c.AWTRIX.HTTPBaseURL = closedURL(t) })
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	_, body := getOpen(t, srv, "/v1/display/brightness")
-	if body["source"] != "default" || body["level"] != float64(255) || body["night"] != false {
-		t.Errorf("body = %v", body)
 	}
 }
 

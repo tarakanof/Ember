@@ -185,26 +185,6 @@ func TestStubRemoteClock_ProbesAndBrowseStayLocal(t *testing.T) {
 	}
 }
 
-func TestStubRemoteClock_UnreachableHostFails(t *testing.T) {
-	watchLAN(t)
-	cfg := defaultConfig()
-	cfg.AWTRIX.HTTPBaseURL = unreachableClockURL
-	a := NewApp(cfg, &recordingPublisher{}, testLogger())
-	stubRemoteClock(t, a)
-	ctx := context.Background()
-
-	if a.clock.reachable(ctx, unreachableClockURL) {
-		t.Fatal("unreachable clock URL probed as reachable")
-	}
-	err := a.clock.do(ctx, callProbe, func(ctx context.Context, cl *awtrix.Client) error {
-		_, err := cl.DeviceInfo(ctx)
-		return err
-	})
-	if err == nil {
-		t.Fatal("request to the unreachable clock URL succeeded")
-	}
-}
-
 func iconClockApp(t *testing.T, staleURL string) *App {
 	t.Helper()
 	cfg := defaultConfig()

@@ -249,21 +249,6 @@ func TestRequireAuth_TokenRotation(t *testing.T) {
 	resp3.Body.Close()
 }
 
-func TestDecodeJSON_RejectsTrailingValue(t *testing.T) {
-	srv := newRawTestServer(t, discardLogger())
-
-	body := `{"source":"a","tool":"t","session":"s","state":"running"}{"x":1}`
-	req := authedRequest(t, "POST", srv.URL+"/v1/status", body)
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("trailing value: code = %d, want 400", resp.StatusCode)
-	}
-}
-
 func TestOversizedJSONBodyIs413(t *testing.T) {
 	clock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{}`)

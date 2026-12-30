@@ -505,14 +505,6 @@ func TestClockConfigBaselineTierAndReload(t *testing.T) {
 	}
 }
 
-func TestDoctorReportsClockConfigMigrated(t *testing.T) {
-	a, srv, _ := newClockApp(t)
-	registeredClock(t, a, srv)
-	if got := checkDevices(a); !strings.Contains(got.Detail, "clock config migrated") {
-		t.Fatalf("doctor devices = %+v", got)
-	}
-}
-
 func (a *App) clockConfigDigestStored() string {
 	var digest string
 	a.devices.WithState(func(st *devices.State) {

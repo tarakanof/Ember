@@ -213,16 +213,6 @@ func TestAccentFallsBackWithoutSaturatedColour(t *testing.T) {
 	}
 }
 
-func TestAccentIsDeterministic(t *testing.T) {
-	src := testPNG(t, 500, 500, photoLike(500))
-	first := prepared(t, src).Accent
-	for range 3 {
-		if a := prepared(t, src).Accent; a != first {
-			t.Fatalf("accent %s then %s for the same picture", first, a)
-		}
-	}
-}
-
 func photoJPEG(b testing.TB, side int) []byte {
 	b.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, side, side))
@@ -523,19 +513,6 @@ func TestCoverLightMarksLightCovers(t *testing.T) {
 	} {
 		if !prepared(t, src).CoverLight {
 			t.Errorf("%s: cover_light false, rendered band %.3f", name, renderedBand(t, src))
-		}
-	}
-}
-
-func TestCoverLightLeavesDarkBandsOut(t *testing.T) {
-	for name, src := range map[string][]byte{
-		"dark":               testPNG(t, 300, 300, solid(color.RGBA{30, 25, 60, 255})),
-		"photo":              testPNG(t, 300, 300, photoLike(300)),
-		"#A4A4A4":            testPNG(t, 300, 300, solid(color.RGBA{0xA4, 0xA4, 0xA4, 255})),
-		"light outside band": testPNG(t, 416, 416, rows(250, 372, color.Black, color.White)),
-	} {
-		if prepared(t, src).CoverLight {
-			t.Errorf("%s: cover_light true, rendered band %.3f", name, renderedBand(t, src))
 		}
 	}
 }

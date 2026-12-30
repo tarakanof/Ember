@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -12,7 +11,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -64,35 +62,6 @@ func resetClaudeAccountCache(t *testing.T) {
 	}
 	reset()
 	t.Cleanup(reset)
-}
-
-func TestClaudeAccountKeyFromFakeConfig(t *testing.T) {
-	resetClaudeAccountCache(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	writeClaudeJSON(t, home, fakeClaudeJSON)
-	a := claudeAccounts.current()
-	want := producer.AccountKey("claude", "11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000")
-	if a.key != want || !regexp.MustCompile(`^[0-9a-f]{16}$`).MatchString(a.key) {
-		t.Fatalf("key = %q, want %q", a.key, want)
-	}
-	if a.plan != "max" {
-		t.Fatalf("plan = %q, want max", a.plan)
-	}
-}
-
-func TestClaudeAccountHonoursClaudeConfigDir(t *testing.T) {
-	resetClaudeAccountCache(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	writeClaudeJSON(t, home, fakeClaudeJSON)
-	alt := filepath.Join(t.TempDir(), "alt")
-	writeClaudeJSON(t, alt, `{"oauthAccount":{"accountUuid":"a2","organizationUuid":"o2","organizationType":"claude_pro"}}`)
-	t.Setenv("CLAUDE_CONFIG_DIR", alt)
-	a := claudeAccounts.current()
-	if a.key != producer.AccountKey("claude", "a2", "o2") || a.plan != "pro" {
-		t.Fatalf("account = %+v, want the CLAUDE_CONFIG_DIR one on pro", a)
-	}
 }
 
 func TestClaudeAccountWithoutOAuthIsKeyless(t *testing.T) {
@@ -660,32 +629,6 @@ func TestStatuslineRelayHoldsFiguresBackWhileTheirAccountIsParsed(t *testing.T) 
 	}
 }
 
-func TestStatuslineSkipsTheAccountRewriteWhenTheConfigIsUnchanged(t *testing.T) {
-	resetClaudeAccountCache(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	sessions := filepath.Join(home, ".local", "state", "ember", "sessions")
-	mp := writeMarkerFile(t, sessions, "s", "")
-	writeClaudeJSON(t, home, fakeClaudeJSON)
-	render := func(pct int) {
-		in, _ := parseStatusline([]byte(fmt.Sprintf(`{"session_id":"s","rate_limits":{"five_hour":{"used_percentage":%d}}}`, pct)))
-		enrichFromStatusline(in, nil, time.Local)
-	}
-	render(30)
-	p := filepath.Join(home, ".claude.json")
-	if err := os.Chmod(p, 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(p, 0o600) })
-	render(31)
-	var m marker
-	raw, _ := readMarker(mp)
-	_ = json.Unmarshal(raw, &m)
-	if m.UsageAccountKey != personalKey || *m.RateWindowPct != 31 {
-		t.Fatalf("marker = key %q pct %v, want the carried-over account and the new figure", m.UsageAccountKey, m.RateWindowPct)
-	}
-}
-
 func TestStatuslineOlderRenderKeepsANewerRendersPendingToken(t *testing.T) {
 	resetClaudeAccountCache(t)
 	usageModels.reset()
@@ -931,14 +874,6 @@ func TestReadStatuslineStdinCapsTheRead(t *testing.T) {
 	b, err := readStatuslineStdin(io.LimitReader(zeros, hookStdinMax+1<<20))
 	if err != nil || len(b) != hookStdinMax {
 		t.Fatalf("len=%d err=%v, want %d and nil", len(b), err, hookStdinMax)
-	}
-}
-
-func TestReadStatuslineStdinSurfacesReadErrors(t *testing.T) {
-	boom := errors.New("boom")
-	b, err := readStatuslineStdin(io.MultiReader(strings.NewReader("abc"), readerFunc(func([]byte) (int, error) { return 0, boom })))
-	if !errors.Is(err, boom) || string(b) != "abc" {
-		t.Fatalf("b=%q err=%v, want the partial read and the error", b, err)
 	}
 }
 

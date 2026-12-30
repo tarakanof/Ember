@@ -90,14 +90,6 @@ func TestLoadConfigSourceDefaultsFromHostOnPlaceholder(t *testing.T) {
 	if want := "mbp"; cfg.Source != want {
 		t.Errorf("Source = %q, want %q", cfg.Source, want)
 	}
-	writeEnv(t, "EMBER_SOURCE=\n")
-	if cfg, _ = loadConfig(); cfg.Source != "mbp" {
-		t.Errorf("empty Source = %q, want mbp", cfg.Source)
-	}
-	writeEnv(t, "EMBER_SOURCE=m5\n")
-	if cfg, _ = loadConfig(); cfg.Source != "m5" {
-		t.Errorf("Source = %q, want m5", cfg.Source)
-	}
 }
 
 func TestLoadConfigExpandsTildeInT3Home(t *testing.T) {

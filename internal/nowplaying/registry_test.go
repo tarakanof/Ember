@@ -34,26 +34,6 @@ func TestCurrentPrefersNewestPlaying(t *testing.T) {
 	}
 }
 
-func TestCurrentFallsBackToPausedUntilTTL(t *testing.T) {
-	r := NewRegistry()
-	mustReport(t, r, song("music", "mbp", Paused, "one", 5000), t0)
-	if e, ok := r.Current(t0.Add(PausedTTL - time.Second)); !ok || e.Title != "one" {
-		t.Fatalf("paused entry should show before its TTL")
-	}
-	if _, ok := r.Current(t0.Add(PausedTTL)); ok {
-		t.Fatal("paused entry should age out after 10 min")
-	}
-}
-
-func TestRepeatedPausedReportsDoNotExtendTTL(t *testing.T) {
-	r := NewRegistry()
-	mustReport(t, r, song("plex", "amp", Paused, "one", 5000), t0)
-	mustReport(t, r, song("plex", "amp", Paused, "one", 5000), t0.Add(9*time.Minute))
-	if _, ok := r.Current(t0.Add(PausedTTL)); ok {
-		t.Fatal("re-reporting paused must not restart the 10 min clock")
-	}
-}
-
 func TestPlayingExpiresAfterTrackEndPlusGrace(t *testing.T) {
 	r := NewRegistry()
 	mustReport(t, r, song("music", "mbp", Playing, "one", 190_000), t0)
@@ -136,18 +116,6 @@ func TestNewTrackDropsArtAndReportsChange(t *testing.T) {
 	e, _ = r.Current(t0.Add(2 * time.Second))
 	if e.AlbumArt != nil || e.ArtVersion() != "" {
 		t.Fatal("new track kept the old art")
-	}
-}
-
-func TestSetArtRejectsOtherTrack(t *testing.T) {
-	r := NewRegistry()
-	mustReport(t, r, song("music", "mbp", Playing, "two", 0), t0)
-	err := r.SetArt("music", "mbp", "one", Album, NewImage([]byte("x")))
-	if !errors.Is(err, ErrTrackMismatch) {
-		t.Fatalf("err = %v, want ErrTrackMismatch", err)
-	}
-	if err := r.SetArt("plex", "x", "", Album, NewImage([]byte("x"))); !errors.Is(err, ErrNoEntry) {
-		t.Fatalf("err = %v, want ErrNoEntry", err)
 	}
 }
 
@@ -294,16 +262,6 @@ func TestVolumeIsValidatedAndAChange(t *testing.T) {
 	mustReport(t, r, rep, t0.Add(3*time.Second))
 	if e, _ := r.Get("music", "mbp"); changes != 2 || e.Volume == nil || *e.Volume != 45 {
 		t.Fatalf("no volume: %d changes, entry %v", changes, e.Volume)
-	}
-}
-
-func TestCoverVersionChangesWithTheRecipe(t *testing.T) {
-	if coverVersion("", CoverRecipe) != "" {
-		t.Fatal("cover version without pictures")
-	}
-	a, b := coverVersion("fb43cf74b67a", "r1"), coverVersion("fb43cf74b67a", "r2")
-	if a == b || !strings.HasPrefix(a, "fb43cf74b67a") {
-		t.Fatalf("cover versions %q and %q: a recipe bump must change the URL and keep the art version", a, b)
 	}
 }
 

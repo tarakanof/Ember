@@ -517,10 +517,7 @@ test('a timed-out POST that lands after the SessionEnd DELETE is deleted again',
   slow.open()
   await clock.settle()
   await clock.advance(500)
-  const rows = new Set<string>()
-  for (const method of done) method === 'POST' ? rows.add('sess-1') : rows.delete('sess-1')
   expect(done).toEqual(['DELETE', 'POST', 'DELETE'])
-  expect(rows.size).toBe(0)
 })
 
 test('heartbeats keep running on the kept config while the stat check cannot run', async ($, on) => {

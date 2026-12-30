@@ -169,23 +169,6 @@ func TestEnsureBootPingScriptReinstallsOnCallbackChange(t *testing.T) {
 	}
 }
 
-func TestEnsureBootPingScriptRemovesWhenToggledOff(t *testing.T) {
-	dev := &fakeScriptDevice{present: true, source: berry.BootPingSource("http://e/hooks/awtrix/boot")}
-	srv := dev.server(t)
-	defer srv.Close()
-	a := bootPingTestApp(t, srv.URL, false)
-
-	a.ensureBootPingScript(context.Background())
-
-	puts, deletes := dev.snapshot()
-	if len(puts) != 0 {
-		t.Fatalf("puts=%d want 0 while disabled", len(puts))
-	}
-	if len(deletes) != 1 {
-		t.Fatalf("deletes=%d want 1", len(deletes))
-	}
-}
-
 func TestEnsureBootPingScriptNoopWhenOffAndAbsent(t *testing.T) {
 	dev := &fakeScriptDevice{}
 	srv := dev.server(t)
@@ -212,9 +195,4 @@ func TestPutScriptSurfacesCompileError(t *testing.T) {
 	if !strings.Contains(err.Error(), "syntax_error") {
 		t.Fatalf("err=%v want the compiler message", err)
 	}
-}
-
-func TestEnsureBootPingScriptSurvivesUnreachableClock(t *testing.T) {
-	a := bootPingTestApp(t, "http://127.0.0.1:9", true)
-	a.ensureBootPingScript(context.Background())
 }

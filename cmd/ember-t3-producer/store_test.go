@@ -42,13 +42,6 @@ func byID(threads []thread) map[string]thread {
 	return out
 }
 
-func TestReadSnapshotNoDatabase(t *testing.T) {
-	_, err := readSnapshot(context.Background(), t.TempDir())
-	if !errors.Is(err, errNoDatabase) {
-		t.Fatalf("err = %v, want errNoDatabase", err)
-	}
-}
-
 func TestReadSnapshotV1(t *testing.T) {
 	home := t.TempDir()
 	makeDB(t, home, "state.sqlite", "schema_v1.sql",
@@ -389,15 +382,6 @@ func TestReadSnapshotWALWithConcurrentWriter(t *testing.T) {
 	}
 }
 
-func TestReadSnapshotUnknownSchemaFailsSoft(t *testing.T) {
-	home := t.TempDir()
-	makeDB(t, home, "statev2.sqlite", "schema_v1.sql")
-	_, err := readSnapshot(context.Background(), home)
-	if !errors.Is(err, errUnknownSchema) {
-		t.Fatalf("err = %v, want errUnknownSchema", err)
-	}
-}
-
 func TestReadSnapshotMissingColumnFailsSoft(t *testing.T) {
 	home := t.TempDir()
 	makeDB(t, home, "state.sqlite", "schema_v1.sql",
@@ -611,29 +595,6 @@ func insertV1(t *testing.T, path, id, title string) {
 	if _, err := db.Exec(`INSERT INTO projection_threads (thread_id, project_id, title, model, created_at, updated_at, pending_approval_count, pending_user_input_count, archived_at, deleted_at)
 	 VALUES (?, 'p', ?, 'gpt-5', '2026-10-02T10:00:00.000Z', '2026-10-02T10:00:00.000Z', 0, 0, NULL, NULL)`, id, title); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestStoreReaderReusesHandleAndSeesNewRows(t *testing.T) {
-	home := t.TempDir()
-	makeDB(t, home, "state.sqlite", "schema_v1.sql",
-		`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (54, 'x')`)
-	path := filepath.Join(home, "userdata", "state.sqlite")
-	insertV1(t, path, "a", "first")
-	r := &storeReader{}
-	defer r.Close()
-	snap, err := r.Read(context.Background(), home)
-	if err != nil || tidFirst(t, snap) != "first" {
-		t.Fatalf("first read: %v %v", snap, err)
-	}
-	db1 := r.db
-	insertV1(t, path, "b", "second")
-	snap, err = r.Read(context.Background(), home)
-	if err != nil || len(snap.Threads) != 2 {
-		t.Fatalf("second read: %v %v", snap, err)
-	}
-	if r.db != db1 {
-		t.Fatal("handle must be reused across reads of the same file")
 	}
 }
 

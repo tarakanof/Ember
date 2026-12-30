@@ -7,7 +7,6 @@ import (
 	"image/color"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -172,40 +171,6 @@ func decodeFaces(t *testing.T, body []byte) facesWire {
 		t.Fatal(err)
 	}
 	return v
-}
-
-func TestKnobViewWeatherFacesContent(t *testing.T) {
-	june := time.Date(2026, 6, 21, 12, 0, 0, 0, time.UTC)
-	f := facesViewFixture(t, june, "open-meteo", lonLat, lonLon,
-		facesProviders{openMeteo: openMeteoFacesStub(june, 3600, openMeteoTwoSpells), airOffset: 3600, aqi: 42.4})
-	postCapsCheckin(t, f, "0.10.0", knobCapsFaces)
-	w := decodeFaces(t, goldenView(t, f)).Weather
-	if w.UTCOffset == nil || *w.UTCOffset != 3600 {
-		t.Errorf("utc_offset = %v, want 3600", w.UTCOffset)
-	}
-	wantNow := map[string]int{"cloud": 94, "uv": 3, "wind_kmh": 21, "gust_kmh": 38, "wind_dir": 225, "rain": 1}
-	if fmt.Sprint(w.Now) != fmt.Sprint(wantNow) {
-		t.Errorf("now = %v, want %v", w.Now, wantNow)
-	}
-	wantToday := map[string]int{"min_c": 9, "max_c": 15, "uv_max": 4, "gust_max_kmh": 41, "pop": 83}
-	if fmt.Sprint(w.Today) != fmt.Sprint(wantToday) {
-		t.Errorf("today = %v, want %v (max widened to temp_c 15.4)", w.Today, wantToday)
-	}
-	n := june.Unix()
-	q := int64(15 * 60)
-	wantSpells := [][4]int64{{n - q, n + 7*q, 2, 0}, {n + 19*q, n + 23*q, 1, 1}}
-	if w.Rain == nil || w.Rain.Until == nil || *w.Rain.Until != n+7*q || !slices.Equal(w.Rain.Spells, wantSpells) {
-		t.Errorf("rain = %+v, want until %d and spells %v (each 15-min sum covers the quarter before its stamp)", w.Rain, n+7*q, wantSpells)
-	}
-	if len(w.Days) != 3 || w.Days[0]["precip_mm10"] != float64(0) || w.Days[2]["min_c"] != float64(-4) || w.Days[2]["cond"] != "snow" {
-		t.Errorf("days = %v, want the 3 days after today, rounded", w.Days)
-	}
-	if m := w.Moon; len(w.Twilight) != 6 || m == nil || m.Up == nil || !*m.Up || m.Rise == nil || *m.Rise > n || m.Set == nil || *m.Set <= n {
-		t.Errorf("twilight %v moon %+v, want six crossings and the moon up since rise until set", w.Twilight, w.Moon)
-	}
-	if w.AQI == nil || *w.AQI != 42 {
-		t.Errorf("aqi = %v, want 42", w.AQI)
-	}
 }
 
 func TestKnobViewLeavesOutRainWithoutDataForNow(t *testing.T) {

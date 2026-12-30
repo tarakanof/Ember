@@ -333,6 +333,7 @@ func TestDismissNoticeIgnoresQuietHours(t *testing.T) {
 }
 
 func TestEveryNoticeKindHasAUniqueName(t *testing.T) {
+	t.Parallel()
 	_, _, info := typeCheckPackage(t)
 	seen := map[string]string{}
 	kinds := 0

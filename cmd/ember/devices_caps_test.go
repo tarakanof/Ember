@@ -93,6 +93,7 @@ func knobEffectiveCaps(t *testing.T, f *viewFixture) map[string]any {
 var versionLiteral = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
 
 func TestVersionLiteralsOnlyInTheLegacyCapsTable(t *testing.T) {
+	t.Parallel()
 	var files []string
 	for _, root := range []string{".", filepath.Join("..", "..", "internal")} {
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {

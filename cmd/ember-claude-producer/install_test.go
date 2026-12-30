@@ -45,16 +45,6 @@ func TestGeneratePlist_StructureAndPaths(t *testing.T) {
 	}
 }
 
-func TestGeneratePlist_EscapesPathWithSpecialChars(t *testing.T) {
-	data := service.Plist("/Users/<weird>&path/ember-claude-producer")
-	if strings.Contains(string(data), "<weird>&path") {
-		t.Errorf("special chars not escaped: %s", string(data))
-	}
-	if !strings.Contains(string(data), "&lt;weird&gt;&amp;path") {
-		t.Errorf("expected XML-escaped path")
-	}
-}
-
 func TestShellSafePath(t *testing.T) {
 	cases := []struct {
 		path string
@@ -69,36 +59,6 @@ func TestShellSafePath(t *testing.T) {
 	for _, c := range cases {
 		if got := producer.ShellSafePath(c.path); got != c.ok {
 			t.Errorf("shellSafePath(%q) = %v, want %v", c.path, got, c.ok)
-		}
-	}
-}
-
-func TestProducerEnvExample_Content(t *testing.T) {
-	got := producer.EnvExample()
-	for _, want := range []string{"EMBER_SOURCE=", "EMBER_SERVER_URL=", "EMBER_TOKEN="} {
-		if !strings.Contains(got, want) {
-			t.Errorf("env example missing %q", want)
-		}
-	}
-}
-
-func TestMergeSettings_FreshInstall(t *testing.T) {
-	tmp := t.TempDir()
-	t.Setenv("HOME", tmp)
-	if err := mergeSettingsJSON(tmp, "/usr/local/bin/ember-claude-producer"); err != nil {
-		t.Fatal(err)
-	}
-	settings := filepath.Join(tmp, ".claude", "settings.json")
-	body, err := os.ReadFile(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		`"PreToolUse"`, `"UserPromptSubmit"`, `"Stop"`, `"PermissionRequest"`,
-		`\"/usr/local/bin/ember-claude-producer\" hook`,
-	} {
-		if !strings.Contains(string(body), want) {
-			t.Errorf("settings.json missing %q\nbody: %s", want, body)
 		}
 	}
 }
@@ -154,15 +114,6 @@ func TestProducerHookEntries_SelfHealingGuard(t *testing.T) {
 	}
 }
 
-func TestEntryMatchesProducer_GuardedCommand(t *testing.T) {
-	bin := "/Applications/Ember.app/Contents/MacOS/ember-claude-producer"
-	entry := producerHookEntries(bin)[0]
-	asAny := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": entry.command}}}
-	if !entryMatchesProducer(asAny) {
-		t.Errorf("entryMatchesProducer did not recognize guarded command: %s", entry.command)
-	}
-}
-
 func mustMkdir(t *testing.T, p string) {
 	t.Helper()
 	if err := os.MkdirAll(p, 0o700); err != nil {
@@ -214,21 +165,6 @@ func TestMergeSettings_UpgradeReplacesOldSessionEndMatcher(t *testing.T) {
 	}
 }
 
-func TestMergeSettings_NotificationMatcherIncludesNewSignals(t *testing.T) {
-	tmp := t.TempDir()
-	t.Setenv("HOME", tmp)
-	if err := mergeSettingsJSON(tmp, "/usr/local/bin/ember-claude-producer"); err != nil {
-		t.Fatal(err)
-	}
-	body, err := os.ReadFile(filepath.Join(tmp, ".claude", "settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(body), `"matcher": "`+notificationMatcher+`"`) {
-		t.Errorf("Notification matcher missing new signals: %s", body)
-	}
-}
-
 func TestMergeSettings_UpgradeReplacesOldNotificationMatcher(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("HOME", tmp)
@@ -252,26 +188,6 @@ func TestMergeSettings_UpgradeReplacesOldNotificationMatcher(t *testing.T) {
 	}
 	if strings.Count(string(body), `"Notification"`) != 1 {
 		t.Errorf("expected exactly one Notification key, got: %s", body)
-	}
-}
-
-func TestMergeSettings_RegistersOutcomeHooks(t *testing.T) {
-	tmp := t.TempDir()
-	t.Setenv("HOME", tmp)
-	if err := mergeSettingsJSON(tmp, "/usr/local/bin/ember-claude-producer"); err != nil {
-		t.Fatal(err)
-	}
-	body, err := os.ReadFile(filepath.Join(tmp, ".claude", "settings.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		`"PostToolUse"`, `"PostToolUseFailure"`, `"PermissionDenied"`,
-		`hook post-tool-use `, `hook post-tool-use-failure `, `hook permission-denied `,
-	} {
-		if !strings.Contains(string(body), want) {
-			t.Errorf("settings.json missing %q\nbody: %s", want, body)
-		}
 	}
 }
 

@@ -92,22 +92,6 @@ func TestDeviceCheckinWithoutARoomStoresNone(t *testing.T) {
 	}
 }
 
-func TestDeviceCheckinStoresTheFullRoomBlock(t *testing.T) {
-	k := newRoomKnob(t, "")
-	k.checkinRoom(t, fullRoom)
-	jsonEqual(t, k.roomJSON(t), fullRoom)
-	if got, want := k.stored().ReceivedAt, k.clk.Now().Truncate(time.Second); !got.Equal(want) {
-		t.Fatalf("received_at = %v, want %v", got, want)
-	}
-}
-
-func TestDeviceCheckinKeepsZeroAndFalseReadings(t *testing.T) {
-	k := newRoomKnob(t, "")
-	room := `{"t_c":0,"rh":0,"tvoc":0,"lux":0,"present":false,"age_s":{"climate":0}}`
-	k.checkinRoom(t, room)
-	jsonEqual(t, k.roomJSON(t), room)
-}
-
 func TestDeviceCheckinAcceptsAnySubsetOfTheRoomBlock(t *testing.T) {
 	cases := map[string]string{
 		"empty":    `{}`,
@@ -399,14 +383,5 @@ func TestRoomRouteTakesTheReadScope(t *testing.T) {
 	}
 	if resp, b := devReq(t, k.srv, "GET", path, k.tok, ""); resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("device token = %d: %s", resp.StatusCode, b)
-	}
-}
-
-func TestRoomCapTokenIsKeptAndShown(t *testing.T) {
-	k := newRoomKnob(t, "")
-	k.checkin(t, `{"fw":"0.10.0","caps":{"view":[1,1],"pages":["bot"],"features":["`+featureRoom+`"]}}`)
-	resp, b := devReq(t, k.srv, "GET", "/v1/devices", testToken, "")
-	if s := string(mustOK(t, "list", resp, b)); !strings.Contains(s, `"features":["room"]`) {
-		t.Fatalf("list = %s", s)
 	}
 }

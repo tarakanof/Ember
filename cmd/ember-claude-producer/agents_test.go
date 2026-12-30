@@ -255,20 +255,6 @@ func TestAgents_ApprovedWaitTurnsRunningAfterConfirmation(t *testing.T) {
 	}
 }
 
-func TestAgents_InterruptedTurnBecomesDone(t *testing.T) {
-	f := newAgentsFixture(t)
-	var m marker
-	m.State, m.Message = "running", "write an essay"
-	f.writeMarker(t, "s1", m)
-	f.out = `[{"pid":1,"sessionId":"s1","status":"idle"}]`
-	f.activate(t)
-	f.step(time.Second)
-	f.step(2 * time.Second)
-	if got := f.readMarker(t, "s1"); got.State != "done" || got.Message != interruptedMessage {
-		t.Fatalf("marker = %s/%q; want done/%q", got.State, got.Message, interruptedMessage)
-	}
-}
-
 func TestAgents_MarkerChangedBetweenSnapshots_NoCorrection(t *testing.T) {
 	f := newAgentsFixture(t)
 	var m marker

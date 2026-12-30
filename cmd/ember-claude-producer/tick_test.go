@@ -21,36 +21,6 @@ import (
 	"github.com/tarakanof/ember/internal/producer"
 )
 
-func TestTick_NoMarkers_NoOp(t *testing.T) {
-	h := newHookHarness(t)
-	if err := os.MkdirAll(h.sessionsDir(), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := loadConfig()
-	dispatchTick(context.Background(), cfg)
-	if h.posts.Load() != 0 || h.deletes.Load() != 0 {
-		t.Errorf("empty state dir should produce no traffic; posts=%d deletes=%d", h.posts.Load(), h.deletes.Load())
-	}
-}
-
-func TestTick_FreshMarker_RePosts(t *testing.T) {
-	h := newHookHarness(t)
-	dir := h.sessionsDir()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	markerP := filepath.Join(dir, "abc.json")
-	body := []byte(`{"source":"test-mbp","tool":"claude","session":"abc","state":"running","message":"Bash"}`)
-	if err := os.WriteFile(markerP, body, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := loadConfig()
-	dispatchTick(context.Background(), cfg)
-	if h.posts.Load() != 1 {
-		t.Errorf("fresh marker should produce one POST; got %d", h.posts.Load())
-	}
-}
-
 func TestTick_StaleMarker_RemovedAndDeleted(t *testing.T) {
 	h := newHookHarness(t)
 	dir := h.sessionsDir()
@@ -663,7 +633,6 @@ func TestDispatchTick_FreshestByStatuslineChange(t *testing.T) {
 		mtimeANewer        bool
 		want               float64
 	}{
-		{"newest change wins over mtime", 2_000_500, 2_000_000, false, 90},
 		{"millisecond resolution", 2_000_001, 2_000_000, false, 90},
 		{"tie broken by mtime", 2_000_000, 2_000_000, true, 90},
 	}

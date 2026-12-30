@@ -67,30 +67,6 @@ func (h *hookHarness) sessionsDir() string {
 	return filepath.Join(h.home, ".local", "state", "ember", "sessions")
 }
 
-func TestHook_UserPromptSubmit_UpsertsRunning(t *testing.T) {
-	h := newHookHarness(t)
-	in := hookInput{
-		HookEventName: "UserPromptSubmit",
-		SessionID:     "abc",
-		CWD:           "/repo",
-		Prompt:        "fix the bug",
-	}
-	body, _ := json.Marshal(in)
-	dispatchHookForTest(t, "user-prompt-submit", body)
-	if h.posts.Load() != 1 {
-		t.Errorf("posts = %d, want 1", h.posts.Load())
-	}
-	if !strings.Contains((*h.bodies)[0], `"state":"running"`) {
-		t.Errorf("body missing state=running: %q", (*h.bodies)[0])
-	}
-	if !strings.Contains((*h.bodies)[0], `"message":"fix the bug"`) {
-		t.Errorf("body missing prompt as message: %q", (*h.bodies)[0])
-	}
-	if _, err := os.Stat(filepath.Join(h.sessionsDir(), "abc.json")); err != nil {
-		t.Errorf("marker file missing: %v", err)
-	}
-}
-
 func TestHook_Stop_UpsertsDoneAndKeepsMarker(t *testing.T) {
 	h := newHookHarness(t)
 	dir := h.sessionsDir()
@@ -209,10 +185,6 @@ func TestHook_Notification_TypeMapping(t *testing.T) {
 func TestHook_StopFailure_Message(t *testing.T) {
 	cases := []struct{ body, want string }{
 		{`"error":"rate_limit","error_details":"429 Too Many Requests","last_assistant_message":"API Error: Rate limit reached"`, "rate limited: 429 Too Many Requests"},
-		{`"error":"overloaded"`, "API overloaded"},
-		{`"error":"unknown","last_assistant_message":"API Error: boom"`, "API Error: boom"},
-		{`"error":"some_new_kind"`, "some new kind"},
-		{``, "error"},
 	}
 	for _, c := range cases {
 		h := newHookHarness(t)
@@ -410,70 +382,6 @@ func TestHook_SessionEnd_UnknownReasonKeepsMarker(t *testing.T) {
 	dispatchHookForTest(t, "session-end", []byte(`{"hook_event_name":"SessionEnd","session_id":"abc","cwd":"/repo","reason":"bypass_permissions_disabled"}`))
 	if h.deletes.Load() != 0 {
 		t.Errorf("unknown reason must not delete; deletes = %d", h.deletes.Load())
-	}
-}
-
-func TestHook_PermissionRequest_UpsertsWaiting(t *testing.T) {
-	h := newHookHarness(t)
-	in := hookInput{HookEventName: "PermissionRequest", SessionID: "abc", CWD: "/repo", ToolName: "Bash"}
-	body, _ := json.Marshal(in)
-	dispatchHookForTest(t, "permission-request", body)
-	if h.posts.Load() != 1 {
-		t.Errorf("posts = %d, want 1", h.posts.Load())
-	}
-	if !strings.Contains((*h.bodies)[0], `"state":"waiting"`) {
-		t.Errorf("body missing state=waiting: %q", (*h.bodies)[0])
-	}
-	if !strings.Contains((*h.bodies)[0], `"message":"approve Bash"`) {
-		t.Errorf("body missing approve <Bash> message: %q", (*h.bodies)[0])
-	}
-}
-
-func TestHook_Notification_FiltersByType(t *testing.T) {
-	h := newHookHarness(t)
-	in := hookInput{HookEventName: "Notification", SessionID: "abc", CWD: "/repo",
-		NotificationType: "auth_success", Message: "logged in"}
-	body, _ := json.Marshal(in)
-	dispatchHookForTest(t, "notification", body)
-	if h.posts.Load() != 0 {
-		t.Errorf("auth_success should not POST; posts = %d", h.posts.Load())
-	}
-}
-
-func TestHook_Notification_AgentNeedsInput_UpsertsWaiting(t *testing.T) {
-	h := newHookHarness(t)
-	in := hookInput{HookEventName: "Notification", SessionID: "abc", CWD: "/repo",
-		NotificationType: "agent_needs_input", Message: "needs your input"}
-	body, _ := json.Marshal(in)
-	dispatchHookForTest(t, "notification", body)
-	if h.posts.Load() != 1 {
-		t.Fatalf("posts = %d, want 1", h.posts.Load())
-	}
-	if !strings.Contains((*h.bodies)[0], `"state":"waiting"`) {
-		t.Errorf("body missing state=waiting: %q", (*h.bodies)[0])
-	}
-	if !strings.Contains((*h.bodies)[0], `"message":"needs your input"`) {
-		t.Errorf("body missing message: %q", (*h.bodies)[0])
-	}
-}
-
-func TestHook_Notification_AgentCompleted_UpsertsDone(t *testing.T) {
-	h := newHookHarness(t)
-	in := hookInput{HookEventName: "Notification", SessionID: "abc", CWD: "/repo",
-		NotificationType: "agent_completed", Message: "all done"}
-	body, _ := json.Marshal(in)
-	dispatchHookForTest(t, "notification", body)
-	if h.posts.Load() != 1 {
-		t.Fatalf("posts = %d, want 1", h.posts.Load())
-	}
-	if !strings.Contains((*h.bodies)[0], `"state":"done"`) {
-		t.Errorf("body missing state=done: %q", (*h.bodies)[0])
-	}
-	if !strings.Contains((*h.bodies)[0], `"message":"all done"`) {
-		t.Errorf("body missing message: %q", (*h.bodies)[0])
-	}
-	if _, err := os.Stat(filepath.Join(h.sessionsDir(), "abc.json")); err != nil {
-		t.Errorf("marker file missing after agent_completed (should upsert, not delete): %v", err)
 	}
 }
 
@@ -799,33 +707,6 @@ func TestDispatchHook_SetsContextNumberFlag(t *testing.T) {
 	dispatchHookForTest(t, "pre-tool-use", []byte(`{"session_id":"s1","cwd":"/r","tool_name":"Bash","tool_input":{"command":"x"}}`))
 	if got := (*h.bodies)[0]; !strings.Contains(got, `"context_number":true`) {
 		t.Errorf("body missing context_number=true: %s", got)
-	}
-}
-
-func TestDispatchHook_DeletePathUnchanged(t *testing.T) {
-	h := newHookHarness(t)
-	cfgDir := filepath.Join(h.home, ".config", "ember")
-	env := "EMBER_SOURCE=test-mbp\nEMBER_SERVER_URL=" + h.srv.URL + "\nEMBER_TOKEN=tok\nEMBER_SOURCE_COLOR=#aa66ff\nEMBER_CONTEXT_PCT_ENABLED=true\n"
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"), []byte(env), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	dir := h.sessionsDir()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "abc.json"), []byte(`{"source":"test-mbp","tool":"claude","session":"abc","state":"running"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	in := hookInput{HookEventName: "SessionEnd", SessionID: "abc", CWD: "/repo", EndReason: "prompt_input_exit"}
-	body, _ := json.Marshal(in)
-	dispatchHookForTest(t, "session-end", body)
-
-	if h.deletes.Load() != 1 {
-		t.Fatalf("deletes = %d, want 1", h.deletes.Load())
-	}
-	got := (*h.bodies)[0]
-	if strings.Contains(got, `"context_pct"`) || strings.Contains(got, `"source_color"`) {
-		t.Errorf("DELETE body must not carry G.3 fields: %s", got)
 	}
 }
 

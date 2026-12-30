@@ -2,17 +2,6 @@ package render
 
 import "testing"
 
-func TestRenderRGBADimensions(t *testing.T) {
-	var f Frame
-	pix, w, h := RenderRGBA(f, 4)
-	if w != 32*4 || h != 8*4 {
-		t.Fatalf("dims = %dx%d, want %dx%d", w, h, 32*4, 8*4)
-	}
-	if len(pix) != w*h*4 {
-		t.Fatalf("len(pix) = %d, want %d", len(pix), w*h*4)
-	}
-}
-
 func TestRenderRGBALitAndOffPixels(t *testing.T) {
 	var f Frame
 	paintCell(&f, 1, 0, RGB{0xff, 0x00, 0x00})

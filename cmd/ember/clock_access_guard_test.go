@@ -31,6 +31,7 @@ var nonClockHTTPFiles = []string{
 }
 
 func TestClockAccessIsTheOnlyWayToTheClock(t *testing.T) {
+	t.Parallel()
 	fset, files, info := typeCheckPackage(t)
 	for _, v := range clockAccessViolations(fset, files, info) {
 		t.Error(v)

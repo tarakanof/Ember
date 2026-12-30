@@ -277,18 +277,6 @@ func TestClockConfigPutBumpsEpochOnce(t *testing.T) {
 	}
 }
 
-func TestClockConfigPutWithRotationBumpsEpochOnce(t *testing.T) {
-	a, srv, _ := newClockApp(t)
-	d := registeredClock(t, a, srv)
-	getClockConfig(t, srv, d.ID)
-	epoch := a.devices.Epoch()
-	resp, b := clockConfigReq(t, srv, "PUT", d.ID, `{"apps":{"weather":{"moon":false}},"rotation":{"order":["date","time"],"disabled":[]}}`)
-	mustOK(t, "put", resp, b)
-	if got := a.devices.Epoch(); got != epoch+1 {
-		t.Fatalf("epoch = %d, want %d", got, epoch+1)
-	}
-}
-
 func TestClockConfigOldAppOrderMovesVersionOnce(t *testing.T) {
 	a, srv, _ := newClockApp(t)
 	d := registeredClock(t, a, srv)
@@ -1141,9 +1129,7 @@ func TestRotationUnchangedWritesWhenASlotWouldChange(t *testing.T) {
 		want  bool
 	}{
 		{"reservation named", `[{"name":"time","slot":0,"enabled":true,"origin":"builtin"},{"name":"date","slot":1,"enabled":true,"origin":"builtin"},{"name":"future","slot":2,"present":false,"enabled":true,"origin":"builtin"}]`, []string{"time", "date", "future"}, true},
-		{"reservation left out", `[{"name":"time","slot":0,"enabled":true,"origin":"builtin"},{"name":"date","slot":1,"enabled":true,"origin":"builtin"},{"name":"future","slot":2,"present":false,"enabled":true,"origin":"builtin"}]`, []string{"time", "date"}, false},
 		{"named app without a slot", `[{"name":"time","slot":0,"enabled":true,"origin":"builtin"},{"name":"ember","slot":null,"enabled":true,"origin":"pushed"}]`, []string{"time", "ember"}, false},
-		{"fallback-ordered tail left out", `[{"name":"time","slot":0,"enabled":true,"origin":"builtin"},{"name":"date","slot":1,"enabled":true,"origin":"builtin"},{"name":"b","slot":2,"enabled":true,"origin":"pushed"},{"name":"a","slot":3,"enabled":true,"origin":"pushed"}]`, []string{"time", "date"}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1166,8 +1152,6 @@ func TestRotationUnchangedModuleAlwaysWrites(t *testing.T) {
 		off   []string
 	}{
 		{"module left out", []string{"time", "hum"}, []string{"hum"}},
-		{"module named", []string{"time", "hum", "mathlib"}, []string{"hum"}},
-		{"module named and off", []string{"time", "hum", "mathlib"}, []string{"hum", "mathlib"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

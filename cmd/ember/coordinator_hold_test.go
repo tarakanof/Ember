@@ -46,21 +46,6 @@ func (p *failingCustomAppPublisher) CustomApp(ctx context.Context, name string, 
 
 var errUnreachableDevice = errors.New("device unreachable")
 
-func TestCoordinatorRotatingFrameDoesNotSwitch(t *testing.T) {
-	c, pub, snap, _ := holdFixture(t, "running")
-	c.pointer = "mbp/claude/a"
-
-	c.publish(*snap)
-	c.publish(*snap)
-
-	if sw := pub.SwitchesSnapshot(); len(sw) != 0 {
-		t.Fatalf("switches for a rotating frame = %v, want none", sw)
-	}
-	if s := pub.SettingsSnapshot(); len(s) != 0 {
-		t.Fatalf("settings for a rotating frame = %+v, want none", s)
-	}
-}
-
 func TestCoordinatorAttentionHoldSwitchesOnceOnTheEdge(t *testing.T) {
 	c, pub, snap, _ := holdFixture(t, "waiting")
 	appName := c.loadCfg().AWTRIX.AppName

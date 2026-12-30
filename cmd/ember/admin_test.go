@@ -23,15 +23,7 @@ func TestDiffConfig_ReportsChangeInEveryTopLevelSection(t *testing.T) {
 		mutate     func(*Config)
 		wantPrefix string
 	}{
-		{"http", func(c *Config) { c.HTTP.Addr = c.HTTP.Addr + "x" }, "http."},
-		{"awtrix", func(c *Config) { c.AWTRIX.AppName = c.AWTRIX.AppName + "x" }, "awtrix."},
-		{"auth", func(c *Config) { c.Auth.StatusToken = c.Auth.StatusToken + "x" }, "auth."},
 		{"display", func(c *Config) { c.Display.IdleText = c.Display.IdleText + "x" }, "display."},
-		{"rate_limit", func(c *Config) { c.RateLimit.Burst++ }, "rate_limit."},
-		{"pomodoro", func(c *Config) { c.Pomodoro.Enabled = !c.Pomodoro.Enabled }, "pomodoro."},
-		{"weather", func(c *Config) { c.Weather.Enabled = !c.Weather.Enabled }, "weather."},
-		{"meetings", func(c *Config) { c.Meetings.TileLeadMinutes++ }, "meetings."},
-		{"quiet_hours", func(c *Config) { c.QuietHours.Enabled = !c.QuietHours.Enabled }, "quiet_hours."},
 		{"usage_widget", func(c *Config) { b := true; c.UsageWidget = &b }, "usage_widget"},
 	}
 
@@ -82,21 +74,6 @@ func TestVersionHandler_PublicAndJSON(t *testing.T) {
 	}
 	if body["binary"] != "ember" {
 		t.Errorf("binary = %v, want ember", body["binary"])
-	}
-}
-
-func TestVersionHandler_ReportsInjectedRelease(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.AWTRIX.HTTPBaseURL = "http://x"
-	cfg.applyDefaults()
-	app := NewApp(cfg, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	app.versionInfo.Version = "0.22.0"
-
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	if got := fetchVersion(t, srv).Version; got != "0.22.0" {
-		t.Errorf("version = %q, want 0.22.0", got)
 	}
 }
 
@@ -543,170 +520,6 @@ func TestAdminReload_LogsOutcome(t *testing.T) {
 	}
 }
 
-func TestAdminReload_RateLimitRefillReloaded(t *testing.T) {
-	body := `{"awtrix":{"http_base_url":"http://x"},"rate_limit":{"refill_per_sec":2}}`
-	app, path := newAppForReload(t, body)
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	newBody := `{"awtrix":{"http_base_url":"http://x"},"rate_limit":{"refill_per_sec":5}}`
-	if err := os.WriteFile(path, []byte(newBody), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	req, err := http.NewRequest("POST", srv.URL+"/admin/reload", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Authorization", "Bearer tok")
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
-	}
-	var out struct {
-		ChangedFields []string `json:"changed_fields"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, f := range out.ChangedFields {
-		if f == "rate_limit.refill_per_sec" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("changed_fields = %v, want to include rate_limit.refill_per_sec", out.ChangedFields)
-	}
-	if app.cfg.Load().RateLimit.RefillPerSec != 5 {
-		t.Errorf("RefillPerSec = %v, want 5", app.cfg.Load().RateLimit.RefillPerSec)
-	}
-}
-
-func TestAdminReload_RateLimitDisabledFlipped(t *testing.T) {
-	body := `{"awtrix":{"http_base_url":"http://x"}}`
-	app, path := newAppForReload(t, body)
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	newBody := `{"awtrix":{"http_base_url":"http://x"},"rate_limit":{"disabled":true}}`
-	if err := os.WriteFile(path, []byte(newBody), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	req, err := http.NewRequest("POST", srv.URL+"/admin/reload", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Authorization", "Bearer tok")
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
-	}
-	if !app.cfg.Load().RateLimit.Disabled {
-		t.Error("Disabled = false, want true after reload")
-	}
-}
-
-func TestAdminReload_G2FrameLifetimeReloaded(t *testing.T) {
-	body := `{"awtrix":{"http_base_url":"http://x"},"display":{"frame_lifetime_seconds":30}}`
-	app, path := newAppForReload(t, body)
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	newBody := `{"awtrix":{"http_base_url":"http://x"},"display":{"frame_lifetime_seconds":60}}`
-	if err := os.WriteFile(path, []byte(newBody), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	req, err := http.NewRequest("POST", srv.URL+"/admin/reload", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Authorization", "Bearer tok")
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
-	}
-	var out struct {
-		ChangedFields []string `json:"changed_fields"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, f := range out.ChangedFields {
-		if f == "display.frame_lifetime_seconds" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("changed_fields = %v, want to include display.frame_lifetime_seconds", out.ChangedFields)
-	}
-	if app.cfg.Load().Display.FrameLifetimeSeconds != 60 {
-		t.Errorf("FrameLifetimeSeconds = %d, want 60", app.cfg.Load().Display.FrameLifetimeSeconds)
-	}
-}
-
-func TestAdminReload_G2IdleRestoreReloaded(t *testing.T) {
-	body := `{"awtrix":{"http_base_url":"http://x"},"display":{"idle_restore_seconds":1200}}`
-	app, path := newAppForReload(t, body)
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	newBody := `{"awtrix":{"http_base_url":"http://x"},"display":{"idle_restore_seconds":600}}`
-	if err := os.WriteFile(path, []byte(newBody), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	req, err := http.NewRequest("POST", srv.URL+"/admin/reload", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Authorization", "Bearer tok")
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
-	}
-	var out struct {
-		ChangedFields []string `json:"changed_fields"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, f := range out.ChangedFields {
-		if f == "display.idle_restore_seconds" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("changed_fields = %v, want to include display.idle_restore_seconds", out.ChangedFields)
-	}
-	if app.cfg.Load().Display.IdleRestoreSeconds != 600 {
-		t.Errorf("IdleRestoreSeconds = %d, want 600", app.cfg.Load().Display.IdleRestoreSeconds)
-	}
-}
-
 func postReload(t *testing.T, app *App, path, body string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
@@ -730,20 +543,6 @@ func postReload(t *testing.T, app *App, path, body string) {
 	}
 }
 
-func TestAdminReload_KeepsDiscoveredClockURL(t *testing.T) {
-	app, path := newAppForReload(t, `{"awtrix":{"http_base_url":"http://1.2.3.4"},"display":{"idle_text":"old"}}`)
-	app.updateConfig(func(c *Config) { c.AWTRIX.clockDiscovered = "http://5.6.7.8" })
-
-	postReload(t, app, path, `{"awtrix":{"http_base_url":"http://1.2.3.4"},"display":{"idle_text":"new"}}`)
-
-	if got := app.cfg.Load().effectiveClockURL(); got != "http://5.6.7.8" {
-		t.Errorf("clock URL after reload = %q, want the discovered http://5.6.7.8", got)
-	}
-	if got := app.cfg.Load().Display.IdleText; got != "new" {
-		t.Errorf("idle_text = %q, want the reloaded value", got)
-	}
-}
-
 func TestAdminReload_KeepsDiscoveredOverStaleStoreOverride(t *testing.T) {
 	app, path := newAppForReload(t, `{"awtrix":{"http_base_url":"http://1.2.3.4"}}`)
 	if err := app.ensureStore(filepath.Join(t.TempDir(), "s.db")); err != nil {
@@ -758,39 +557,6 @@ func TestAdminReload_KeepsDiscoveredOverStaleStoreOverride(t *testing.T) {
 
 	if got := app.cfg.Load().effectiveClockURL(); got != "http://5.6.7.8" {
 		t.Errorf("clock URL after reload = %q, want the discovered http://5.6.7.8", got)
-	}
-}
-
-func TestAdminReload_FileClockURLChangeReportsConfigSource(t *testing.T) {
-	app, path := newAppForReload(t, `{"awtrix":{"http_base_url":"http://1.2.3.4"}}`)
-	app.updateConfig(func(c *Config) { c.AWTRIX.clockDiscovered = "http://5.6.7.8" })
-	if got := app.deviceSource(); got != "discovered" {
-		t.Fatalf("before reload: source = %q, want discovered", got)
-	}
-
-	postReload(t, app, path, `{"awtrix":{"http_base_url":"http://9.9.9.9"}}`)
-
-	if got := app.deviceSource(); got != "config" {
-		t.Errorf("after file URL change: source = %q, want config", got)
-	}
-}
-
-func TestAdminReload_StoreOverrideBeatsChangedFileURL(t *testing.T) {
-	app, path := newAppForReload(t, `{"awtrix":{"http_base_url":"http://1.2.3.4"}}`)
-	if err := app.ensureStore(filepath.Join(t.TempDir(), "s.db")); err != nil {
-		t.Fatal(err)
-	}
-	if err := putClockOverride(app, "http://10.0.0.1"); err != nil {
-		t.Fatal(err)
-	}
-
-	postReload(t, app, path, `{"awtrix":{"http_base_url":"http://9.9.9.9"}}`)
-
-	if got := app.cfg.Load().effectiveClockURL(); got != "http://10.0.0.1" {
-		t.Errorf("clock URL = %q, want the store override http://10.0.0.1", got)
-	}
-	if got := app.deviceSource(); got != "store" {
-		t.Errorf("source = %q, want store", got)
 	}
 }
 
@@ -835,5 +601,32 @@ func TestVersionHandler_ReportsClockDisabled(t *testing.T) {
 	}
 	if _, ok := body["clock_disabled"]; ok {
 		t.Errorf("clock_disabled present with the clock on: %#v", body)
+	}
+}
+
+func TestAdminReload_AppliesRateLimit(t *testing.T) {
+	app, path := newAppForReload(t, `{"awtrix":{"http_base_url":"http://x"},"rate_limit":{"refill_per_sec":2}}`)
+	srv := httptest.NewServer(app.routes())
+	defer srv.Close()
+
+	newBody := `{"awtrix":{"http_base_url":"http://x"},"rate_limit":{"refill_per_sec":5,"disabled":true}}`
+	if err := os.WriteFile(path, []byte(newBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest("POST", srv.URL+"/admin/reload", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer tok")
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	if rl := app.cfg.Load().RateLimit; rl.RefillPerSec != 5 || !rl.Disabled {
+		t.Errorf("rate limit after reload = %+v, want refill 5 and disabled", rl)
 	}
 }

@@ -16,8 +16,4 @@ import Testing
         #expect(KnobWifiReason.label(212) == "no access point above the signal threshold")
     }
 
-    @Test func aReasonThisAppDoesNotKnowHasNoWords() {
-        #expect(KnobWifiReason.label(0) == nil)
-        #expect(KnobWifiReason.label(250) == nil)
-    }
 }

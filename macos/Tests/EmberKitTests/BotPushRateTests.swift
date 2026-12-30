@@ -32,9 +32,11 @@ private let pushBudgetPerMinute: [BotMood: (budget: Double, measured: Double)] =
     .error: (990, 327.7),
 ]
 
-@Test(arguments: [BotMood.idle, .working, .waiting, .done, .error])
-func menuBarPushRateStaysInBudget(_ mood: BotMood) throws {
-    let budget = try #require(pushBudgetPerMinute[mood]).budget
-    let worst = (1...5).map { menuBarPushesPerMinute(mood, seed: $0, minutes: 10) }.max() ?? 0
-    #expect(worst <= budget, "\(mood): \(worst) menu-bar pushes per minute, budget \(budget)")
+struct BotPushRateTests {
+    @Test(arguments: [BotMood.idle, .working, .waiting, .done, .error])
+    func menuBarPushRateStaysInBudget(_ mood: BotMood) throws {
+        let budget = try #require(pushBudgetPerMinute[mood]).budget
+        let worst = (1...5).map { menuBarPushesPerMinute(mood, seed: $0, minutes: 10) }.max() ?? 0
+        #expect(worst <= budget, "\(mood): \(worst) menu-bar pushes per minute, budget \(budget)")
+    }
 }

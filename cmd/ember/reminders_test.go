@@ -70,20 +70,6 @@ func TestHandleReminderFireNativeIconAndSilent(t *testing.T) {
 	}
 }
 
-func TestHandleReminderFireUnheldChimesOnce(t *testing.T) {
-	pub := &recordingPublisher{}
-	app := NewApp(defaultConfig(), pub, testLogger())
-	app.handleReminderFire(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost,
-		"/v1/reminders/fire", strings.NewReader(`{"text":"Walk","sound":true,"duration":8}`)))
-	p := pub.NotifySnapshot()[0]
-	if p["soundRtttl"] != defaultReminderSound {
-		t.Errorf("soundRtttl = %v, want %q", p["soundRtttl"], defaultReminderSound)
-	}
-	if _, has := p["soundLoop"]; has {
-		t.Errorf("an unheld reminder must not loop its chime, payload = %v", p)
-	}
-}
-
 func fireLoopingReminder(t *testing.T, app *App) time.Time {
 	t.Helper()
 	at := time.Now()

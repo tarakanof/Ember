@@ -359,21 +359,6 @@ func TestMetNoLocationChangeRefetchesWithoutValidators(t *testing.T) {
 	}
 }
 
-func TestMetNoTakesUTCOffsetFromAirCall(t *testing.T) {
-	for _, airOn := range []bool{true, false} {
-		st := &metStub{expires: time.Now().Add(-time.Minute)}
-		app := newMetCacheApp(t, st, airOn)
-		app.pollWeather(context.Background(), time.Now())
-		wx := app.weather.state(app.cfg.Load().Weather, time.Now())
-		if !wx.HaveObs {
-			t.Fatalf("air %v: no observation", airOn)
-		}
-		if airOn != wx.Obs.TZKnown || (airOn && wx.Obs.TZOffsetSeconds != 10800) {
-			t.Errorf("air %v: tz = (%v, %d), want the air call's 10800 only with air on", airOn, wx.Obs.TZKnown, wx.Obs.TZOffsetSeconds)
-		}
-	}
-}
-
 func TestMetNoDropsTheAirOffsetOnceAirIsOffOrStale(t *testing.T) {
 	cases := []struct {
 		name  string

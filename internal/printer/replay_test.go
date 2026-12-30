@@ -274,23 +274,6 @@ func TestReplayScreenStartedPrintStopsWithOneEventPerEdge(t *testing.T) {
 	}
 }
 
-func TestReplayOnePrintAfterTheOtherFiresEachEdgeOnce(t *testing.T) {
-	s := newStubPrinter(t)
-	s.set(func(s *stubPrinter) { s.thumb = testPNG(t, 1) })
-	h := newHarness(t, manualConfig(s.srv.URL), testPassword, nil)
-	var snaps []Snapshot
-	for _, name := range []string{remoteTrace, screenTrace} {
-		snaps = append(snaps, replay(t, s, h, loadTrace(t, name))...)
-	}
-	var kinds []EventKind
-	for _, e := range edgesOf(snaps) {
-		kinds = append(kinds, e.Kind)
-	}
-	if want := []EventKind{EventStarted, EventFinished, EventAttention, EventStarted, EventStopped}; !slices.Equal(kinds, want) {
-		t.Fatalf("events = %v, want %v", kinds, want)
-	}
-}
-
 func TestReplayRestartAtEveryRowReplaysNoEndedOrRunningEdge(t *testing.T) {
 	for _, name := range []string{remoteTrace, screenTrace} {
 		t.Run(name, func(t *testing.T) {

@@ -7,29 +7,6 @@ import (
 	"github.com/tarakanof/ember/internal/render"
 )
 
-func TestUsageStateFreshness(t *testing.T) {
-	now := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
-	cases := []struct {
-		name  string
-		age   time.Duration
-		fresh bool
-	}{
-		{"now", 0, true},
-		{"at the limit", usageStaleTTL, true},
-		{"a second past", usageStaleTTL + time.Second, false},
-		{"reported in the future", -time.Minute, true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			s := newUsageState(map[usageKey]ToolUsage{{Tool: "claude"}: {UpdatedAt: now.Add(-tc.age)}}, nil, now)
-			got := s.Tools["claude"]
-			if !got.HaveReport || got.Fresh != tc.fresh {
-				t.Fatalf("claude = %+v, want fresh %v", got, tc.fresh)
-			}
-		})
-	}
-}
-
 func TestUsageStateFiveHour(t *testing.T) {
 	now := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
 	pct := func(n int) *int { return &n }

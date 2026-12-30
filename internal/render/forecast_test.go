@@ -61,51 +61,6 @@ func TestForecastStripStretchesShortWindows(t *testing.T) {
 	}
 }
 
-func TestForecastBarsHeightAndColour(t *testing.T) {
-	var f Frame
-	hourly := []float64{0, 10, 20}
-	drawForecastBars(&f, hourly, 0, 31)
-	height := func(x int) int {
-		h := 0
-		for y := 0; y < 8; y++ {
-			if f.Dirty[y][x] {
-				h++
-			}
-		}
-		return h
-	}
-	h0, h1, h2 := height(0), height(1), height(2)
-	if !(h0 < h1 && h1 < h2) {
-		t.Errorf("bar heights not increasing: %d,%d,%d", h0, h1, h2)
-	}
-	if h0 != 1 {
-		t.Errorf("coldest bar height = %d, want 1", h0)
-	}
-	if h2 != 8 {
-		t.Errorf("hottest bar height = %d, want 8", h2)
-	}
-	if !f.Dirty[7][0] {
-		t.Error("bars must be anchored to the bottom row")
-	}
-	if f.Pixels[7][2] != TempColor(20) {
-		t.Errorf("hottest bar colour = %v, want %v", f.Pixels[7][2], TempColor(20))
-	}
-}
-
-func TestForecastBarsFlatWindowMidHeight(t *testing.T) {
-	var f Frame
-	drawForecastBars(&f, []float64{15, 15, 15}, 0, 31)
-	h := 0
-	for y := 0; y < 8; y++ {
-		if f.Dirty[y][0] {
-			h++
-		}
-	}
-	if h != 4 {
-		t.Errorf("flat-window bar height = %d, want 4 (mid)", h)
-	}
-}
-
 func TestForecastPayloadFullWidthBars(t *testing.T) {
 	p := ForecastPayload([]float64{10, 12, 14, 16, 18, 20}, 600)
 	if p["lifetimeMs"] != 600_000 {

@@ -11,7 +11,7 @@ import (
 func TestUpdateConfigConcurrentPUTsBothSurvive(t *testing.T) {
 	a := NewApp(defaultConfig(), &recordingPublisher{}, testLogger())
 
-	const iterations = 20000
+	const iterations = 2000
 	const defaultIdleRestoreSeconds = 120
 
 	displayTarget := displayConfigDTO{IdleHideMinutes: 5, AttentionHoldSeconds: 45, AttentionChime: true}

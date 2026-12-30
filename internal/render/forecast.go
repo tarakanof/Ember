@@ -67,37 +67,6 @@ func centredX(text string) int {
 	return x
 }
 
-func drawForecastBars(f *Frame, hourly []float64, x0, x1 int) {
-	if x0 > x1 || len(hourly) == 0 {
-		return
-	}
-	n := len(hourly)
-	if w := x1 - x0 + 1; n > w {
-		n = w
-	}
-	min, max := hourly[0], hourly[0]
-	for _, t := range hourly[:n] {
-		if t < min {
-			min = t
-		}
-		if t > max {
-			max = t
-		}
-	}
-	span := max - min
-	for i := 0; i < n; i++ {
-		t := hourly[i]
-		h := 4
-		if span >= 1e-9 {
-			h = 1 + int((t-min)/span*7.0+0.5)
-		}
-		col := TempColor(t)
-		for y := 8 - h; y < 8; y++ {
-			paintCell(f, x0+i, y, col)
-		}
-	}
-}
-
 func drawForecastBarsOnGrid(f *Frame, hourly []float64) {
 	n := len(hourly)
 	if n == 0 {

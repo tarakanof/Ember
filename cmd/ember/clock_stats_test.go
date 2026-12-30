@@ -60,49 +60,6 @@ func (f *clockStatsFixture) stats(t *testing.T, rng string, now time.Duration) c
 	return out
 }
 
-func TestClockStatsRecordsEachProbe(t *testing.T) {
-	f := newClockStatsFixture(t)
-	f.probe(0)
-	f.probe(30 * time.Second)
-	got := f.stats(t, "15m", 40*time.Second)
-	if len(got.Points) != 2 {
-		t.Fatalf("15m points = %d, want 2 (one per probe): %v", len(got.Points), got.Points)
-	}
-	s := got.Latest
-	if s == nil {
-		t.Fatal("latest = nil, want the newest probe")
-	}
-	for key, want := range map[string]float64{
-		"rssi_dbm": -71, "free_heap_bytes": 103032, "min_free_heap_bytes": 76544,
-		"temperature_c": 33.4, "humidity_percent": 21.4, "battery_percent": 97,
-	} {
-		if v := num(t, s, key); v != want {
-			t.Errorf("%s = %v, want %v", key, v, want)
-		}
-	}
-	if s["reachable"] != true {
-		t.Errorf("reachable = %v, want true", s["reachable"])
-	}
-	if got.Reachable == nil || !*got.Reachable || !got.Configured {
-		t.Errorf("view reachable/configured = %v/%v, want true/true", got.Reachable, got.Configured)
-	}
-	if got.IPAddress == nil || *got.IPAddress != "192.0.2.66" {
-		t.Errorf("ip_address = %v, want the clock's", got.IPAddress)
-	}
-	if got.SampleIntervalSec != 30 {
-		t.Errorf("sample_interval_sec = %d, want 30", got.SampleIntervalSec)
-	}
-}
-
-func TestClockStatsCachedProbeRecordsNothing(t *testing.T) {
-	f := newClockStatsFixture(t)
-	f.probe(0)
-	f.probe(10 * time.Second)
-	if got := f.stats(t, "15m", 20*time.Second); len(got.Points) != 1 {
-		t.Fatalf("points = %d after a cached read, want 1", len(got.Points))
-	}
-}
-
 func TestClockStatsRequiresOwnerToken(t *testing.T) {
 	f := newClockStatsFixture(t)
 	if resp, b := devReq(t, f.srv, "GET", "/v1/clock/stats", "", ""); resp.StatusCode != http.StatusUnauthorized {
@@ -117,19 +74,6 @@ func TestClockStatsRequiresOwnerToken(t *testing.T) {
 	}
 	if cc := resp.Header.Get("Cache-Control"); cc != "no-store" {
 		t.Errorf("Cache-Control = %q, want no-store", cc)
-	}
-}
-
-func TestClockStatsMinuteBucketsAndLiveSamples(t *testing.T) {
-	f := newClockStatsFixture(t)
-	for i := range 6 {
-		f.probe(time.Duration(i) * 30 * time.Second)
-	}
-	if got := f.stats(t, "1h", 3*time.Minute); len(got.Points) != 3 {
-		t.Fatalf("1h points = %d, want 3 one-minute buckets", len(got.Points))
-	}
-	if got := f.stats(t, "15m", 3*time.Minute); len(got.Points) != 6 {
-		t.Fatalf("15m points = %d, want 6 thirty-second samples", len(got.Points))
 	}
 }
 

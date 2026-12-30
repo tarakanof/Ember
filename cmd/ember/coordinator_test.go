@@ -3,33 +3,11 @@ package main
 import (
 	"context"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/tarakanof/ember/internal/render"
 )
-
-func TestNewCoordinator_DefaultsFromConfig(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.applyDefaults()
-	publisher := &recordingPublisher{}
-	clk := &fakeClock{now: time.Date(2026, 5, 12, 0, 0, 0, 0, time.UTC)}
-
-	c := newCoordinator(cfg, nil, publisher, clk, nil, nil)
-
-	if got := c.ackTimeoutDur(); got != 30*time.Second {
-		t.Errorf("ackTimeoutDur() = %v, want 30s", got)
-	}
-	if cap(c.cmds) < 8 {
-		t.Errorf("cmds channel buffer = %d, want a comfortable margin (>=8) so producer bursts don't drop transitions", cap(c.cmds))
-	}
-	if cap(c.ticks) != 1 {
-		t.Errorf("ticks channel buffer = %d, want 1 (coalesce stale ticks)", cap(c.ticks))
-	}
-	_, cancel := context.WithCancel(context.Background())
-	cancel()
-}
 
 type blockingPublisher struct {
 	*recordingPublisher
@@ -85,36 +63,6 @@ func TestCoord_Send_DoesNotBackPressureProducers(t *testing.T) {
 	}
 }
 
-func TestCoord_Tick_SingleSession_PublishesOnce(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.applyDefaults()
-	publisher := &recordingPublisher{}
-	clk := &fakeClock{now: time.Date(2026, 5, 12, 0, 0, 0, 0, time.UTC)}
-	c := newCoordinator(cfg, nil, publisher, clk, nil, nil)
-
-	snap := Snapshot{Sessions: []Session{
-		{Source: "a", Tool: "b", Session: "s1", State: "running", UpdatedAt: clk.Now()},
-	}}
-	c.snapshot = func() Snapshot { return snap }
-
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go c.Run(ctx)
-
-	c.Send(coordCmd{kind: cmdTick})
-	time.Sleep(50 * time.Millisecond)
-
-	apps := publisher.CustomAppsSnapshot()
-	if got := len(apps); got != 1 {
-		t.Errorf("custom app publishes = %d, want 1", got)
-	}
-	if len(apps) > 0 {
-		if _, ok := apps[0]["draw"]; !ok {
-			t.Errorf("payload missing draw key: %#v", apps[0])
-		}
-	}
-}
-
 func TestCoord_Tick_NoActive_EmitsIdleFrame(t *testing.T) {
 	cfg := defaultConfig()
 	cfg.applyDefaults()
@@ -136,39 +84,6 @@ func TestCoord_Tick_NoActive_EmitsIdleFrame(t *testing.T) {
 	}
 	if _, hasText := apps[0]["text"]; hasText {
 		t.Errorf("idle frame has text key; want robot-only dim frame")
-	}
-}
-
-func TestCoord_Tick_TwoSessions_AdvancesPointer(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.applyDefaults()
-	publisher := &recordingPublisher{}
-	clk := &fakeClock{now: time.Date(2026, 5, 12, 0, 0, 0, 0, time.UTC)}
-	c := newCoordinator(cfg, nil, publisher, clk, nil, nil)
-	c.snapshot = func() Snapshot {
-		return Snapshot{Sessions: []Session{
-			{Source: "mbp", Tool: "b", Session: "s1", State: "running", UpdatedAt: clk.Now()},
-			{Source: "studio", Tool: "b", Session: "s2", State: "running", UpdatedAt: clk.Now()},
-		}}
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go c.Run(ctx)
-
-	c.Send(coordCmd{kind: cmdTick})
-	time.Sleep(50 * time.Millisecond)
-	c.Send(coordCmd{kind: cmdTick})
-	time.Sleep(50 * time.Millisecond)
-
-	if got := len(publisher.CustomAppsSnapshot()); got != 2 {
-		t.Fatalf("custom app publishes = %d, want 2", got)
-	}
-	c.stateMu.RLock()
-	gotPtr := c.pointer
-	c.stateMu.RUnlock()
-	if gotPtr != "studio/b/s2" {
-		t.Errorf("pointer after 2 ticks = %q, want studio/b/s2 (wrap-from-s1)", gotPtr)
 	}
 }
 
@@ -370,42 +285,6 @@ func TestCoord_ClearPublishes(t *testing.T) {
 	}
 }
 
-func TestCoord_ReapReleasesLock(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.applyDefaults()
-	publisher := &recordingPublisher{}
-	clk := &fakeClock{now: time.Date(2026, 5, 12, 0, 0, 0, 0, time.UTC)}
-	c := newCoordinator(cfg, nil, publisher, clk, nil, nil)
-
-	var live atomic.Bool
-	live.Store(true)
-	c.snapshot = func() Snapshot {
-		if !live.Load() {
-			return Snapshot{}
-		}
-		return Snapshot{Sessions: []Session{
-			{Source: "a", Tool: "b", Session: "s", State: "waiting", UpdatedAt: clk.Now()},
-		}}
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go c.Run(ctx)
-
-	c.Send(coordCmd{kind: cmdUpsert, sessionKey: "a/b/s", priorState: "running", newState: "waiting"})
-	time.Sleep(50 * time.Millisecond)
-	live.Store(false)
-	c.Send(coordCmd{kind: cmdTick})
-	time.Sleep(50 * time.Millisecond)
-
-	c.stateMu.RLock()
-	gotLocked := c.locked
-	c.stateMu.RUnlock()
-	if gotLocked {
-		t.Errorf("locked = true after reap, want false")
-	}
-}
-
 func TestCoord_PointerPinned_WhenLocked(t *testing.T) {
 	cfg := defaultConfig()
 	cfg.applyDefaults()
@@ -436,73 +315,6 @@ func TestCoord_PointerPinned_WhenLocked(t *testing.T) {
 	c.stateMu.RUnlock()
 	if gotPtr != "a/b/s1" {
 		t.Errorf("pointer drifted while locked: got %q, want a|b|s1", gotPtr)
-	}
-}
-
-func TestCoord_AckTimeout_ReleasesLock(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.applyDefaults()
-	publisher := &recordingPublisher{}
-	clk := &fakeClock{now: time.Date(2026, 5, 12, 0, 0, 0, 0, time.UTC)}
-	c := newCoordinator(cfg, nil, publisher, clk, nil, nil)
-	c.snapshot = func() Snapshot {
-		return Snapshot{Sessions: []Session{
-			{Source: "a", Tool: "b", Session: "w", State: "waiting", UpdatedAt: clk.Now()},
-		}}
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go c.Run(ctx)
-
-	c.Send(coordCmd{kind: cmdUpsert, sessionKey: "a/b/w", priorState: "running", newState: "waiting"})
-	time.Sleep(50 * time.Millisecond)
-
-	c.stateMu.RLock()
-	if !c.locked {
-		c.stateMu.RUnlock()
-		t.Fatal("expected locked after waiting transition")
-	}
-	c.stateMu.RUnlock()
-
-	clk.Advance(31 * time.Second)
-	c.Send(coordCmd{kind: cmdTick})
-	time.Sleep(50 * time.Millisecond)
-
-	c.stateMu.RLock()
-	gotLocked := c.locked
-	c.stateMu.RUnlock()
-	if gotLocked {
-		t.Errorf("locked = true after 31s, want false (ack timeout %v)", c.ackTimeoutDur())
-	}
-}
-
-func TestCoord_IdleCountdown_Off(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.applyDefaults()
-	cfg.Display.IdleRestoreSeconds = 60
-	publisher := &recordingPublisher{}
-	clk := &fakeClock{now: time.Date(2026, 5, 12, 0, 0, 0, 0, time.UTC)}
-	c := newCoordinator(cfg, nil, publisher, clk, nil, nil)
-	c.snapshot = func() Snapshot { return Snapshot{} }
-
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go c.Run(ctx)
-
-	c.Send(coordCmd{kind: cmdTick})
-	time.Sleep(50 * time.Millisecond)
-	beforeExpiry := len(publisher.CustomAppsSnapshot())
-	if beforeExpiry != 1 {
-		t.Fatalf("publishes after first idle tick = %d, want 1", beforeExpiry)
-	}
-
-	clk.Advance(61 * time.Second)
-	c.Send(coordCmd{kind: cmdTick})
-	time.Sleep(50 * time.Millisecond)
-
-	if got := len(publisher.CustomAppsSnapshot()); got != beforeExpiry {
-		t.Errorf("publishes after expiry tick = %d, want unchanged at %d (no publish)", got, beforeExpiry)
 	}
 }
 

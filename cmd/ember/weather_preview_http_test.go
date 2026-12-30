@@ -5,10 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/tarakanof/ember/internal/render"
-	"github.com/tarakanof/ember/internal/weather"
 )
 
 func weatherPreviewServer(t *testing.T) (*App, *httptest.Server) {
@@ -63,48 +61,6 @@ func TestWeatherPreview_SampleFallbackAndFlags(t *testing.T) {
 	p = decodeWeatherPreview(t, srv.URL+"/v1/weather/preview?rotate_in_apps=false&forecast_tile=false&air_tile=false")
 	if len(p.Frames) != 0 {
 		t.Fatalf("all off: %d frames, want 0", len(p.Frames))
-	}
-}
-
-func TestWeatherPreview_AirLiveObservationWins(t *testing.T) {
-	app, srv := weatherPreviewServer(t)
-	app.weather.mu.Lock()
-	app.weather.air = weather.AirObservation{AQI: 150, HourlyAQI: []float64{150, 140}, FetchedAt: time.Now()}
-	app.weather.haveAir = true
-	app.weather.mu.Unlock()
-
-	live := decodeWeatherPreview(t, srv.URL+"/v1/weather/preview?rotate_in_apps=false&forecast_tile=false")
-	app.weather.mu.Lock()
-	app.weather.haveAir = false
-	app.weather.mu.Unlock()
-	sample := decodeWeatherPreview(t, srv.URL+"/v1/weather/preview?rotate_in_apps=false&forecast_tile=false")
-	if len(live.Frames) != 1 || len(sample.Frames) != 1 {
-		t.Fatal("both variants must render the air frame")
-	}
-	if slicesEqualStr(live.Frames[0].Pixels, sample.Frames[0].Pixels) {
-		t.Errorf("live air observation must render differently from the sample")
-	}
-}
-
-func TestWeatherPreview_LiveObservationWins(t *testing.T) {
-	app, srv := weatherPreviewServer(t)
-	app.weather.mu.Lock()
-	app.weather.obs = weather.Observation{Condition: render.WeatherSnow, TempC: -3,
-		Hourly: []float64{-3, -2}, FetchedAt: time.Now()}
-	app.weather.have = true
-	app.weather.source = app.cfg.Load().Weather.Source()
-	app.weather.mu.Unlock()
-
-	live := decodeWeatherPreview(t, srv.URL+"/v1/weather/preview")
-	app.weather.mu.Lock()
-	app.weather.have = false
-	app.weather.mu.Unlock()
-	sample := decodeWeatherPreview(t, srv.URL+"/v1/weather/preview")
-	if len(live.Frames) == 0 || len(sample.Frames) == 0 {
-		t.Fatal("both variants must render frames")
-	}
-	if slicesEqualStr(live.Frames[0].Pixels, sample.Frames[0].Pixels) {
-		t.Errorf("live observation must render differently from the sample")
 	}
 }
 

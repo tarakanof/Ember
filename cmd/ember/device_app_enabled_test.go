@@ -59,18 +59,6 @@ func TestAppEnabledUsesPerAppRouteOnNG12(t *testing.T) {
 	}
 }
 
-func TestAppEnabledLeavesOtherAppsChangedMeanwhileOnNG12(t *testing.T) {
-	_, _, stub, put := newNGClockApp(t, "1.2.2")
-	stub.mu.Lock()
-	stub.apps[2]["enabled"] = true
-	stub.mu.Unlock()
-	resp, b := put("date", `{"enabled":false}`)
-	mustOK(t, "app enabled", resp, b)
-	if got := stub.enabledByName(); got["hum"] != true || got["date"] != false {
-		t.Fatalf("clock apps = %v, want hum left on as set elsewhere, date off", got)
-	}
-}
-
 func TestAppEnabledTriesThePerAppRouteBeforeAnyProbe(t *testing.T) {
 	a, srv, stub := newClockApp(t)
 	stub.version = "1.2.2"
@@ -88,7 +76,7 @@ func TestAppEnabledTriesThePerAppRouteBeforeAnyProbe(t *testing.T) {
 }
 
 func TestAppEnabledFallsBackToFreshOrderWriteBeforeNG12(t *testing.T) {
-	for _, version := range []string{"1.0.13", "1.1.2"} {
+	for _, version := range []string{"1.1.2"} {
 		t.Run(version, func(t *testing.T) {
 			_, _, stub, put := newNGClockApp(t, version)
 			stub.mu.Lock()

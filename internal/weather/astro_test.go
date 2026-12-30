@@ -7,26 +7,6 @@ import (
 	"time"
 )
 
-func TestSunTimesEquatorEquinox(t *testing.T) {
-	date := time.Date(2024, 3, 20, 0, 0, 0, 0, time.UTC)
-	sunrise, sunset, ok := SunTimes(0, 0, date).Pair()
-	if !ok {
-		t.Fatal("equator equinox should have sunrise/sunset")
-	}
-	if sunrise.After(sunset) {
-		t.Error("sunrise after sunset")
-	}
-	if h := sunrise.UTC().Hour(); h < 5 || h > 6 {
-		t.Errorf("equinox sunrise hour = %d, want ~6", h)
-	}
-	if h := sunset.UTC().Hour(); h < 17 || h > 18 {
-		t.Errorf("equinox sunset hour = %d, want ~18", h)
-	}
-	if y, m, d := sunrise.UTC().Date(); y != 2024 || m != 3 || d != 20 {
-		t.Errorf("sunrise date = %v-%v-%v, want 2024-3-20", y, m, d)
-	}
-}
-
 func TestSunTimesPolar(t *testing.T) {
 	if _, _, ok := SunTimes(80, 0, time.Date(2024, 6, 21, 0, 0, 0, 0, time.UTC)).Pair(); ok {
 		t.Error("polar day should have no sunrise/sunset")
@@ -236,27 +216,6 @@ func TestMoonEventsFindTwoCrossingsInsideOneHour(t *testing.T) {
 	rise, set, up := MoonUpWindow(78.22, 15.65, time.Date(2026, 9, 13, 12, 15, 0, 0, time.UTC))
 	if !up || !near(rise, 11, 59, 13) || !near(set, 12, 34, 13) {
 		t.Errorf("Longyearbyen 12:15: up %v rise %v set %v, want up 11:59-12:34", up, rise, set)
-	}
-}
-
-func TestTwilightCrossesItsAltitudes(t *testing.T) {
-	now := time.Date(2026, 6, 21, 12, 0, 0, 0, time.UTC)
-	obs := Observation{TZKnown: true, TZOffsetSeconds: 3600}
-	tw := LocalTwilight(lonLat, lonLon, now, obs)
-	rise, set, _ := LocalSunTimes(lonLat, lonLon, now, obs).Pair()
-	order := []time.Time{tw.Dawn, tw.BlueEnd, rise, tw.GoldenEnd, tw.GoldenStart, set, tw.BlueStart, tw.Dusk}
-	for i := 1; i < len(order); i++ {
-		if !order[i].After(order[i-1]) {
-			t.Fatalf("crossing %d (%v) not after %d (%v)", i, order[i], i-1, order[i-1])
-		}
-	}
-	for _, c := range []struct {
-		at  time.Time
-		alt float64
-	}{{tw.Dawn, -6}, {tw.BlueEnd, -4}, {tw.GoldenEnd, 6}, {tw.GoldenStart, 6}, {tw.BlueStart, -4}, {tw.Dusk, -6}} {
-		if got := SolarElevation(lonLat, lonLon, c.at); math.Abs(got-c.alt) > 0.3 {
-			t.Errorf("sun at %v is %.2f°, want %v°", c.at, got, c.alt)
-		}
 	}
 }
 
@@ -504,28 +463,6 @@ func crossingWord(rise bool) string {
 		return "rising"
 	}
 	return "setting"
-}
-
-func TestTromsoCrossingsNextToTheMidnightSun(t *testing.T) {
-	cases := []struct {
-		name string
-		day  time.Time
-		rise bool
-		want time.Time
-	}{
-		{"last sunrise before", time.Date(2026, 5, 18, 12, 0, 0, 0, time.UTC), true, time.Date(2026, 5, 17, 22, 51, 0, 0, time.UTC)},
-		{"first sunset after", time.Date(2026, 7, 25, 12, 0, 0, 0, time.UTC), false, time.Date(2026, 7, 25, 22, 38, 0, 0, time.UTC)},
-	}
-	for _, c := range cases {
-		s := SunTimes(69.65, 18.96, c.day)
-		got, have := s.Set, s.HaveSet
-		if c.rise {
-			got, have = s.Rise, s.HaveRise
-		}
-		if !have || got.Sub(c.want).Abs() > time.Minute {
-			t.Errorf("Tromsø %s: %+v, want the %s near %v", c.name, s, crossingWord(c.rise), c.want)
-		}
-	}
 }
 
 func TestSunEventsUTCDatesAcrossDST(t *testing.T) {

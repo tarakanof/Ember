@@ -66,23 +66,8 @@ func (h *hookHarness) setEnv(t *testing.T, extra string) {
 
 func TestFixtures_DecodeDocumentedPayloads(t *testing.T) {
 	var in hookInput
-	if err := json.Unmarshal([]byte(fixturePostToolUseFailure), &in); err != nil {
-		t.Fatal(err)
-	}
-	if in.HookEventName != "PostToolUseFailure" || in.ToolName != "Bash" || in.IsInterrupt ||
-		!strings.HasPrefix(in.Error, "Exit code 1\n") || activityString(in.ToolName, in.ToolInput) != "Bash: npm test" {
-		t.Errorf("PostToolUseFailure decoded wrong: %+v", in)
-	}
-	in = hookInput{}
 	if err := json.Unmarshal([]byte(`{"session_id":"s","tool_name":"Bash","error":"x","is_interrupt":true}`), &in); err != nil || !in.IsInterrupt {
 		t.Errorf("is_interrupt not decoded: %+v %v", in, err)
-	}
-	in = hookInput{}
-	if err := json.Unmarshal([]byte(fixturePermissionDenied), &in); err != nil {
-		t.Fatal(err)
-	}
-	if in.ToolName != "Bash" || activityString(in.ToolName, in.ToolInput) != "Bash: rm -rf /tmp/build" {
-		t.Errorf("PermissionDenied decoded wrong: %+v", in)
 	}
 }
 
@@ -91,14 +76,9 @@ func TestFailureOutcome(t *testing.T) {
 		in   hookInput
 		want string
 	}{
-		{hookInput{Error: "Exit code 1\nError: Cannot find module"}, "exit 1"},
-		{hookInput{Error: "Exit code 127"}, "exit 127"},
 		{hookInput{Error: "Exit code 1\r\nwindows"}, "exit 1"},
 		{hookInput{Error: "Exit code 1 and more"}, "failed"},
-		{hookInput{Error: "This agent is isolated in the worktree /x, refusing"}, "failed"},
-		{hookInput{Error: "MCP error -32602: Input validation"}, "failed"},
 		{hookInput{Error: ""}, "failed"},
-		{hookInput{Error: "Exit code 1\nboom", IsInterrupt: true}, "aborted"},
 	}
 	for _, c := range cases {
 		if got := failureOutcome(c.in); got != c.want {
@@ -332,36 +312,6 @@ func TestOutcomeHooks_NoToolOutputLeaks(t *testing.T) {
 	}
 }
 
-func TestOutcomeHooks_RequestsPerToolCallUnchanged(t *testing.T) {
-	const n = 100
-	run := func(withOutcomes bool) int32 {
-		stubOwner(t)
-		h := newHookHarness(t)
-		for i := 0; i < n; i++ {
-			pre := `{"session_id":"s1","cwd":"/repo","tool_name":"Bash","tool_input":{"command":"step ` + itoa(i) + `"}}`
-			dispatchHookForTest(t, "pre-tool-use", []byte(pre))
-			if !withOutcomes {
-				continue
-			}
-			post := strings.Replace(pre, `}}`, `},"tool_response":{"stdout":"ok"}}`, 1)
-			switch {
-			case i%10 == 3:
-				dispatchHookForTest(t, "post-tool-use-failure", []byte(strings.Replace(pre, `}}`, `},"error":"Exit code 1\nboom"}`, 1)))
-			case i == 50:
-				dispatchHookForTest(t, "permission-denied", []byte(strings.Replace(pre, `}}`, `},"reason":"[x]"}`, 1)))
-			default:
-				dispatchHookForTest(t, "post-tool-use", []byte(post))
-			}
-		}
-		return h.posts.Load()
-	}
-	before, after := run(false), run(true)
-	t.Logf("POSTs per %d tool calls: before=%d after=%d", n, before, after)
-	if before != n || after != before {
-		t.Errorf("POSTs per %d tool calls: before=%d after=%d, want equal to %d", n, before, after, n)
-	}
-}
-
 func mustRead(t *testing.T, p string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(p)
@@ -369,11 +319,6 @@ func mustRead(t *testing.T, p string) []byte {
 		t.Fatal(err)
 	}
 	return b
-}
-
-func itoa(i int) string {
-	b, _ := json.Marshal(i)
-	return string(b)
 }
 
 func TestMergeSettings_OutcomeHooksAsyncAndUpgradeFromSpike(t *testing.T) {

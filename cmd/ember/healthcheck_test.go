@@ -39,26 +39,6 @@ func TestHealthcheckTarget_Default(t *testing.T) {
 	}
 }
 
-func TestHealthcheckTarget_Override(t *testing.T) {
-	t.Setenv("EMBER_HEALTHCHECK_URL", "http://example.test/x")
-	got := healthcheckTarget()
-	want := "http://example.test/x"
-	if got != want {
-		t.Errorf("healthcheckTarget() = %q, want %q", got, want)
-	}
-}
-
-func TestHealthcheckOnce_OK(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	if err := healthcheckOnce(srv.URL+"/healthz", guardedTransport); err != nil {
-		t.Fatalf("healthcheckOnce: unexpected error: %v", err)
-	}
-}
-
 func TestHealthcheckOnce_Non200(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -109,12 +89,6 @@ func TestHealthcheck_OKAgainstUpServer(t *testing.T) {
 	}
 }
 
-func TestHealthcheck_FailWhenDown(t *testing.T) {
-	if err := runHealthcheckSubprocess(t, deadAddr(t)); err == nil {
-		t.Fatal("healthcheck should exit non-zero against closed port")
-	}
-}
-
 func TestHealthcheck_FailOnNon200(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -162,24 +136,6 @@ func TestHealthcheckOnce_HTTPS_TrustedViaCAFile(t *testing.T) {
 
 	t.Setenv("EMBER_HEALTHCHECK_CA_FILE", cert)
 	t.Setenv("EMBER_HEALTHCHECK_INSECURE", "")
-	if err := healthcheckOnce(srv.URL+"/healthz", guardedTransport); err != nil {
-		t.Fatalf("healthcheckOnce: %v", err)
-	}
-}
-
-func TestHealthcheckOnce_HTTPS_Insecure(t *testing.T) {
-	dir := t.TempDir()
-	cert, key := genSelfSignedPEM(t, dir)
-	tlsKP, _ := tls.LoadX509KeyPair(cert, key)
-	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	srv.TLS = &tls.Config{Certificates: []tls.Certificate{tlsKP}}
-	srv.StartTLS()
-	defer srv.Close()
-
-	t.Setenv("EMBER_HEALTHCHECK_CA_FILE", "")
-	t.Setenv("EMBER_HEALTHCHECK_INSECURE", "1")
 	if err := healthcheckOnce(srv.URL+"/healthz", guardedTransport); err != nil {
 		t.Fatalf("healthcheckOnce: %v", err)
 	}

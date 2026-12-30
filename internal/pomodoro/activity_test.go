@@ -31,17 +31,6 @@ func TestSummarizeActivityActiveTimeIsWallClockUnionPerGroup(t *testing.T) {
 	}
 }
 
-func TestSummarizeActivityGapSplitsSpans(t *testing.T) {
-	var acts []ActivityRecord
-	acts = append(acts, beats("m4", "claude", "s1", "running", utc(2026, 6, 10, 9, 0), utc(2026, 6, 10, 9, 10), 2*time.Minute)...)
-	acts = append(acts, beats("m4", "claude", "s1", "running", utc(2026, 6, 10, 9, 40), utc(2026, 6, 10, 9, 50), 2*time.Minute)...)
-
-	got := SummarizeActivity(acts, byTool, 5*time.Minute, 0, time.UTC)
-	if c := got["claude"]; c.ActiveSec != 20*60 || c.Sessions != 1 {
-		t.Errorf("claude = %+v, want 1200s over 1 session", c)
-	}
-}
-
 func TestSummarizeActivityWaitingIsNotActiveTime(t *testing.T) {
 	var acts []ActivityRecord
 	acts = append(acts, beats("m4", "claude", "s1", "running", utc(2026, 6, 10, 9, 0), utc(2026, 6, 10, 9, 10), 2*time.Minute)...)

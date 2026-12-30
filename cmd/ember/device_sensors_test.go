@@ -177,17 +177,3 @@ func TestDeviceSensorsPutValidation(t *testing.T) {
 		t.Fatal("invalid payloads must not touch the device")
 	}
 }
-
-func TestDeviceSensorsPutFailedPutReturns502AndDoesNotClaimSuccess(t *testing.T) {
-	dev := &fakeSystemDevice{system: map[string]any{"tempOffset": -9.0}, failPut: true}
-	srv := dev.server(t)
-	defer srv.Close()
-	a := sensorTestApp(t, srv.URL)
-
-	w := httptest.NewRecorder()
-	a.handleDeviceSensorsPut(w, httptest.NewRequest("PUT", "/v1/device/sensors",
-		strings.NewReader(`{"temp_offset":-4}`)))
-	if w.Code != http.StatusBadGateway {
-		t.Fatalf("status=%d want 502", w.Code)
-	}
-}

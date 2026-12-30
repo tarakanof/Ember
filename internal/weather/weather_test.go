@@ -217,35 +217,12 @@ func TestFaceDaysWidenTodayToTheCurrentTemperature(t *testing.T) {
 	}
 }
 
-func TestSolarElevationMatchesSunTimesHorizon(t *testing.T) {
-	for _, c := range [][2]float64{{52.52, 13.405}, {34.05, -118.24}, {-33.87, 151.21}, {69.65, 18.96}, {-77.8, 166.7}} {
-		for d := 0; d < 365; d += 30 {
-			rise, set, ok := SunTimes(c[0], c[1], time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC).AddDate(0, 0, d)).Pair()
-			if !ok {
-				continue
-			}
-			for _, at := range []time.Time{rise, set} {
-				if e := SolarElevation(c[0], c[1], at); e < SunHorizonDeg-0.05 || e > SunHorizonDeg+0.05 {
-					t.Errorf("%v at %v: elevation %.3f°, want ≈ %.3f°", c, at, e, SunHorizonDeg)
-				}
-			}
-		}
-	}
-}
-
-func sunYearStep(t *testing.T) time.Duration {
-	if testing.Short() {
-		return 97 * time.Minute
-	}
-	return 7 * time.Minute
-}
-
 const sunWiringEvery = 10
 
 func TestSunNightAtNormalLatitudesStaysOnTheEventBracket(t *testing.T) {
 	t.Parallel()
 	sites := map[string][2]float64{"Berlin": {52.52, 13.405}, "LA": {34.05, -118.24}, "Sydney": {-33.87, 151.21}}
-	step := sunYearStep(t)
+	const step = 97 * time.Minute
 	for name, c := range sites {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

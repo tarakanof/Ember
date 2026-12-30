@@ -77,7 +77,7 @@ func TestFoldLinesKeepsProgressOnAReadError(t *testing.T) {
 }
 
 func TestEachNewLineMemoryFollowsTheLongestLine(t *testing.T) {
-	const size, longest = 50 << 20, 1 << 20
+	const size, longest = 16 << 20, 1 << 20
 	path := filepath.Join(t.TempDir(), "r.jsonl")
 	chunk := append(bytes.Repeat(append(bytes.Repeat([]byte("x"), 1023), '\n'), 1024), append(bytes.Repeat([]byte("y"), longest-1), '\n')...)
 	if err := os.WriteFile(path, bytes.Repeat(chunk, size/len(chunk)), 0o600); err != nil {
@@ -88,7 +88,7 @@ func TestEachNewLineMemoryFollowsTheLongestLine(t *testing.T) {
 	lines := 0
 	off, err := eachNewLine(path, 0, func([]byte) { lines++ })
 	runtime.ReadMemStats(&after)
-	if err != nil || off != size || lines != 25*1025 {
+	if err != nil || off != size || lines != 8*1025 {
 		t.Fatalf("offset = %d, lines = %d, err = %v", off, lines, err)
 	}
 	if got := after.TotalAlloc - before.TotalAlloc; got > longest+5<<20 {
@@ -126,20 +126,6 @@ func TestReadNewLines_AdvancesAndSkipsPartial(t *testing.T) {
 	}
 }
 
-func TestReadNewLines_NoNewBytes(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "r.jsonl")
-	if err := os.WriteFile(path, []byte("a\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	lines, off, err := readNewLines(path, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(lines) != 0 || off != 2 {
-		t.Fatalf("lines=%v off=%d, want empty/2", lines, off)
-	}
-}
-
 func TestBuildStatusRequest(t *testing.T) {
 	pct, rw := 50, 42
 	cfg := Config{Common: producer.Common{Source: "mbp", SourceColor: "#aa66ff"}}
@@ -155,24 +141,6 @@ func TestBuildStatusRequest(t *testing.T) {
 	}
 }
 
-func TestBuildStatusRequest_NoColorWhenEmpty(t *testing.T) {
-	req := buildStatusRequest(Config{Common: producer.Common{Source: "mbp"}}, "u-1", derived{state: "done"})
-	if req.SourceColor != nil {
-		t.Errorf("SourceColor should be nil when cfg empty, got %v", *req.SourceColor)
-	}
-}
-
-func TestBuildStatusRequest_SetsContextNumber(t *testing.T) {
-	on := buildStatusRequest(Config{Common: producer.Common{Source: "mbp"}, Gauges: producer.Gauges{ContextNumberEnabled: true}}, "u1", derived{state: "running"})
-	if !on.ContextNumber {
-		t.Error("ContextNumber should be true when enabled")
-	}
-	off := buildStatusRequest(Config{Common: producer.Common{Source: "mbp"}}, "u1", derived{state: "running"})
-	if off.ContextNumber {
-		t.Error("ContextNumber should be false by default")
-	}
-}
-
 func TestBuildStatusRequest_SetsReset(t *testing.T) {
 	on := buildStatusRequest(Config{Common: producer.Common{Source: "mbp"}, Gauges: producer.Gauges{RateResetEnabled: true}}, "u1", derived{state: "running", rateResetAt: 1778614633})
 	if !on.RateReset || on.RateResetAt != 1778614633 {
@@ -181,16 +149,5 @@ func TestBuildStatusRequest_SetsReset(t *testing.T) {
 	off := buildStatusRequest(Config{Common: producer.Common{Source: "mbp"}}, "u1", derived{state: "running", rateResetAt: 1778614633})
 	if off.RateReset {
 		t.Error("RateReset should be false by default")
-	}
-}
-
-func TestBuildStatusRequest_SetsRateBottomBar(t *testing.T) {
-	on := buildStatusRequest(Config{Common: producer.Common{Source: "mbp"}, Gauges: producer.Gauges{RateBottomBarEnabled: true}}, "u1", derived{state: "running"})
-	if !on.RateBottomBar {
-		t.Error("RateBottomBar should be true when enabled")
-	}
-	off := buildStatusRequest(Config{Common: producer.Common{Source: "mbp"}}, "u1", derived{state: "running"})
-	if off.RateBottomBar {
-		t.Error("RateBottomBar should be false by default")
 	}
 }

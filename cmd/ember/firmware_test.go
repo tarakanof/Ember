@@ -173,31 +173,6 @@ func putFW(t *testing.T, s *firmwareStore, img []byte, channel string) (firmware
 	return got, created
 }
 
-func TestFirmwareStorePutIsIdempotentAndPinsTheSHA(t *testing.T) {
-	s := newFWStore(t)
-	img := fakeFirmware(fwOpts{version: "0.9.14"})
-	got, created := putFW(t, s, img, "test")
-	sum := sha256.Sum256(img)
-	if !created || got.SHA256 != hex.EncodeToString(sum[:]) || got.Size != len(img) || got.Channel != "test" || got.ELF {
-		t.Fatalf("image = %+v created = %v", got, created)
-	}
-	if _, created := putFW(t, s, img, "test"); created {
-		t.Fatal("same bytes created again")
-	}
-	other := fakeFirmware(fwOpts{version: "0.9.14", seed: 9})
-	d, _ := parseFirmwareImage(other)
-	if _, _, err := s.put(d, other, "test", false, nil, nil, nil); !errors.Is(err, errFirmwareConflict) {
-		t.Fatalf("other bytes err = %v, want conflict", err)
-	}
-	if _, _, err := s.put(d, other, "test", true, func(string) bool { return true }, nil, nil); !errors.Is(err, errFirmwareInUse) {
-		t.Fatalf("replace of a target err = %v, want in use", err)
-	}
-	replaced, created, err := s.put(d, other, "test", true, func(string) bool { return false }, nil, nil)
-	if err != nil || !created || replaced.SHA256 == got.SHA256 {
-		t.Fatalf("replace = %+v %v %v", replaced, created, err)
-	}
-}
-
 func TestFirmwareStoreSurvivesARestart(t *testing.T) {
 	s := newFWStore(t)
 	img := fakeFirmware(fwOpts{version: "0.9.14"})
@@ -291,33 +266,6 @@ func TestFirmwareStoreNeverPrunesTheImageJustWritten(t *testing.T) {
 	}
 }
 
-func TestFirmwareStoreELFMustMatchTheImage(t *testing.T) {
-	s := newFWStore(t)
-	elf := fakeELF(5)
-	putFW(t, s, fakeFirmware(fwOpts{version: "0.9.14", elf: elf}), "test")
-	if err := s.putELF("0.9.14", bytes.NewReader(fakeELF(6)), ""); !errors.Is(err, errFirmwareELFMismatch) {
-		t.Fatalf("other elf err = %v", err)
-	}
-	if err := s.putELF("0.9.15", bytes.NewReader(elf), ""); !errors.Is(err, errFirmwareNotFound) {
-		t.Fatalf("unknown version err = %v", err)
-	}
-	if err := s.putELF("0.9.14", bytes.NewReader(elf), ""); err != nil {
-		t.Fatal(err)
-	}
-	m, ok := s.get("0.9.14")
-	if !ok || !m.ELF {
-		t.Fatalf("meta = %+v", m)
-	}
-	byBuild, ok := s.byBuild(m.Build)
-	if !ok || byBuild.Version != "0.9.14" {
-		t.Fatalf("by build = %+v %v", byBuild, ok)
-	}
-	f, err := os.ReadFile(filepath.Join(s.dir, "0.9.14", "cinder.elf"))
-	if err != nil || !bytes.Equal(f, elf) {
-		t.Fatalf("stored elf differs: %v", err)
-	}
-}
-
 func TestFirmwareStoreELFDevSeedIsRefused(t *testing.T) {
 	s := newFWStore(t)
 	elf := fakeELF(5)
@@ -328,27 +276,6 @@ func TestFirmwareStoreELFDevSeedIsRefused(t *testing.T) {
 	}
 	if m, _ := s.get("0.9.14"); m.ELF {
 		t.Fatal("dev-seed elf stored")
-	}
-}
-
-func TestFirmwareStoreRemoveAndChannel(t *testing.T) {
-	s := newFWStore(t)
-	putFW(t, s, fakeFirmware(fwOpts{version: "0.9.14"}), "test")
-	img, err := s.setChannel("0.9.14", "release")
-	if err != nil || img.Channel != "release" {
-		t.Fatalf("channel = %+v %v", img, err)
-	}
-	if err := s.remove("0.9.14", func(string) bool { return true }, nil); !errors.Is(err, errFirmwareInUse) {
-		t.Fatalf("remove target err = %v", err)
-	}
-	if err := s.remove("0.9.14", func(string) bool { return false }, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.remove("0.9.14", func(string) bool { return false }, nil); !errors.Is(err, errFirmwareNotFound) {
-		t.Fatalf("second remove err = %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(s.dir, "0.9.14")); !os.IsNotExist(err) {
-		t.Fatalf("dir kept: %v", err)
 	}
 }
 

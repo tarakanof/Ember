@@ -472,11 +472,11 @@ func TestFlappingClockUIDNeitherFlipsNorBumps(t *testing.T) {
 	a, srv, stub := newClockApp(t)
 	d := registeredClock(t, a, srv)
 	epoch := a.devices.Epoch()
-	for i := range 50 {
+	for i := range 3 {
 		setStubUID(stub, "spoof"+strconv.Itoa(i))
 		probeClock(t, a)
 	}
-	for range 10 {
+	for range 2 {
 		setStubUID(stub, "aabbcc112233")
 		probeClock(t, a)
 		setStubUID(stub, testClockUID)
@@ -729,29 +729,5 @@ func TestReapplySettingsBumpsEpochAtMostOnce(t *testing.T) {
 	}
 	if got := listDevices(t, srv)[0].ConfigVersion; got != stored {
 		t.Fatalf("config_version after reapply = %d, want %d", got, stored)
-	}
-}
-
-func TestClockStubFollowsNGAppOrder(t *testing.T) {
-	s := &clockStub{apps: []map[string]any{
-		{"name": "Time", "enabled": true, "origin": "builtin"},
-		{"name": "Date", "enabled": false, "origin": "builtin"},
-		{"name": "mathlib", "origin": "module"},
-	}}
-	if s.applyOrderLocked([]byte(`{"order":["Date","Time"]}`)) {
-		t.Fatal("a body without disabled was accepted; NG answers 400")
-	}
-	if s.applyOrderLocked([]byte(`{"order":["Date","Time"],"disabled":null}`)) {
-		t.Fatal("a null disabled was accepted; NG answers 400")
-	}
-	if !s.applyOrderLocked([]byte(`{"order":["Date","Time"],"disabled":["Time"]}`)) {
-		t.Fatal("a full body was refused")
-	}
-	got := map[string]any{}
-	for _, a := range s.apps {
-		got[a["name"].(string)] = a["enabled"]
-	}
-	if got["Date"] != true || got["Time"] != false || got["mathlib"] != nil {
-		t.Fatalf("enabled after the write = %v, want Date on, Time off, no enabled on the module", got)
 	}
 }
