@@ -81,13 +81,15 @@ public enum BotRenderer {
             ctx.clip()
         }
 
-        if style.shadow && !style.cachesShadows {
+        let settled = [pose.triangle, cut.badge, cut.print].allSatisfy { $0 == 0 || $0 == 1 }
+        let cachedShadow = style.shadow && style.cachesShadows && settled
+        if style.shadow && !cachedShadow {
             ctx.setShadow(offset: CGSize(width: 0, height: -0.04 * r), blur: 0.1 * r,
                           color: CGColor(gray: 0, alpha: 0.22))
         }
         ctx.translateBy(x: rect.midX, y: rect.midY - (style.plate == nil ? 0.12 * r : 0))
         ctx.scaleBy(x: r, y: r)
-        if style.shadow && style.cachesShadows {
+        if cachedShadow {
             let key = ShadowKey(radius: pixelRadius, triangle: pose.triangle, cut: cut)
             if let image = shadows.image(for: key, make: { shadowImage(key) }) {
                 let side = Double(image.width) / pixelRadius

@@ -317,20 +317,25 @@ and the body's) were about 95 % of a Dock frame (#904). With
 `BotStyle.cachesShadows`, which only `BotDockView` sets, `BotRenderer` keeps
 one plate image per pixel size and one body-shadow image per pixel size,
 `triangle` and badge cut-outs, places the shadow with the pose's offset and
-scale, and draws it without interpolation. CPU per frame, both renderers in
-one `-O` binary, 500 frames into an sRGB bitmap (2026-12-30, Apple silicon):
+scale, and draws it without interpolation. While the silhouette is changing
+(`triangle` or a badge cut-out between 0 and 1) the body shadow is drawn live:
+a new image per frame cost more than the blur it saved. CPU per frame, both
+renderers in one `-O` binary, 500 frames into an sRGB bitmap (2026-12-30,
+Apple silicon):
 
 | Frame | Live shadows | Cached |
 |---|---|---|
-| Dock 256 px | 0.82 to 0.85 ms | 0.17 ms |
-| Dock, badge up | 0.83 to 0.85 ms | 0.18 to 0.19 ms |
-| Dock, mid morph (a cache miss each frame) | 0.82 to 0.84 ms | 1.05 to 1.07 ms |
+| Dock 256 px | 0.73 to 0.88 ms | 0.16 to 0.17 ms |
+| Dock, badge up | 0.76 to 0.85 ms | 0.17 to 0.18 ms |
+| Dock, mid morph (live body shadow) | 0.75 to 0.86 ms | 0.46 to 0.53 ms |
 | No plate, no shadow | 0.042 ms | 0.043 ms |
 
 The real tile context is 16-bit Display P3, where drawing costs more: a
-steady frame went from 0.86 to 0.43 ms, against 0.33 ms with no plate and no
-shadow at all. The largest difference from live shadows there is 5 of 255
-(10 in a 128 px bitmap, mid hop or squash).
+steady frame went from 0.76 to 0.31 ms and a morph frame from 0.77 to
+0.60 ms. A frame there with no plate and no shadow cost about 0.33 ms in a
+more loaded run, where the steady frame read 0.43 ms. The largest difference
+from live shadows there is 5 of 255 (10 in a 128 px bitmap, mid hop or
+squash).
 
 Shadow offset and blur ignore the CTM. In the Dock tile view one shadow unit
 is one CTM unit (2 px on Retina), which the cache relies on to size its

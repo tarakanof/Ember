@@ -23,13 +23,17 @@ private let poses: [(name: String, pose: BotPose)] = [
     ("sparkle", pose { $0.sparkle = 0.5; $0.fill = 1; $0.eyes = .happy }),
 ]
 
-private func image(_ pose: BotPose, size: Int, cached: Bool) -> CGImage {
+private let transitional: Set<String> = ["morph"]
+
+private func image(_ pose: BotPose, size: Int, cached: Bool, scale: Double = 1) -> CGImage {
     let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!,
                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     var style = BotStyle.dock(badge: pose.badge > 0 ? amber : nil)
     style.cachesShadows = cached
-    BotRenderer.draw(pose, in: ctx, rect: CGRect(x: 0, y: 0, width: size, height: size), style: style)
+    ctx.scaleBy(x: scale, y: scale)
+    let side = Double(size) / scale
+    BotRenderer.draw(pose, in: ctx, rect: CGRect(x: 0, y: 0, width: side, height: side), style: style)
     return ctx.makeImage()!
 }
 
@@ -43,6 +47,20 @@ func cachedShadowsLookLikeLiveShadows(size: Int, bound: Int) {
         let old = image(p, size: size, cached: false), new = image(p, size: size, cached: true)
         let diff = largestDifference(old, new)
         #expect(diff <= bound, "\(name) at \(size) px differs by \(diff)")
+    }
+}
+
+@Test func cachedShadowsAreSizedInDevicePixels() {
+    for (name, p) in poses where !transitional.contains(name) {
+        let once = image(p, size: 256, cached: true), retina = image(p, size: 256, cached: true, scale: 2)
+        #expect(sameImage(once, retina), "\(name)")
+    }
+}
+
+@Test func changingSilhouettesKeepTheLiveBodyShadow() {
+    for (name, p) in poses where transitional.contains(name) {
+        let diff = largestDifference(image(p, size: 256, cached: false), image(p, size: 256, cached: true))
+        #expect(diff <= 2, "\(name) differs by \(diff)")
     }
 }
 
