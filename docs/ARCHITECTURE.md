@@ -4148,8 +4148,11 @@ Knob status previews its configured home page, which can differ from what is
 on the device. Apps and Device settings each reveal a floating strip of
 labeled page glyphs below the window toolbar. Each strip uses the device’s
 supported pages and keeps the selected page highlighted.
-The strip's axis is 06:00–04:00 (hours
-6…28, wall-clock, DST-safe); days and weeks, never streaks. Debug-only
+The Work hours strip uses a 06:00–04:00 wall-clock axis (hours 6…28, DST-safe).
+
+[Today with sample data](img/dashboard-today.png) shows the shared sidebar and
+the seven-column sessions table. The table reuses AppKit cells to avoid a
+separate SwiftUI hosting view per cell (#923). Debug-only
 `EMBER_DASHBOARD_SNAPSHOTS=<dir>` renders the dashboard pages from fixtures through
 an off-screen window (build with a scratch bundle id). Device hardware health is not
 here: it lives in Settings › Devices › {Clock, Knob} › Hardware (see
