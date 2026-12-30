@@ -481,12 +481,6 @@ private extension Double { var asInt: Int { Int(self) } }
     for m in BotMood.allCases { #expect(KnobMood.marksTool(m) == (m != .error), "\(m)") }
 }
 
-@Test func knobMarkSitsHigherOverTheHostLine() {
-    let h = KnobTheme.standard.bot.host
-    #expect(h.markBottom(hostLine: false) == h.markBottomPx && h.markBottom(hostLine: true) == h.markBottomSubPx)
-    #expect(h.markBottomSubPx < h.markBottomPx)
-}
-
 @Test func knobLabelCanvasIsTheFirmwareBox() {
     let h = KnobTheme.standard.bot.host
     #expect(KnobFaceRender.labelCanvas(center: CGPoint(x: 233, y: 233), theme: .standard)

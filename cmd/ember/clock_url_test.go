@@ -333,6 +333,7 @@ var clockURLBaselineFuncs = map[string][]string{
 }
 
 func TestHTTPBaseURLOnlyReadAsBaseline(t *testing.T) {
+	t.Parallel()
 	fset, files, info := typeCheckPackage(t)
 	for _, f := range files {
 		name := filepath.Base(fset.Position(f.Pos()).Filename)

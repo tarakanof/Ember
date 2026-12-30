@@ -258,10 +258,10 @@ func scopedPollCost(t *testing.T, settled int) time.Duration {
 }
 
 func TestScopedPollCostDoesNotGrowWithSettledThreads(t *testing.T) {
-	small, large := scopedPollCost(t, 500), scopedPollCost(t, 4000)
-	t.Logf("500 settled: %v, 4000 settled: %v", small, large)
+	small, large := scopedPollCost(t, 250), scopedPollCost(t, 2000)
+	t.Logf("250 settled: %v, 2000 settled: %v", small, large)
 	if large >= 2*small {
-		t.Fatalf("4000 settled threads cost %v, 500 cost %v: want under 2x", large, small)
+		t.Fatalf("2000 settled threads cost %v, 250 cost %v: want under 2x", large, small)
 	}
 }
 

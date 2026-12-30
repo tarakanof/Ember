@@ -41,14 +41,6 @@ private func decodeFixture(_ name: String) throws -> ClockConfig {
     #expect(c.rotation == ClockConfig.Rotation(order: ["date", "time"], disabled: ["hum"]))
 }
 
-@Test func facadeFixtureRoundTripsThroughEncoding() throws {
-    for name in ["config_default", "config_custom"] {
-        let c = try decodeFixture(name)
-        let again = try JSONDecoder().decode(ClockConfig.self, from: JSONEncoder().encode(c))
-        #expect(again == c)
-    }
-}
-
 @Test func facadeNullRotationDecodes() throws {
     var obj = try #require(try JSONSerialization.jsonObject(with: fixture("config_default")) as? [String: Any])
     obj["rotation"] = NSNull()
@@ -61,11 +53,6 @@ private func decodeFixture(_ name: String) throws -> ClockConfig {
     var new = old
     new.apps.weather.popups.sun = false
     #expect(new.patch(from: old) == ["apps": .object(["weather": .object(["popups": .object(["sun": .bool(false)])])])])
-}
-
-@Test func facadePatchOfAnUnchangedConfigIsEmpty() throws {
-    let c = try decodeFixture("config_custom")
-    #expect(c.patch(from: c).isEmpty)
 }
 
 @Test func facadePatchSendsArraysMapsAndRotationWhole() throws {
@@ -81,13 +68,6 @@ private func decodeFixture(_ name: String) throws -> ClockConfig {
         ]),
         "rotation": .object(["order": .array([.string("time"), .string("date")]), "disabled": .array([.string("hum")])]),
     ])
-}
-
-@Test func facadePatchCanDropAnIconOverride() throws {
-    let old = try decodeFixture("config_custom")
-    var new = old
-    new.apps.weather.iconIds = [:]
-    #expect(new.patch(from: old) == ["apps": .object(["weather": .object(["icon_ids": .object([:])])])])
 }
 
 @Test func weatherSliceMapsOntoTheOldConfig() throws {
@@ -951,28 +931,4 @@ private func checkFieldDiff<S: ClockAppSlice>(_ base: S, other: S, blank: S.Sour
         FieldRow("tileLeadMinutes", \.tileLeadMinutes, 30),
         FieldRow("popupLeadMinutes", \.popupLeadMinutes, 5),
     ])
-}
-
-@Test func iconOverridesAreWrittenAsAWholeValue() {
-    let before = ClockConfig.Weather(iconIds: ["clear": "1", "rain": "2"])
-    var sent = before
-    sent.iconIds = ["clear": "1"]
-    var source = WeatherConfig(iconIds: ["clear": "1", "rain": "2", "snow": "3"])
-    sent.apply(to: &source, changedFrom: before)
-    #expect(source.iconIds == ["clear": "1"])
-}
-
-@Test func aFieldChangedAndChangedBackIsNotWritten() {
-    let before = ClockConfig.Weather(iconIds: ["clear": "1"])
-    var sent = before
-    sent.popups.sun = false
-    sent.iconIds = [:]
-    sent.air = false
-    sent.popups.sun = true
-    sent.iconIds = ["clear": "1"]
-    var source = WeatherConfig(sunPopups: false, iconIds: ["rain": "2"], airTile: true)
-    sent.apply(to: &source, changedFrom: before)
-    #expect(source.sunPopups == false)
-    #expect(source.iconIds == ["rain": "2"])
-    #expect(source.airTile == false)
 }

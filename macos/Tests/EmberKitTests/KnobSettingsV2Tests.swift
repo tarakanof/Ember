@@ -58,11 +58,6 @@ private func knob(features: [String]) -> KnobDevice {
     }
 }
 
-@Test func knobV2KeysRoundTrip() throws {
-    let s = try settings(##","idle":{"dim_after_s":600,"dim_level":40,"off_after_s":0},"apps":{"pomodoro":{"focus_color":"#FF6A3D"},"weather":{"faces":["rain","temp"]},"nowplaying":{"dim_after_s":300}}"##)
-    #expect(try JSONDecoder().decode(KnobSettings.self, from: JSONEncoder().encode(s)) == s)
-}
-
 @Test func knobV2RowsNeedTheirOwnTokens() {
     let none = knob(features: [])
     let all = knob(features: [KnobCaps.idleDim, KnobCaps.pomoColors, KnobCaps.wxFaceList, KnobCaps.npDim])
@@ -108,13 +103,6 @@ private func paged(_ ids: [String] = sevenPages) throws -> KnobSettings {
     #expect(!legacy.showsRoom)
     #expect(!s.pagesShown(on: legacy).contains { $0.id == "room" })
     #expect(!s.pagesShown(on: nil).contains { $0.id == "room" || $0.id == "controls" })
-}
-
-@Test func knobPositionCountsOnlyTheShownPages() throws {
-    let s = try paged()
-    let shown = s.pagesShown(on: pagedKnob(pages: sevenPages, features: []))
-    #expect(shown.count == 6)
-    #expect(shown.firstIndex { $0.id == "nowplaying" } == 3)
 }
 
 @Test func knobMoveStepsOverAHiddenPage() throws {

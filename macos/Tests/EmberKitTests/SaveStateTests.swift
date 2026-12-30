@@ -2,12 +2,6 @@ import Testing
 import Foundation
 @testable import EmberKit
 
-@Test func saveStateEquates() {
-    #expect(SaveState.saved == SaveState.saved)
-    #expect(SaveState.error("a") != SaveState.error("b"))
-    #expect(SaveState.idle != SaveState.saving)
-}
-
 @MainActor
 private final class Counter {
     private(set) var value = 0

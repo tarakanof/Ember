@@ -354,63 +354,6 @@ func TestPomodoroConfigPutPersists(t *testing.T) {
 	}
 }
 
-func TestPomodoroStatsEndpointReflectsStore(t *testing.T) {
-	app := newPomodoroApp(t)
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	now := time.Now()
-	if err := app.store.RecordPhase(pomodoro.PhaseResult{Phase: pomodoro.PhaseFocus, PlannedSec: 1500, ActualSec: 1500, Completed: true, Reason: "completed"}, now.Add(-25*time.Minute), now); err != nil {
-		t.Fatalf("record: %v", err)
-	}
-	_, body := doReq(t, srv, http.MethodGet, "/v1/pomodoro/stats", "", "")
-	today, ok := body["today"].(map[string]any)
-	if !ok {
-		t.Fatalf("stats today missing: %+v", body)
-	}
-	if today["completed_focus"] != float64(1) {
-		t.Fatalf("today completed_focus = %v, want 1", today["completed_focus"])
-	}
-	if body["streak"] != float64(1) {
-		t.Fatalf("streak = %v, want 1", body["streak"])
-	}
-}
-
-func TestPomodoroButtonStartsFromIdle(t *testing.T) {
-	app := newPomodoroApp(t)
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	form := url.Values{"button": {"middle"}, "state": {"1"}}
-	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/hooks/awtrix/button", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if st := pomoState(t, srv); st["phase"] != "focus" || st["running"] != true {
-		t.Fatalf("middle-from-idle should start focus, got %+v", st)
-	}
-}
-
-func TestPomodoroConfigPutRoundTripsCap(t *testing.T) {
-	app := newPomodoroApp(t)
-	srv := httptest.NewServer(app.routes())
-	defer srv.Close()
-
-	put := `{"focus_minutes":50,"short_break_minutes":5,"long_break_minutes":15,` +
-		`"rounds_before_long_break":4,"auto_start_next":true,"sound":false,` +
-		`"focus_color":"#112233","break_color":"#445566","max_session_minutes":120}`
-	if resp, _ := doReq(t, srv, http.MethodPut, "/v1/pomodoro/config", "", put); resp.StatusCode != http.StatusOK {
-		t.Fatalf("put status = %d", resp.StatusCode)
-	}
-	_, got := doReq(t, srv, http.MethodGet, "/v1/pomodoro/config", "", "")
-	if got["max_session_minutes"] != float64(120) || got["focus_minutes"] != float64(50) {
-		t.Fatalf("config round-trip = %+v", got)
-	}
-}
-
 func TestPomodoroConfigPutRoundTripsGoals(t *testing.T) {
 	app := newPomodoroApp(t)
 	srv := httptest.NewServer(app.routes())

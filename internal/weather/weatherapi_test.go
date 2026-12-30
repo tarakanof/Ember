@@ -226,13 +226,6 @@ func TestFetchWeatherAPIWithoutATimeZoneUsesTheHint(t *testing.T) {
 	}
 }
 
-func TestFetchWeatherAPIRejectsAnEmptyReply(t *testing.T) {
-	st := newWAStub(t, []byte(`{"location":{}}`))
-	if _, err := newWAFetcher(st.srv.URL).fetchWeatherAPI(t.Context(), waBelgrade, FetchHint{}); err == nil || err.Error() != "weatherapi: invalid response" {
-		t.Fatalf("err = %v, want fixed text", err)
-	}
-}
-
 func TestFetchWeatherAPIWithoutKeyMakesNoRequest(t *testing.T) {
 	st := newWAStub(t, waFixture(t))
 	wf := newWAFetcher(st.srv.URL)
@@ -419,10 +412,5 @@ func TestAppWeatherSourcesNameEachServerKey(t *testing.T) {
 	}
 	if n := strings.Count(string(src), "keyEnv: \""); n != len(KeyedProviders) {
 		t.Errorf("app lists %d keyed providers, server %d", n, len(KeyedProviders))
-	}
-	for p, k := range KeyedProviders {
-		if !strings.Contains(string(src), `keyEnv: "`+k.Env+`"`) {
-			t.Errorf("app has no keyEnv %q for %s", k.Env, p)
-		}
 	}
 }

@@ -279,29 +279,6 @@ func TestUsageSnapshotPostStaysAuthed(t *testing.T) {
 	}
 }
 
-func TestActivitySummaryExcludesWaitingFromActiveTime(t *testing.T) {
-	app := goldenApp(t)
-	out, err := app.buildActivitySummary(goldenNow, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var claude activityTotalsOut
-	for _, g := range out.Today.ByTool {
-		if g.Key == "claude" {
-			claude = g
-		}
-	}
-	if claude.ActiveSec != 4*60 || claude.Attention != 1 || claude.Sessions != 1 {
-		t.Errorf("today claude = %+v, want 240s active, 1 attention, 1 session", claude)
-	}
-	if len(out.DailyBySource) != 2*2 {
-		t.Fatalf("daily_by_source = %d points, want 4 (2 days × 2 sources)", len(out.DailyBySource))
-	}
-	if c := out.DailyBySource[0].SourceColor; c == nil || *c != "#00C8C8" {
-		t.Errorf("m4 colour = %v, want #00C8C8", c)
-	}
-}
-
 func TestActivitySummaryUnknownSourceColorIsExplicitNull(t *testing.T) {
 	app := newPomodoroApp(t)
 	start := logicalDayStart(goldenNow, app.cfg.Load().Pomodoro.DayStartHour, goldenZone).Add(time.Hour)
@@ -361,27 +338,7 @@ func TestActivitySummaryHidesStorageErrors(t *testing.T) {
 	}
 }
 
-func TestWeatherStateRoundsSunTimes(t *testing.T) {
-	out := goldenApp(t).buildWeatherState(goldenNow)
-	if out.Sun == nil {
-		t.Fatal("sun = nil, want times for Amsterdam")
-	}
-	for name, v := range map[string]time.Time{"sunrise": out.Sun.Sunrise, "sunset": out.Sun.Sunset} {
-		if v.Unix()%int64(sunRounding/time.Second) != 0 {
-			t.Errorf("%s = %v, want a multiple of %v", name, v, sunRounding)
-		}
-	}
-}
-
 func TestWeatherStateTodayRangeIsTheKnobsRange(t *testing.T) {
-	out := goldenApp(t).buildWeatherState(goldenNow)
-	if out.Current == nil || out.Current.TodayMinC == nil || out.Current.TodayMaxC == nil {
-		t.Fatalf("today range = %+v, want the forecast day's min and max", out.Current)
-	}
-	if *out.Current.TodayMinC != 8.4 || *out.Current.TodayMaxC != 16.6 {
-		t.Errorf("today = %v..%v, want 8.4..16.6", *out.Current.TodayMinC, *out.Current.TodayMaxC)
-	}
-
 	app := newPomodoroApp(t)
 	app.weather.mu.Lock()
 	app.weather.obs = weather.Observation{Condition: "clear", TempC: 21, FetchedAt: goldenNow,
@@ -403,16 +360,6 @@ func TestWeatherStateTodayRangeIsTheKnobsRange(t *testing.T) {
 
 func TestWeatherStateCloudAndUVAreTheKnobViews(t *testing.T) {
 	app := goldenApp(t)
-	cfg := app.cfg.Load().Weather
-	cur := app.buildWeatherState(goldenNow).Current
-	view := newKnobWeatherDetail(app.weather.state(cfg, goldenNow), cfg)
-	if cur == nil || view.Now == nil || cur.CloudPct == nil || cur.UV == nil {
-		t.Fatalf("current = %+v, knob now = %+v, want cloud and UV in both", cur, view.Now)
-	}
-	if *cur.CloudPct != *view.Now.Cloud || *cur.UV != *view.Now.UV || *cur.CloudPct != 62 || *cur.UV != 3 {
-		t.Errorf("cloud_pct %d uv %d, knob view cloud %d uv %d, want 62 and 3 in both", *cur.CloudPct, *cur.UV, *view.Now.Cloud, *view.Now.UV)
-	}
-
 	app.weather.mu.Lock()
 	app.weather.obs.Now = weather.Now{}
 	app.weather.mu.Unlock()

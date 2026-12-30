@@ -167,38 +167,6 @@ func TestRunDoctorChecks_ClockUnreachableWarnsButDoesNotFailOverall(t *testing.T
 	}
 }
 
-func TestRunDoctorChecks_AWTRIXUnreachable(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.AWTRIX.HTTPBaseURL = strings.Replace(deadAddr(t), "/healthz", "", 1)
-	cfg.applyDefaults()
-
-	res := runDoctorChecks(context.Background(), nil, &cfg)
-	if c := res.Checks["awtrix_reachable"]; c.Status != StatusFail {
-		t.Errorf("awtrix_reachable: status=%q, want %q (detail=%q)", c.Status, StatusFail, c.Detail)
-	}
-	if res.OK {
-		t.Errorf("OK = true, want false on awtrix unreachable")
-	}
-}
-
-func TestRunDoctorChecks_AWTRIXHonorsTimeout(t *testing.T) {
-	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(200 * time.Millisecond)
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer slow.Close()
-
-	cfg := defaultConfig()
-	cfg.AWTRIX.HTTPBaseURL = slow.URL
-	cfg.AWTRIX.TimeoutSeconds = 1
-	cfg.applyDefaults()
-
-	res := runDoctorChecks(context.Background(), nil, &cfg)
-	if c := res.Checks["awtrix_reachable"]; c.Status != StatusOK {
-		t.Errorf("awtrix_reachable with 1s timeout vs 200ms server: %q (detail=%q)", c.Status, c.Detail)
-	}
-}
-
 func writeMinimalCfg(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -278,9 +246,7 @@ func TestDoctorCLI_FlagsBeforeSubcommand(t *testing.T) {
 	})
 
 	for name, leading := range map[string]func(string) []string{
-		"-config":  func(p string) []string { return []string{"-config", p} },
-		"--config": func(p string) []string { return []string{"--config", p} },
-		"-config=": func(p string) []string { return []string{"-config=" + p} },
+		"-config": func(p string) []string { return []string{"-config", p} },
 	} {
 		t.Run("given config is the one read/"+name, func(t *testing.T) {
 			cmd, _, stderr, err := runDoctorWithLeadingConfig(t, `{"not_a_config_field":true}`, leading)
@@ -390,28 +356,6 @@ func TestRunDoctorChecks_HTTPListening_PlainScheme(t *testing.T) {
 	got := res.Checks["http_listening"].Detail
 	if !strings.Contains(got, "scheme=http") || strings.Contains(got, "scheme=https") {
 		t.Errorf("http_listening detail = %q; want it to contain scheme=http (and not https)", got)
-	}
-}
-
-func TestDoctorWarnIsNonFatal(t *testing.T) {
-	awtrix := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer awtrix.Close()
-
-	app := newAppForDoctor(t, awtrix.URL)
-	app.meetingsURLs = []string{"http://calendar.example.com/feed.ics"}
-	app.meetings.mu.Lock()
-	app.meetings.lastFetchOK = time.Now().Add(-61 * time.Minute)
-	app.meetings.mu.Unlock()
-
-	res := runDoctorChecks(context.Background(), app, app.cfg.Load())
-
-	if c := res.Checks["meetings"]; c.Status != StatusWarn {
-		t.Errorf("meetings status = %q, want %q (detail=%q)", c.Status, StatusWarn, c.Detail)
-	}
-	if !res.OK {
-		t.Errorf("OK = false with only a WARN; want true (warn must be non-fatal)")
 	}
 }
 

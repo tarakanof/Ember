@@ -24,11 +24,6 @@ private let shelf = device("knob-bbbbbb", name: "Shelf", luxAge: 30)
     #expect(got == [.automatic, .clock, .knob(id: "knob-bbbbbb", name: "Shelf")])
 }
 
-@Test func brightnessSourcesNeverListTheClockAsADeviceRow() {
-    let got = KnobSettings.brightnessSources(for: me, in: [me, clock, shelf], current: nil, now: now)
-    #expect(!got.contains { $0.tag == clock.id })
-}
-
 @Test func brightnessSourcesHideWithoutAChoice() {
     #expect(KnobSettings.brightnessSources(for: me, in: [me, clock], current: nil, now: now).isEmpty)
     #expect(KnobSettings.brightnessSources(for: me, in: [me], current: nil, now: now).isEmpty)

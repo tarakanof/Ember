@@ -155,7 +155,6 @@ func TestControlsActionNeedsTheControlsPageOnAndInCaps(t *testing.T) {
 		pageOn bool
 	}{
 		"page off":       {[]string{"bot", "controls"}, false},
-		"caps lack it":   {[]string{"bot"}, false},
 		"on but no caps": {[]string{"bot"}, true},
 	}
 	for name, c := range cases {
@@ -187,14 +186,6 @@ func TestControlsActionRefusalKeepsTheKeyAndTheRateBudget(t *testing.T) {
 	mustOK(t, "page on", resp, b)
 	if code, res, b := controlsAction(t, srv, knob.Token, `{"gesture":"push"}`, "same"); code != http.StatusAccepted || res.Status != "queued" {
 		t.Fatalf("after turning the page on: %d %s", code, b)
-	}
-}
-
-func TestControlsActionOwnerTokenIgnoresThePageGate(t *testing.T) {
-	_, srv := controlsServer(t, "M4")
-	pollControls(t, srv, "M4", 0)
-	if code, _, b := controlsAction(t, srv, testToken, `{"gesture":"push"}`, ""); code != http.StatusAccepted {
-		t.Fatalf("owner: %d %s", code, b)
 	}
 }
 

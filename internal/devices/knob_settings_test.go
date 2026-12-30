@@ -9,31 +9,6 @@ import (
 	"testing"
 )
 
-func TestKnobSettingsDiagnosticsDefaultsOff(t *testing.T) {
-	if got := DefaultKnobSettings().Diagnostics; got != "off" {
-		t.Fatalf("default diagnostics = %q, want off", got)
-	}
-}
-
-func TestKnobSettingsIntervalDefaults(t *testing.T) {
-	d := DefaultKnobSettings()
-	if d.StatsIntervalS != KnobStatsIntervalDefault || d.LiveIntervalS != KnobLiveIntervalDefault {
-		t.Fatalf("defaults = %d/%d, want %d/%d", d.StatsIntervalS, d.LiveIntervalS, KnobStatsIntervalDefault, KnobLiveIntervalDefault)
-	}
-	if !slices.Contains(knobStatsIntervals, d.StatsIntervalS) || !slices.Contains(knobLiveIntervals, d.LiveIntervalS) {
-		t.Fatalf("defaults %d/%d not in the allowed sets", d.StatsIntervalS, d.LiveIntervalS)
-	}
-	if err := d.Validate(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestKnobSettingsDefaultsAreValid(t *testing.T) {
-	if err := DefaultKnobSettings().Validate(); err != nil {
-		t.Fatalf("defaults invalid: %v", err)
-	}
-}
-
 func TestKnobSettingsValidate(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -543,13 +518,6 @@ func TestKnobRoomPageReachesAStoredConfigOffWithoutABump(t *testing.T) {
 	}
 }
 
-func TestKnobSwipePagesDefaultsOn(t *testing.T) {
-	d := DefaultKnobSettings()
-	if d.SwipePages == nil || !*d.SwipePages {
-		t.Fatalf("default swipe_pages = %v, want on", d.SwipePages)
-	}
-}
-
 func TestKnobSwipePagesStoredWithoutKeyReadsOn(t *testing.T) {
 	var s KnobSettings
 	if err := json.Unmarshal([]byte(`{"pages":[{"id":"bot","on":true}],"home":"bot","bot":{"sleepy_after_s":300,"demo_hold_s":20}}`), &s); err != nil {
@@ -558,15 +526,6 @@ func TestKnobSwipePagesStoredWithoutKeyReadsOn(t *testing.T) {
 	s.FillDefaults()
 	if s.SwipePages == nil || !*s.SwipePages {
 		t.Fatal("a stored record without swipe_pages reads it on")
-	}
-}
-
-func TestKnobSwipePagesCloneDoesNotShareThePointer(t *testing.T) {
-	cur := DefaultKnobSettings()
-	c := cur.clone()
-	*c.SwipePages = false
-	if !*cur.SwipePages {
-		t.Fatal("clone shares swipe_pages with the original")
 	}
 }
 

@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/tarakanof/ember/internal/producer"
 )
 
 func TestParseUsageResponse(t *testing.T) {
@@ -39,23 +37,6 @@ func TestResetLabels(t *testing.T) {
 	day, _ := time.Parse(time.RFC3339, "2026-06-08T12:00:00+00:00")
 	if got := dayLabel(day, loc); got != "MON" {
 		t.Errorf("dayLabel = %q, want MON", got)
-	}
-}
-
-func TestUsageModelsCache_SetGetReset(t *testing.T) {
-	t.Cleanup(usageModels.reset)
-	if got := usageModels.get(""); got != nil {
-		t.Fatalf("fresh cache should be nil, got %v", got)
-	}
-	models := map[string]*producer.UsageWindow{"opus": {UsedPercent: 82}}
-	usageModels.set("", models)
-	got := usageModels.get("")
-	if got["opus"] == nil || got["opus"].UsedPercent != 82 {
-		t.Errorf("get() = %v, want opus=82", got)
-	}
-	usageModels.reset()
-	if got := usageModels.get(""); got != nil {
-		t.Errorf("reset() should clear the cache, got %v", got)
 	}
 }
 

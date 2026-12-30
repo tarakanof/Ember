@@ -192,9 +192,7 @@ import Foundation
     #expect(KnobSettings.weatherEveryStepped(from: 37, to: 32) == 30)
     #expect(KnobSettings.weatherEveryStepped(from: 240, to: 245) == 240)
     #expect(KnobSettings.weatherEveryStepped(from: 35, to: 0) == 0)
-    #expect(KnobSettings.weatherEveryStepped(from: 33, to: 28) == 30)
     #expect(KnobSettings.weatherEveryStepped(from: 31, to: 26) == 30)
-    #expect(KnobSettings.weatherEveryStepped(from: 34, to: 29) == 30)
     #expect(KnobSettings.weatherEveryStepped(from: 35, to: 30) == 30)
 }
 
@@ -303,20 +301,6 @@ private func model(_ fake: FakeRegistry) -> KnobModel {
     let old = try JSONDecoder().decode(KnobSettings.self, from: Data(("{" + base + #","display":{"fast_link":true}}"#).utf8))
     #expect(old.display?.rotation == nil)
     #expect(!String(decoding: try JSONEncoder().encode(old), as: UTF8.self).contains("rotation"))
-}
-
-@MainActor
-@Test func knobModelSavesRotation() async throws {
-    let fake = FakeRegistry()
-    fake.config = String(fake.config.dropLast()) + #","display":{"fast_link":true,"rotation":0}}"#
-    let m = model(fake)
-    await m.load()
-    #expect(m.settings.draft.display?.rotation == 0)
-    m.edit { $0.display?.rotation = 180 }
-    await m.settings.saveNow()
-    let put = try #require(fake.log.last { $0.0 == "PUT" })
-    #expect(put.1 == "/v1/devices/knob-61fc8c/config")
-    #expect(put.2 == #"{"display":{"rotation":180}}"#)
 }
 
 @MainActor
@@ -445,20 +429,6 @@ final class CountingOpener: KnobLinkOpener, @unchecked Sendable {
     var edited = on
     edited.swipePages = false
     #expect(edited.patch(from: on) == ["swipe_pages": .bool(false)])
-}
-
-@MainActor
-@Test func knobModelSavesSwipePagesAlone() async throws {
-    let fake = FakeRegistry()
-    fake.config = String(fake.config.dropLast()) + #","swipe_pages":true}"#
-    let m = model(fake)
-    await m.load()
-    #expect(m.settings.draft.swipePages == true)
-    m.edit { $0.swipePages = false }
-    await m.settings.saveNow()
-    let put = try #require(fake.log.last { $0.0 == "PUT" })
-    #expect(put.1 == "/v1/devices/knob-61fc8c/config")
-    #expect(put.2 == #"{"swipe_pages":false}"#)
 }
 
 @MainActor

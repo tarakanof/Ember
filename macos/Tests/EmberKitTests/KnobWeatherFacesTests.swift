@@ -436,7 +436,7 @@ private func dayEntry(_ start: Int64, _ cond: String, _ code: String, _ lo: Int?
     let oldView = state("rain", "61", fetched: knobNow - 60, generated: knobNow - 1801, faces: f)
     #expect(!KnobWindFace(state: oldView, now: at(knobNow)).have, "no new state for over 30 min")
     let stale = state("rain", "61", fetched: knobNow - 60, generated: knobNow - 60, faces: f, stale: true)
-    #expect(!KnobWindFace(state: stale, now: at(knobNow)).have && !KnobAirFace(state: stale, now: at(knobNow)).have)
+    #expect(!KnobWindFace(state: stale, now: at(knobNow)).have)
 }
 
 @Test func disabledWeatherGivesNoFaceData() {

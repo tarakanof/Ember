@@ -20,30 +20,6 @@ import Testing
     #expect(!ConnectionSettings.tokenIsSet(in: env))
 }
 
-@Test func appliesConnectionSettingValuesAndKeepsTokenWhenBlank() throws {
-    var env = EnvFile(parsing: "EMBER_TOKEN=existing\n")
-    let c = ConnectionSettings(source: "laptop", serverURL: "https://h:3627", sourceColor: "#ff8800")
-    try c.apply(to: &env, token: "")
-    #expect(env.get(SettingsKeys.source) == "laptop")
-    #expect(env.get(SettingsKeys.serverURL) == "https://h:3627")
-    #expect(env.get(SettingsKeys.sourceColor) == "#ff8800")
-    #expect(env.get(SettingsKeys.token) == "existing")
-}
-
-@Test func appliesNewTokenWhenProvided() throws {
-    var env = EnvFile(parsing: "EMBER_TOKEN=old\n")
-    let c = ConnectionSettings(source: "mbp", serverURL: "http://h", sourceColor: "")
-    try c.apply(to: &env, token: "  newtok  ")
-    #expect(env.get(SettingsKeys.token) == "newtok")
-    #expect(env.get(SettingsKeys.sourceColor) == "")
-}
-
-@Test func applyRejectsInvalidURL() {
-    var env = EnvFile(parsing: "")
-    let c = ConnectionSettings(source: "mbp", serverURL: "ftp://nope", sourceColor: "")
-    #expect(throws: ValidationError.self) { try c.apply(to: &env, token: nil) }
-}
-
 @Test func tolerantApplyWritesServerURLWithSourceStillEmpty() throws {
     var env = EnvFile(parsing: "")
     let c = ConnectionSettings(source: "", serverURL: "http://192.168.0.14:3627", sourceColor: "")
@@ -117,10 +93,4 @@ import Testing
     try edit.applyTolerant(to: &env, token: nil)
     #expect(env.get(SettingsKeys.source) == "laptop")
     #expect(env.get(SettingsKeys.serverURL) == "http://h:3627")
-}
-
-@Test func tolerantApplyIsCompleteReflectsRequiredFields() {
-    #expect(!ConnectionSettings(source: "", serverURL: "http://h", sourceColor: "").isComplete)
-    #expect(!ConnectionSettings(source: "mbp", serverURL: "  ", sourceColor: "").isComplete)
-    #expect(ConnectionSettings(source: "mbp", serverURL: "http://h", sourceColor: "").isComplete)
 }

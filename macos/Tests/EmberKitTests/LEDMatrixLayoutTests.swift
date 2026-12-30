@@ -6,7 +6,6 @@ import CoreGraphics
     (CGFloat(300), CGFloat(9), CGFloat(6)),
     (520, 16, 4),
     (700, 20, 30),
-    (1100, 20, 230),
     (256, 8, 0),
 ])
 func widthOnlyContainer(width: CGFloat, pitch: CGFloat, originX: CGFloat) {

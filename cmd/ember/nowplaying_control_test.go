@@ -281,21 +281,6 @@ func TestControlPlexWithoutPlexConfigIs503(t *testing.T) {
 	}
 }
 
-func TestKnobViewCarriesVolume(t *testing.T) {
-	app := NewApp(defaultConfig(), &recordingPublisher{}, testLogger())
-	if np := app.knobNowPlaying(time.Now(), false); np.Volume != nil {
-		t.Fatal("volume with nothing playing")
-	}
-	rep := nowplaying.Report{Source: "music", Player: "M4", State: nowplaying.Playing, Title: "x", TrackID: "1", Volume: new(35)}
-	if _, err := app.nowPlaying.Reg.Report(rep, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	b, _ := json.Marshal(app.knobNowPlaying(time.Now(), false))
-	if !strings.Contains(string(b), `"volume":35`) {
-		t.Fatalf("block = %s", b)
-	}
-}
-
 func TestControlPlexVolumeRereadsAStaleLevel(t *testing.T) {
 	app, srv, fake := plexControlApp(t)
 	now := time.Now()

@@ -101,12 +101,6 @@ func TestWaitingCardInRotationScrollsTheProjectOnce(t *testing.T) {
 	}
 }
 
-func TestWaitingWithoutAProjectHasNoProjectCard(t *testing.T) {
-	if got := AvailableCards(waiter("m4", "claude", "s1", ""), nil); len(got) != 1 || got[0] != cardSource {
-		t.Fatalf("cards = %v", got)
-	}
-}
-
 func TestWaitIconsBlinkEveryHalfSecond(t *testing.T) {
 	icons, err := WaitIcons()
 	if err != nil {

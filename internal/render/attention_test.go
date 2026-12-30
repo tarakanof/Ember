@@ -1,7 +1,6 @@
 package render
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
@@ -10,21 +9,6 @@ func waitingSnap() Snapshot {
 	s := Session{Source: "mbp", Tool: "claude", Session: "s1", State: "waiting",
 		Activity: "Bash: npm test", UpdatedAt: time.Now()}
 	return Snapshot{Now: time.Now(), Sessions: []Session{s}}
-}
-
-func TestAttentionFrameNamesSource(t *testing.T) {
-	snap := waitingSnap()
-	p := RenderForCoord(snap, snap.Sessions[0].Key(), 0, true, 30, nil)
-	text, _ := p["text"].(string)
-	if text != "WAIT MBP" {
-		t.Fatalf("attention text = %q, want %q", text, "WAIT MBP")
-	}
-	if _, hasBlink := p["textBlinkMs"]; !hasBlink {
-		t.Fatal("attention frame must blink")
-	}
-	if strings.Contains(text, "Bash") {
-		t.Fatal("activity detail must not replace the attention label")
-	}
 }
 
 func TestAttentionFrameDisablesCenteringForTheOffset(t *testing.T) {

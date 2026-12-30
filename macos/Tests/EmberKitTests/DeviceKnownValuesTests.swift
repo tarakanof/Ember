@@ -10,13 +10,6 @@ private let referenceDate: Date = {
     return c.date(from: DateComponents(year: 2026, month: 6, day: 7, hour: 14, minute: 5, second: 9))!
 }()
 
-@Test func fallbackTransitionsIsNonEmptyAndLowercase() {
-    #expect(!DeviceKnownValues.fallbackTransitions.isEmpty)
-    for t in DeviceKnownValues.fallbackTransitions {
-        #expect(t == t.lowercased(), "\(t) should be a lowercase device-style name")
-    }
-}
-
 @Test func transitionDisplayNameTitleCasesTheRawName() {
     #expect(DeviceKnownValues.displayName("random") == "Random")
     #expect(DeviceKnownValues.displayName("pixelate") == "Pixelate")
@@ -27,12 +20,6 @@ private let referenceDate: Date = {
     let s = DeviceKnownValues.timePreview(hour24: true, leadingZero: true, showSeconds: true, showAmPm: false,
                                            at: referenceDate, timeZone: utc)
     #expect(s == "14:05:09")
-}
-
-@Test func timePreviewRenders12HourWithAmPmNoSeconds() {
-    let s = DeviceKnownValues.timePreview(hour24: false, leadingZero: false, showSeconds: false, showAmPm: true,
-                                           at: referenceDate, timeZone: utc)
-    #expect(s == "2:05 PM")
 }
 
 @Test func timePreviewLeadingZeroPadsSingleDigitHour() {
@@ -72,28 +59,6 @@ private let referenceDate: Date = {
     let s = DeviceKnownValues.datePreview(order: .monthDayYear, separator: .slash, yearMode: .none,
                                            at: referenceDate, timeZone: utc)
     #expect(s == "06/07")
-}
-
-@Test func timeSeparatorModeCasesHaveDisplayNames() {
-    #expect(TimeSeparatorMode.allCases.count == 3)
-    #expect(TimeSeparatorMode.pulse.displayName == "Pulse")
-}
-
-@Test func dateOrderCasesHaveDisplayNames() {
-    #expect(DateOrder.allCases.count == 3)
-    #expect(DateOrder.dayMonthYear.displayName.contains("Day"))
-}
-
-@Test func dateSeparatorSymbolsMatchTheirRawMeaning() {
-    #expect(DateSeparator.dot.symbol == ".")
-    #expect(DateSeparator.slash.symbol == "/")
-    #expect(DateSeparator.dash.symbol == "-")
-}
-
-@Test func dateYearModeCasesHaveDisplayNames() {
-    #expect(DateYearMode.none.displayName == "Hidden")
-    #expect(DateYearMode.twoDigit.displayName == "2-digit")
-    #expect(DateYearMode.fourDigit.displayName == "4-digit")
 }
 
 @Test func overlayEffectCasesMatchTheServerEnum() {

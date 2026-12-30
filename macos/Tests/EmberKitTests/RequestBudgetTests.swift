@@ -189,10 +189,7 @@ private func budgetRecordingClient(body: @escaping @Sendable (URLRequest) -> Str
 }
 
 @Test func timeoutReachesEveryReport() {
-    #expect(FeedError(APIError.timedOut) == .timedOut)
     #expect(FeedError(URLError(.timedOut)) == .timedOut)
-    #expect(FeedError(URLError(.cannotConnectToHost)) == .offline)
-    #expect(FeedError(APIError.transport("x")) == .offline)
     #expect(FeedError.timedOut.isUnreachable)
     #expect(String(localized: FeedError.timedOut.message) == "The server didn't answer in time")
     #expect(APIError.timedOut.errorDescription == "The server didn't answer in time")

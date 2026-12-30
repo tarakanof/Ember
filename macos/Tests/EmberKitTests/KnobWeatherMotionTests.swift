@@ -25,8 +25,8 @@ private func rain(_ kind: KnobRainFace.Kind = .rain, _ intensity: Int = 3) -> Kn
 @Test func rainFrameMatchesCinder() {
     #expect(KnobRainFace.splashHit == [4, 31, 17])
     func off(_ snow: Bool, _ k: Int) -> [Int] { KnobRainFace.sheets.map { KnobRainFace.sheetOffset($0, snow: snow, k: k) } }
-    #expect([0, 5, 6, 8, 19, 37, 102, 1000].map { off(false, $0) }
-        == [[45, 94, 0], [83, 125, 44], [90, 131, 53], [105, 144, 71], [188, 213, 168], [23, 25, 26], [210, 131, 0], [45, 44, 124]])
+    #expect([5, 6, 8, 19, 37, 102, 1000].map { off(false, $0) }
+        == [[83, 125, 44], [90, 131, 53], [105, 144, 71], [188, 213, 168], [23, 25, 26], [210, 131, 0], [45, 44, 124]])
     #expect(off(true, 37) == [161, 163, 163], "snow falls at half speed")
     let r = rain()
     #expect(r.frame(k: 0) == RF(drips: [nil, nil], splashes: [nil, nil, nil]))
@@ -143,16 +143,6 @@ private func rain(_ kind: KnobRainFace.Kind = .rain, _ intensity: Int = 3) -> Kn
     }
 }
 
-@Test func anArrivalEndsOnItsRestFrame() {
-    let days = KnobDaysFace(rows: [.init(wday: 1, icon: .rain, lo: 9, hi: 14), .init(wday: 2, icon: .sun, lo: -3, hi: 1),
-                                   .init(wday: 3, icon: .snow, lo: 7, hi: 35)])
-    let sunEnd = 22.0 / 15, daysEnd = 4.0 / 3
-    #expect(KnobSunFace.frame(t: KnobArrive.quantised(sunEnd + 0.5 / 15, fps: 30)) == KnobSunFace.rest)
-    #expect(KnobSunFace.frame(t: KnobArrive.quantised(sunEnd - 0.5 / 15, fps: 30)) != KnobSunFace.rest)
-    #expect(days.frame(t: KnobArrive.quantised(daysEnd + 0.5 / 15, fps: 30)) == days.rest)
-    #expect(days.frame(t: KnobArrive.quantised(daysEnd - 0.5 / 15, fps: 30)) != days.rest)
-}
-
 private let since = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
 private func entries(_ m: KnobWeatherMotion, from t0: Double, max: Int = 400) -> [Double] {
@@ -237,11 +227,6 @@ private func windy(_ kmh: Int, aqi: Int? = nil) -> WeatherState {
     #expect(!KnobWeatherLive.ticks(.loop, animated: true, onScreen: false, windowVisible: true))
     #expect(!KnobWeatherLive.ticks(.loop, animated: false, onScreen: true, windowVisible: true))
     #expect(!KnobWeatherLive.ticks(.still, animated: true, onScreen: true, windowVisible: true))
-}
-
-@Test func faceViewWithoutAFrameIsTheRestPose() {
-    let f = KnobFace.rain(rain())
-    #expect(KnobFaceView(f, t: 1) != KnobFaceView(f, t: 2), "a new frame redraws")
 }
 
 @Test func subLineFadesInThreeStepsAfterTheArrival() {

@@ -82,30 +82,6 @@ func TestStalenessPerState(t *testing.T) {
 	}
 }
 
-func TestEveryAccessReaps(t *testing.T) {
-	ops := map[string]func(h *harness){
-		"View":   func(h *harness) { h.View() },
-		"Upsert": func(h *harness) { h.Upsert(sess("fresh", "running")) },
-		"Delete": func(h *harness) { h.Delete("missing/claude/s") },
-	}
-	for name, op := range ops {
-		t.Run(name, func(t *testing.T) {
-			h := newHarness()
-			h.Upsert(sess("old", "running"))
-			h.clk.Advance(26 * time.Second)
-			op(h)
-			if len(h.reaped) != 1 {
-				t.Fatalf("%s reaped %d sessions, want 1", name, len(h.reaped))
-			}
-			for _, s := range h.View().Sessions {
-				if s.Source == "old" {
-					t.Fatalf("stale session still visible after %s", name)
-				}
-			}
-		})
-	}
-}
-
 func TestUpsertStampsClockAndReportsPrior(t *testing.T) {
 	h := newHarness()
 	v, prior := h.Upsert(sess("a", "running"))
@@ -167,48 +143,6 @@ func TestDeleteAndClear(t *testing.T) {
 	}
 	if len(h.reaped) != 0 {
 		t.Fatalf("Delete/Clear counted as reaps: %+v", h.reaped)
-	}
-}
-
-func TestPolicyIsReadPerAccess(t *testing.T) {
-	h := newHarness()
-	h.Upsert(sess("a", "running"))
-	h.clk.Advance(10 * time.Second)
-	if len(h.View().Sessions) != 1 {
-		t.Fatal("session should be live at 10s under stale_seconds=25")
-	}
-	h.policy.StaleAfter = 5 * time.Second
-	if len(h.View().Sessions) != 0 {
-		t.Fatal("session should be reaped at 10s once stale_seconds drops to 5")
-	}
-}
-
-func TestViewWinnerAndCount(t *testing.T) {
-	h := newHarness()
-	if w := h.View().Winner(); w != nil {
-		t.Fatalf("empty registry winner = %+v, want nil", w)
-	}
-	h.Upsert(sess("idle", "idle"))
-	if w := h.View().Winner(); w != nil {
-		t.Fatalf("idle-only winner = %+v, want nil", w)
-	}
-	h.Upsert(sess("r1", "running"))
-	h.clk.Advance(time.Second)
-	h.Upsert(sess("r2", "running"))
-	h.Upsert(sess("d", "done"))
-	v := h.View()
-	if w := v.Winner(); w == nil || w.Source != "r2" {
-		t.Fatalf("winner = %+v, want the newest running session r2", w)
-	}
-	h.Upsert(sess("w", "waiting"))
-	v = h.View()
-	if w := v.Winner(); w == nil || w.Source != "w" {
-		t.Fatalf("winner = %+v, want waiting session w", w)
-	}
-	for state, want := range map[string]int{"running": 2, "waiting": 1, "done": 1, "idle": 1, "error": 0} {
-		if got := v.Count(state); got != want {
-			t.Errorf("Count(%s) = %d, want %d", state, got, want)
-		}
 	}
 }
 

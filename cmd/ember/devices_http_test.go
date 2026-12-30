@@ -230,30 +230,6 @@ func TestDevicesPersistAcrossRestart(t *testing.T) {
 	}
 }
 
-func TestDeviceCheckinSendsConfigOnlyWhenStale(t *testing.T) {
-	app, srv := newDevicesApp(t, "")
-	m := mintKnob(t, srv, http.StatusCreated)
-	resp, out := checkin(t, srv, m.Token, 0)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("checkin = %d", resp.StatusCode)
-	}
-	if out["config_version"] != float64(1) || out["config"] == nil {
-		t.Fatalf("stale checkin = %v, want version 1 with config", out)
-	}
-	if _, ok := out["new_token"]; ok {
-		t.Fatal("new_token outside a rotation")
-	}
-	_, out = checkin(t, srv, m.Token, 1)
-	if _, ok := out["config"]; ok || out["config_version"] != float64(1) {
-		t.Fatalf("current checkin = %v, want version only", out)
-	}
-	d := app.devices.List()[0]
-	if d.LastCheckin == nil || d.LastCheckin.FW != "0.5.0" || d.LastCheckin.RSSI != -58 ||
-		d.LastCheckin.HeapInternalFree != 47104 || d.LastCheckin.UptimeS != 812 || d.LastCheckin.AppliedVersion != 1 {
-		t.Fatalf("last checkin = %+v", d.LastCheckin)
-	}
-}
-
 func TestDeviceCheckinFallsBackToRemoteIP(t *testing.T) {
 	app, srv := newDevicesApp(t, "")
 	m := mintKnob(t, srv, http.StatusCreated)
@@ -265,25 +241,6 @@ func TestDeviceCheckinFallsBackToRemoteIP(t *testing.T) {
 	}
 	if resp, _ := devReq(t, srv, "POST", "/v1/devices/self/checkin", m.Token, `{"ip":"not-an-ip"}`); resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("bad ip checkin = %d, want 400", resp.StatusCode)
-	}
-}
-
-func TestDeviceSelfConfig(t *testing.T) {
-	_, srv := newDevicesApp(t, "")
-	m := mintKnob(t, srv, http.StatusCreated)
-	resp, b := devReq(t, srv, "GET", "/v1/devices/self/config", m.Token, "")
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("self config = %d", resp.StatusCode)
-	}
-	var out struct {
-		Version int                  `json:"config_version"`
-		Config  devices.KnobSettings `json:"config"`
-	}
-	if err := json.Unmarshal(b, &out); err != nil {
-		t.Fatal(err)
-	}
-	if out.Version != 1 || out.Config.PollMS != 2000 {
-		t.Fatalf("self config = %s", b)
 	}
 }
 

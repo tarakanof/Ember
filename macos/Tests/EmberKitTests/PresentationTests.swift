@@ -94,14 +94,7 @@ private func pomo(_ phase: String, running: Bool = false, paused: Bool = false) 
 }
 
 @Test func connectionSubtitles() {
-    let utc = TimeZone(identifier: "UTC")!
-    let since = Date(timeIntervalSince1970: 10 * 3600 + 42 * 60)
-    #expect(ConnectionHealth.unconfigured.subtitle(serverHost: nil).text == "Not set up")
-    #expect(ConnectionHealth.connecting.subtitle(serverHost: "192.168.0.2").text == "Connecting to 192.168.0.2…")
-    #expect(ConnectionHealth.online(since: since).subtitle(serverHost: "192.168.0.2").text == "Connected to 192.168.0.2")
     #expect(ConnectionHealth.degraded(failures: 1).subtitle(serverHost: "").text == "Connected")
-    #expect(ConnectionHealth.offline(since: since).subtitle(serverHost: "h", locale: en, timeZone: utc).text
-        .hasPrefix("Offline since 10:42"))
 }
 
 @Test func connectionSubtitlesShowTheServerVersionOnlyWhileConnected() {

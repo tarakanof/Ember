@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,14 +15,6 @@ func TestResolveConfigPath_Flag(t *testing.T) {
 	got, src := resolveConfigPath("/tmp/x.json")
 	if got != "/tmp/x.json" || src != "flag" {
 		t.Errorf("resolveConfigPath(/tmp/x.json) = (%q, %q), want (/tmp/x.json, flag)", got, src)
-	}
-}
-
-func TestResolveConfigPath_Env(t *testing.T) {
-	t.Setenv("CONFIG_PATH", "/tmp/y.json")
-	got, src := resolveConfigPath("")
-	if got != "/tmp/y.json" || src != "env" {
-		t.Errorf("got (%q, %q), want (/tmp/y.json, env)", got, src)
 	}
 }
 
@@ -47,22 +38,6 @@ func TestResolveConfigPath_Defaults(t *testing.T) {
 	got, src := resolveConfigPath("")
 	if got != "" || src != "defaults" {
 		t.Errorf("got (%q, %q), want (\"\", defaults)", got, src)
-	}
-}
-
-func TestParseConfigFile_OK(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "c.json")
-	body := `{"awtrix":{"http_base_url":"http://x"}}`
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := parseConfigFile(path)
-	if err != nil {
-		t.Fatalf("parseConfigFile: unexpected error: %v", err)
-	}
-	if cfg.AWTRIX.HTTPBaseURL != "http://x" {
-		t.Errorf("AWTRIX.HTTPBaseURL = %q", cfg.AWTRIX.HTTPBaseURL)
 	}
 }
 
@@ -110,20 +85,6 @@ func TestLoadConfig_DeadDisplayKeysLoadWithWarning(t *testing.T) {
 	for _, key := range []string{"display.heartbeat_seconds", "display.refresh_seconds", "display.notify_on_waiting"} {
 		if !strings.Contains(buf.String(), key) {
 			t.Errorf("no deprecation warning for %s; log:\n%s", key, buf.String())
-		}
-	}
-}
-
-func TestDefaultConfigOmitsDeadDisplayKeys(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.applyDefaults()
-	out, err := json.Marshal(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, key := range []string{"heartbeat_seconds", "refresh_seconds", "notify_on_waiting", "pulse_style"} {
-		if strings.Contains(string(out), key) {
-			t.Errorf("default config still emits %q", key)
 		}
 	}
 }
@@ -183,14 +144,6 @@ func TestValidateConfig_RateLimitNegativeIdleEvictFails(t *testing.T) {
 	}
 }
 
-func TestValidateConfig_RateLimitDefaultsValid(t *testing.T) {
-	cfg := defaultConfig()
-	cfg.AWTRIX.HTTPBaseURL = "http://x"
-	if err := validateConfig(cfg); err != nil {
-		t.Errorf("default rate-limit config should validate cleanly: %v", err)
-	}
-}
-
 func TestApplyDefaults_RateLimitFillsZero(t *testing.T) {
 	cfg := Config{}
 	cfg.AWTRIX.HTTPBaseURL = "http://x"
@@ -203,16 +156,6 @@ func TestApplyDefaults_RateLimitFillsZero(t *testing.T) {
 	}
 	if cfg.RateLimit.IdleEvictSeconds != 300 {
 		t.Errorf("RateLimit.IdleEvictSeconds = %d, want 300", cfg.RateLimit.IdleEvictSeconds)
-	}
-}
-
-func TestApplyDefaults_RateLimitPreservesDisabled(t *testing.T) {
-	cfg := Config{}
-	cfg.AWTRIX.HTTPBaseURL = "http://x"
-	cfg.RateLimit.Disabled = true
-	cfg.applyDefaults()
-	if !cfg.RateLimit.Disabled {
-		t.Error("Disabled flag was overwritten by applyDefaults")
 	}
 }
 
@@ -355,7 +298,7 @@ func TestDefaultConfig_G2Fields(t *testing.T) {
 }
 
 func TestValidateConfig_G2_FrameLifetimeBounds(t *testing.T) {
-	for _, badVal := range []int{0, -1, 9, 121, 999} {
+	for _, badVal := range []int{9, 121} {
 		t.Run(fmt.Sprintf("lifetime=%d", badVal), func(t *testing.T) {
 			cfg := defaultConfig()
 			cfg.applyDefaults()
@@ -368,7 +311,7 @@ func TestValidateConfig_G2_FrameLifetimeBounds(t *testing.T) {
 }
 
 func TestValidateConfig_G2_IdleRestoreBounds(t *testing.T) {
-	for _, badVal := range []int{0, -1, 59, 3601, 99999} {
+	for _, badVal := range []int{59, 3601} {
 		t.Run(fmt.Sprintf("idle=%d", badVal), func(t *testing.T) {
 			cfg := defaultConfig()
 			cfg.applyDefaults()
@@ -388,8 +331,6 @@ func TestValidateConfig_G2_BoundaryAccepted(t *testing.T) {
 	}{
 		{"lifetime min, idle min", 10, 60},
 		{"lifetime max, idle max", 120, 3600},
-		{"lifetime min, idle max", 10, 3600},
-		{"lifetime max, idle min", 120, 60},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

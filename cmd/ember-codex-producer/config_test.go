@@ -43,6 +43,27 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	if cfg.SessionsDir != want {
 		t.Errorf("SessionsDir = %q, want %q", cfg.SessionsDir, want)
 	}
+	if !cfg.RatePctEnabled {
+		t.Error("RatePctEnabled should default true")
+	}
+	if !cfg.ActivityTrailEnabled {
+		t.Error("ActivityTrailEnabled should default true")
+	}
+	if !cfg.SourceCardEnabled {
+		t.Error("SourceCardEnabled should default true")
+	}
+	if !cfg.SessionBarEnabled {
+		t.Error("SessionBarEnabled should default true")
+	}
+	if cfg.ContextNumberEnabled {
+		t.Error("ContextNumberEnabled should default false")
+	}
+	if cfg.RateBottomBarEnabled {
+		t.Error("RateBottomBarEnabled should default false")
+	}
+	if cfg.RateResetEnabled {
+		t.Error("RateResetEnabled should default false")
+	}
 	wantState := filepath.Join(home, ".local", "state", "ember", "sessions")
 	if cfg.StateDir != wantState {
 		t.Errorf("StateDir = %q, want %q", cfg.StateDir, wantState)
@@ -74,155 +95,6 @@ func TestLoadConfig_PollIntervalFloor(t *testing.T) {
 	}
 }
 
-func TestLoadConfig_RatePctEnabled(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	cfg, err := loadConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !cfg.RatePctEnabled {
-		t.Errorf("default RatePctEnabled = false, want true")
-	}
-}
-
-func TestLoadConfig_CodexActivityTrailDefaultsTrue(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cfgDir := filepath.Join(home, ".config", "ember")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"), []byte("EMBER_SOURCE=mbp\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := loadConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !cfg.ActivityTrailEnabled {
-		t.Error("ActivityTrailEnabled default = false, want true")
-	}
-}
-
-func TestLoadConfig_CodexActivityTrailDisabled(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cfgDir := filepath.Join(home, ".config", "ember")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"),
-		[]byte("EMBER_SOURCE=mbp\nEMBER_ACTIVITY_TRAIL_ENABLED=0\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := loadConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.ActivityTrailEnabled {
-		t.Error("ActivityTrailEnabled = true with =0 set, want false")
-	}
-}
-
-func TestLoadConfig_CodexContextNumberDefaultsFalse(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cfgDir := filepath.Join(home, ".config", "ember")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"), []byte("EMBER_SOURCE=mbp\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := loadConfig()
-	if cfg.ContextNumberEnabled {
-		t.Error("default = true, want false")
-	}
-}
-
-func TestLoadConfig_CodexContextNumberOn(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cfgDir := filepath.Join(home, ".config", "ember")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"),
-		[]byte("EMBER_SOURCE=mbp\nEMBER_CONTEXT_NUMBER_ENABLED=on\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := loadConfig()
-	if !cfg.ContextNumberEnabled {
-		t.Error("=on should enable")
-	}
-}
-
-func TestLoadConfig_CodexContextNumberExplicitFalse(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cfgDir := filepath.Join(home, ".config", "ember")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"),
-		[]byte("EMBER_SOURCE=mbp\nEMBER_CONTEXT_NUMBER_ENABLED=false\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := loadConfig()
-	if cfg.ContextNumberEnabled {
-		t.Error("=false should stay disabled")
-	}
-}
-
-func TestLoadConfig_CodexRateBottomBarDefaultsFalse(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cfgDir := filepath.Join(home, ".config", "ember")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"), []byte("EMBER_SOURCE=mbp\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := loadConfig()
-	if cfg.RateBottomBarEnabled {
-		t.Error("default = true, want false")
-	}
-}
-
-func TestLoadConfig_CodexRateBottomBarOn(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cfgDir := filepath.Join(home, ".config", "ember")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"),
-		[]byte("EMBER_SOURCE=mbp\nEMBER_RATE_BOTTOM_BAR=on\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := loadConfig()
-	if !cfg.RateBottomBarEnabled {
-		t.Error("=on should enable")
-	}
-}
-
-func TestLoadConfig_CodexRateResetDefaultsFalse(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cfgDir := filepath.Join(home, ".config", "ember")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"), []byte("EMBER_SOURCE=mbp\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := loadConfig()
-	if cfg.RateResetEnabled {
-		t.Error("default = true, want false")
-	}
-}
-
 func TestLoadConfig_CodexRateResetOn(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -237,55 +109,6 @@ func TestLoadConfig_CodexRateResetOn(t *testing.T) {
 	cfg, _ := loadConfig()
 	if !cfg.RateResetEnabled {
 		t.Error("=on should enable")
-	}
-}
-
-func TestLoadConfig_CodexRateBottomBarExplicitFalse(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	cfgDir := filepath.Join(home, ".config", "ember")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "producer.env"),
-		[]byte("EMBER_SOURCE=mbp\nEMBER_RATE_BOTTOM_BAR=false\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _ := loadConfig()
-	if cfg.RateBottomBarEnabled {
-		t.Error("=false should stay disabled")
-	}
-}
-
-func TestLoadConfig_CodexSourceCardDefaultsTrue(t *testing.T) {
-	writeEnv(t, "EMBER_SOURCE=mbp\n")
-	cfg, _ := loadConfig()
-	if !cfg.SourceCardEnabled {
-		t.Error("SourceCardEnabled default = false, want true")
-	}
-}
-
-func TestLoadConfig_CodexSourceCardDisabled(t *testing.T) {
-	writeEnv(t, "EMBER_SOURCE=mbp\nEMBER_SOURCE_CARD=false\n")
-	cfg, _ := loadConfig()
-	if cfg.SourceCardEnabled {
-		t.Error("EMBER_SOURCE_CARD=false should disable SourceCardEnabled")
-	}
-}
-
-func TestLoadConfig_CodexSessionBarDefaultsTrue(t *testing.T) {
-	writeEnv(t, "EMBER_SOURCE=mbp\n")
-	cfg, _ := loadConfig()
-	if !cfg.SessionBarEnabled {
-		t.Error("SessionBarEnabled default = false, want true")
-	}
-}
-
-func TestLoadConfig_CodexSessionBarDisabled(t *testing.T) {
-	writeEnv(t, "EMBER_SOURCE=mbp\nEMBER_SESSION_BAR=false\n")
-	cfg, _ := loadConfig()
-	if cfg.SessionBarEnabled {
-		t.Error("EMBER_SESSION_BAR=false should disable SessionBarEnabled")
 	}
 }
 

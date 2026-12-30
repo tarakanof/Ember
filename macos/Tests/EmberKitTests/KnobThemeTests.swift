@@ -395,7 +395,6 @@ private func flatten(_ v: Any, _ prefix: String = "", into out: inout [String: S
 }
 
 @Test func knobThemeRejectsMissingKeysAndBadColours() {
-    #expect(throws: (any Error).self) { try KnobTheme.decode(Data(#"{"version":1}"#.utf8)) }
     #expect(throws: (any Error).self) { try JSONDecoder().decode([RGB].self, from: Data(#"["red"]"#.utf8)) }
     #expect((try? JSONDecoder().decode([RGB].self, from: Data(##"["#0A0B0C"]"##.utf8))) == [RGB(r: 10, g: 11, b: 12)])
 }

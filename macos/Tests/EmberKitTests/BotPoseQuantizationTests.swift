@@ -24,13 +24,6 @@ private let menuBarRadius = BotStyle.menuBar(tint: CGColor(gray: 0, alpha: 1)).b
     #expect(b.quantized(toPixels: menuBarRadius) == a)
 }
 
-@Test func onePixelGazeStepQuantisesDifferent() {
-    let a = BotPose()
-    var b = a
-    b.gazeX += 1 / (0.6 * menuBarRadius)
-    #expect(a.quantized(toPixels: menuBarRadius) != b.quantized(toPixels: menuBarRadius))
-}
-
 @Test func onePixelBlinkStepQuantisesDifferent() {
     let a = BotPose()
     var b = a

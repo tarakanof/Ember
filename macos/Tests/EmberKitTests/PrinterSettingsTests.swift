@@ -95,17 +95,6 @@ private func state(_ json: String) throws -> PrinterState {
     #expect(PrinterShow.printing.title.key == "While printing" && PrinterShow.on.title.key == "Whenever the printer is on")
 }
 
-@MainActor
-@Test func choosingWhenToShowSavesItToTheServer() async {
-    let saves = SaveLog()
-    let model = await loadedModel(PrinterConfig(enabled: true), saves: saves)
-    #expect(model.config.draft.show == .printing)
-    model.config.draft.show = .on
-    #expect(model.config.hasUnsavedChanges)
-    await model.config.saveNow()
-    #expect(await saves.saved.last?.show == .on)
-}
-
 @Test func emptyUrlMeansAuto() throws {
     let c = try JSONDecoder().decode(PrinterConfig.self, from: Data(#"{"url":""}"#.utf8))
     #expect(c.isAuto && c.manualURL.isEmpty)

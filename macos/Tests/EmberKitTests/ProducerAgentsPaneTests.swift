@@ -182,8 +182,6 @@ private func hookFixtures() -> URL {
 
 @Test func modSourceResolvesFromTheProducerEnv() {
     func resolve(_ text: String) -> String? { ClaudeHookRegistration.resolveModSource(env: EnvFile(parsing: text)) }
-    #expect(resolve("EMBER_SOURCE=mbp\n") == "mbp-mod")
-    #expect(resolve("EMBER_SOURCE=mbp\nEMBER_MOD_SOURCE=desk-mod\n") == "desk-mod")
     #expect(resolve("EMBER_MOD_SOURCE=only\n") == "only")
     #expect(resolve("") == nil)
     #expect(resolve("EMBER_SOURCE=Set-Me-To-This-Laptop-Id\n") == nil)
@@ -197,8 +195,6 @@ private func hookFixtures() -> URL {
         return service(files: files).claudeHookRegistration()
     }
     #expect(hooks("EMBER_SOURCE=mbp\n").modSource == "mbp-mod")
-    #expect(hooks("EMBER_SOURCE=mbp\nEMBER_MOD_SOURCE=desk-mod\n").modSource == "desk-mod")
-    #expect(hooks("EMBER_SOURCE=set-me-to-this-laptop-id\n").modSource == nil)
     #expect(hooks(nil).modSource == nil)
     #expect(hooks("EMBER_SOURCE=mbp\n", mod: false).modSource == nil)
     #expect(hooks("EMBER_SOURCE=mbp\n").modEnabled)

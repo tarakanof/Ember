@@ -59,20 +59,6 @@ func accountNames(out usageAccountsOut) string {
 	return strings.Join(parts, ",")
 }
 
-func TestUsageStoreKeepsTwoAccountsOfOneToolApart(t *testing.T) {
-	s := newUsageStore()
-	now := time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)
-	putUsage(t, s, "claude", ToolUsage{Account: keyMaxA, FiveHour: &UsageWindow{UsedPercent: 20}, UpdatedAt: now})
-	putUsage(t, s, "claude", ToolUsage{Account: keyMaxB, FiveHour: &UsageWindow{UsedPercent: 70}, UpdatedAt: now.Add(time.Second)})
-	st := s.state(nil, now.Add(time.Minute))
-	if len(st.Accounts) != 2 {
-		t.Fatalf("accounts = %+v, want two", st.Accounts)
-	}
-	if got := st.Tools["claude"]; got.FiveHourPct != 70 || got.Report.Account != keyMaxB {
-		t.Fatalf("clock's claude = %+v, want the highest-5h account", got)
-	}
-}
-
 func TestUsageStoreMergesTwoMacsOnOneAccountNewestWins(t *testing.T) {
 	s := newUsageStore()
 	now := time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)

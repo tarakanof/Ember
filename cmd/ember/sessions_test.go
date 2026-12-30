@@ -122,18 +122,6 @@ func TestRenderIdleSessionNeverWins(t *testing.T) {
 	}
 }
 
-func TestRenderAggregateLabelForMultipleWaiting(t *testing.T) {
-	app := NewApp(defaultConfig(), &recordingPublisher{}, testLogger())
-	app.Upsert(StatusRequest{Source: "a", Tool: "claude", Session: "1", State: "waiting"})
-	render, _ := app.Upsert(StatusRequest{Source: "b", Tool: "claude", Session: "2", State: "waiting"})
-	if render.Waiting != 2 {
-		t.Errorf("Waiting = %d, want 2", render.Waiting)
-	}
-	if !contains(render.Text, "W2") {
-		t.Errorf("Text = %q, want aggregate including W2", render.Text)
-	}
-}
-
 func TestRenderAggregateMixedGroups(t *testing.T) {
 	app := NewApp(defaultConfig(), &recordingPublisher{}, testLogger())
 	app.Upsert(StatusRequest{Source: "a", Tool: "claude", Session: "1", State: "waiting"})
@@ -180,12 +168,6 @@ func TestWaitingRenderKeepsMultibyteMessageValid(t *testing.T) {
 	}
 	if n := utf8.RuneCountInString(render.Text); n != 80 {
 		t.Fatalf("Text is %d runes, want 80 (77 + ...): %q", n, render.Text)
-	}
-}
-
-func TestLabelForT3(t *testing.T) {
-	if got := labelFor(Session{Tool: "t3"}); got != "T3" {
-		t.Fatalf("labelFor = %q, want T3", got)
 	}
 }
 

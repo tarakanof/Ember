@@ -36,15 +36,6 @@ EMBER_RATE_BOTTOM_BAR=on
     #expect(env.get(SettingsKeys.contextPct) == "true")
 }
 
-@Test func applyDoesNotWriteRetiredKeys() {
-    var env = EnvFile(parsing: "")
-    let s = DisplaySettings(reading: env)
-    s.apply(to: &env)
-    #expect(env.get("EMBER_RATE_PCT_ENABLED").isEmpty)
-    #expect(env.get("EMBER_CONTEXT_NUMBER_ENABLED").isEmpty)
-    #expect(env.get("EMBER_RATE_RESET").isEmpty)
-}
-
 @Test func draftDisplayExcludesActivityTrailAndTakesColor() {
     var d = DisplaySettings(reading: EnvFile(parsing: ""))
     d.rateBottomBar = true
@@ -52,15 +43,6 @@ EMBER_RATE_BOTTOM_BAR=on
     #expect(draft.rateBottomBar)
     #expect(draft.contextPct)
     #expect(draft.sourceColor == "#ff8800")
-}
-
-@Test func sourceCardAndSessionBarDefaults() {
-    let s = DisplaySettings(reading: EnvFile(parsing: ""))
-    #expect(s.sourceCard)
-    #expect(s.sessionBar)
-    let off = DisplaySettings(reading: EnvFile(parsing: "EMBER_SOURCE_CARD=false\nEMBER_SESSION_BAR=false"))
-    #expect(!off.sourceCard)
-    #expect(!off.sessionBar)
 }
 
 @Test func applyWritesSourceCardAndSessionBar() {

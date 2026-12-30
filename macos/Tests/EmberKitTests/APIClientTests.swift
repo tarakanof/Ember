@@ -25,11 +25,9 @@ import Foundation
     let client = stubbedClient(token: "bad") { req in
         (okResponse(req.url!, status: 401), Data("unauthorized".utf8))
     }
-    await #expect(throws: APIError.self) {
-        let _: PomoConfig = try await client.get("/v1/pomodoro/config")
-    }
     do {
         let _: PomoConfig = try await client.get("/v1/pomodoro/config")
+        Issue.record("a 401 must throw")
     } catch let e as APIError {
         #expect(e.isUnauthorized)
     }

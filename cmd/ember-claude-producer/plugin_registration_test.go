@@ -80,13 +80,12 @@ func TestHookRegistrationReport(t *testing.T) {
 		plugin        bool
 		settingsHooks bool
 		wantDouble    bool
-		wantSub       string
+		wantSubs      []string
 	}{
-		{"none", false, false, false, "NONE"},
-		{"none hint", false, false, false, "run `ember-claude-producer configure`"},
-		{"settings only", false, true, false, "settings.json"},
-		{"plugin only", true, false, false, "plugin " + pluginID},
-		{"both", true, true, true, "TWICE"},
+		{"none", false, false, false, []string{"NONE", "run `ember-claude-producer configure`"}},
+		{"settings only", false, true, false, []string{"settings.json"}},
+		{"plugin only", true, false, false, []string{"plugin " + pluginID}},
+		{"both", true, true, true, []string{"TWICE"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -110,8 +109,10 @@ func TestHookRegistrationReport(t *testing.T) {
 			if double != c.wantDouble {
 				t.Errorf("double = %v, want %v (line %q)", double, c.wantDouble, line)
 			}
-			if !strings.Contains(line, c.wantSub) {
-				t.Errorf("line %q missing %q", line, c.wantSub)
+			for _, want := range c.wantSubs {
+				if !strings.Contains(line, want) {
+					t.Errorf("line %q missing %q", line, want)
+				}
 			}
 		})
 	}

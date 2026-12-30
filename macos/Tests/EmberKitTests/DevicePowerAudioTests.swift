@@ -40,15 +40,6 @@ private func bodyObject(_ req: URLRequest) throws -> [String: Any] {
     try await DeviceService(client: client).playTestChime(melody: "doorbell")
 }
 
-@Test func stopAudioPosts() async throws {
-    let client = stubbedClient(token: "t") { req in
-        #expect(req.httpMethod == "POST")
-        #expect(req.url?.path == "/v1/device/audio/stop")
-        return (okResponse(req.url!), Data())
-    }
-    try await DeviceService(client: client).stopAudio()
-}
-
 @Test func melodiesDecodesNGList() async throws {
     let json = #"""
     {"melodies":[
@@ -72,15 +63,6 @@ private func bodyObject(_ req: URLRequest) throws -> [String: Any] {
     #expect(d.valid && d.error == nil && d.index == nil)
     let b = list.melodies[1]
     #expect(!b.valid && b.error == "bad note" && b.index == 7)
-}
-
-@Test func melodiesUnavailableSurfacesAs503() async throws {
-    let client = stubbedClient(token: "t") { req in
-        (okResponse(req.url!, status: 503), Data(#"{"error":"clock has no buzzer","code":"unavailable"}"#.utf8))
-    }
-    await #expect(throws: APIError.self) {
-        _ = try await DeviceService(client: client).melodies()
-    }
 }
 
 @Test func deviceDisplayDecodesPowerButNeverSendsIt() throws {

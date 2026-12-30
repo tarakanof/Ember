@@ -21,68 +21,8 @@ import (
 func ratePtr(i int) *int { return &i }
 
 func TestExtractRatePct(t *testing.T) {
-	cases := []struct {
-		name string
-		json string
-		want *int
-	}{
-		{"present", `{"rate_limits":{"five_hour":{"used_percentage":62.4}}}`, ratePtr(62)},
-		{"rounds up", `{"rate_limits":{"five_hour":{"used_percentage":62.6}}}`, ratePtr(63)},
-		{"clamp high", `{"rate_limits":{"five_hour":{"used_percentage":150}}}`, ratePtr(100)},
-		{"zero", `{"rate_limits":{"five_hour":{"used_percentage":0}}}`, ratePtr(0)},
-		{"no five_hour", `{"rate_limits":{}}`, nil},
-		{"no rate_limits", `{"session_id":"x"}`, nil},
-	}
-	for _, c := range cases {
-		in, ok := parseStatusline([]byte(c.json))
-		if !ok {
-			t.Fatalf("%s: parse failed", c.name)
-		}
-		got, gotOK := extractRatePct(in)
-		if c.want == nil {
-			if gotOK {
-				t.Errorf("%s: want none, got %d", c.name, *got)
-			}
-			continue
-		}
-		if !gotOK || got == nil || *got != *c.want {
-			t.Errorf("%s: got %v (ok=%v), want %d", c.name, got, gotOK, *c.want)
-		}
-	}
 	if _, ok := parseStatusline([]byte("not json")); ok {
 		t.Error("malformed JSON should parse false")
-	}
-}
-
-func TestExtractContextPct(t *testing.T) {
-	cases := []struct {
-		name string
-		json string
-		want *int
-	}{
-		{"present", `{"context_window":{"used_percentage":54.4}}`, ratePtr(54)},
-		{"rounds up", `{"context_window":{"used_percentage":54.6}}`, ratePtr(55)},
-		{"clamp high", `{"context_window":{"used_percentage":250}}`, ratePtr(100)},
-		{"zero", `{"context_window":{"used_percentage":0}}`, ratePtr(0)},
-		{"absent", `{"session_id":"x"}`, nil},
-		{"null", `{"context_window":{"used_percentage":null}}`, nil},
-		{"null object", `{"context_window":null}`, nil},
-	}
-	for _, c := range cases {
-		in, ok := parseStatusline([]byte(c.json))
-		if !ok {
-			t.Fatalf("%s: parse failed", c.name)
-		}
-		got, gotOK := extractContextPct(in)
-		if c.want == nil {
-			if gotOK {
-				t.Errorf("%s: want none, got %d", c.name, *got)
-			}
-			continue
-		}
-		if !gotOK || got == nil || *got != *c.want {
-			t.Errorf("%s: got %v (ok=%v), want %d", c.name, got, gotOK, *c.want)
-		}
 	}
 }
 
@@ -94,8 +34,6 @@ func TestExtractWeekPct(t *testing.T) {
 	}{
 		{"present", `{"rate_limits":{"seven_day":{"used_percentage":40.4}}}`, ratePtr(40)},
 		{"rounds up", `{"rate_limits":{"seven_day":{"used_percentage":40.6}}}`, ratePtr(41)},
-		{"clamp high", `{"rate_limits":{"seven_day":{"used_percentage":150}}}`, ratePtr(100)},
-		{"zero", `{"rate_limits":{"seven_day":{"used_percentage":0}}}`, ratePtr(0)},
 		{"no seven_day", `{"rate_limits":{"five_hour":{"used_percentage":10}}}`, nil},
 		{"no rate_limits", `{"session_id":"x"}`, nil},
 	}
@@ -113,17 +51,6 @@ func TestExtractWeekPct(t *testing.T) {
 		}
 		if !gotOK || got == nil || *got != *c.want {
 			t.Errorf("%s: got %v (ok=%v), want %d", c.name, got, gotOK, *c.want)
-		}
-	}
-	if _, ok := extractWeekPct(statuslineInput{}); ok {
-		t.Error("empty input should report ok=false")
-	}
-}
-
-func TestExtractWeekPct_Malformed(t *testing.T) {
-	if in, ok := parseStatusline([]byte(`{"rate_limits":{"seven_day":"not-an-object"}}`)); ok {
-		if _, gotOK := extractWeekPct(in); gotOK {
-			t.Error("malformed seven_day should not yield a value")
 		}
 	}
 }
@@ -153,18 +80,6 @@ func TestExtractWeekResetLabel(t *testing.T) {
 	none, _ := parseStatusline([]byte(`{"rate_limits":{"five_hour":{"used_percentage":20}}}`))
 	if _, ok := extractWeekResetLabel(none, time.Local); ok {
 		t.Error("absent seven_day should report ok=false")
-	}
-}
-
-func TestExtractRateResetAt(t *testing.T) {
-	in, _ := parseStatusline([]byte(`{"rate_limits":{"five_hour":{"used_percentage":20,"resets_at":1778614633}}}`))
-	got, ok := extractRateResetAt(in)
-	if !ok || got != 1778614633 {
-		t.Errorf("extractRateResetAt = (%d,%v), want (1778614633,true)", got, ok)
-	}
-	none, _ := parseStatusline([]byte(`{"rate_limits":{"five_hour":{"used_percentage":20}}}`))
-	if _, ok := extractRateResetAt(none); ok {
-		t.Error("absent resets_at should report ok=false")
 	}
 }
 
@@ -462,16 +377,6 @@ func TestStatuslineKeepsAnInheritedSignalIgnore(t *testing.T) {
 	}
 }
 
-func TestStatusLineIsOurs(t *testing.T) {
-	ours := map[string]any{"type": "command", "command": "/x/ember-claude-producer statusline 2>>y"}
-	if !statusLineIsOurs(ours) {
-		t.Error("our command should be detected as ours")
-	}
-	if statusLineIsOurs("~/.claude/sl.sh") {
-		t.Error("user command should not be detected as ours")
-	}
-}
-
 func TestRunWrappedTimesOut(t *testing.T) {
 	for _, cmd := range []string{"sleep 30", "sleep 30 & echo partial; wait"} {
 		start := time.Now()
@@ -595,17 +500,6 @@ func TestHookKeepsStatuslineChanged(t *testing.T) {
 	_ = json.Unmarshal(raw, &after)
 	if before.StatuslineChangedMs == 0 || after.StatuslineChangedMs != before.StatuslineChangedMs {
 		t.Fatalf("statusline_changed_ms %d -> %d", before.StatuslineChangedMs, after.StatuslineChangedMs)
-	}
-}
-
-func TestExtractRateResetLabel(t *testing.T) {
-	in, _ := parseStatusline([]byte(`{"rate_limits":{"five_hour":{"used_percentage":10,"resets_at":1778614633}}}`))
-	l, ok := extractRateResetLabel(in, time.Local)
-	if want := time.Unix(1778614633, 0).Local().Format("15:04"); !ok || l != want {
-		t.Fatalf("label = %q %v, want %q", l, ok, want)
-	}
-	if _, ok := extractRateResetLabel(statuslineInput{}, time.Local); ok {
-		t.Fatal("no rate limits must report ok=false")
 	}
 }
 

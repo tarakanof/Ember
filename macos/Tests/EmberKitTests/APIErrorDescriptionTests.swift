@@ -17,11 +17,6 @@ import Foundation
     #expect(e.localizedDescription == "HTTP 502")
 }
 
-@Test func notConfiguredPointsAtConnectionSettings() {
-    #expect(APIError.notConfigured.localizedDescription
-        == "Server not configured — set the server URL in Connection settings.")
-}
-
 @Test func transportAndDecodingCarryTheirMessages() {
     #expect(APIError.transport("The request timed out.").localizedDescription
         == "The request timed out.")

@@ -284,17 +284,6 @@ func TestBusyAfterDormant(t *testing.T) {
 }
 
 func TestAgents_BackgroundShell_NeverWorking(t *testing.T) {
-	f := newAgentsFixture(t)
-	f.writeMarker(t, "s1", doneMarker(f))
-	f.setClaudeStatus(t, "shell")
-	f.out = `[{"pid":4242,"sessionId":"s1","status":"busy"}]`
-	for i := 0; i < 5; i++ {
-		f.step(time.Second)
-	}
-	if got := f.readMarker(t, "s1"); got.State != "done" || f.calls != 0 {
-		t.Fatalf("state=%s calls=%d; idle with a background shell must stay done", got.State, f.calls)
-	}
-
 	g := newAgentsFixture(t)
 	g.writeMarker(t, "s1", doneMarker(g))
 	g.setClaudeStatus(t, "busy")

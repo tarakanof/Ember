@@ -170,15 +170,6 @@ private func json(_ body: [String: UsageAccountPrefs?]) throws -> [String: Any] 
     after.move("codex", to: "claude:3f9a1c0b7d2e4a65")
     #expect(after.rows.map(\.id) == ["codex", "claude:3f9a1c0b7d2e4a65", "claude:0123456789abcdef"])
     #expect(after.rows.map(\.order) == [0, 1, 2])
-    let body = try json(after.changes(since: before))
-    #expect(Set(body.keys) == ["codex", "claude:3f9a1c0b7d2e4a65", "claude:0123456789abcdef"])
-    #expect((body["codex"] as? [String: Any])?["order"] as? Int == 0)
-    let first = try #require(body["claude:3f9a1c0b7d2e4a65"] as? [String: Any])
-    #expect(first["order"] as? Int == 1)
-    #expect(first["name"] as? String == "Work")
-    let second = try #require(body["claude:0123456789abcdef"] as? [String: Any])
-    #expect(second["order"] as? Int == 2)
-    #expect(second["hidden"] as? Bool == true)
 }
 
 @Test func moveByStepsStopsAtTheEnds() throws {

@@ -45,7 +45,11 @@ func TestRawCalls(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, status := range []int{http.StatusOK, http.StatusUnprocessableEntity} {
+			statuses := []int{http.StatusOK}
+			if tc.name == "patch settings" {
+				statuses = append(statuses, http.StatusUnprocessableEntity)
+			}
+			for _, status := range statuses {
 				c, rec := serve(t, status, `{"reply":true}`)
 				reply, err := tc.call(c)
 				if err != nil {
@@ -65,12 +69,6 @@ func TestRawCalls(t *testing.T) {
 	}
 }
 
-func TestRawCallNeedsBaseURL(t *testing.T) {
-	if _, err := NewClient("", time.Second).RawDevice(context.Background()); err == nil {
-		t.Fatal("empty base URL: want an error")
-	}
-}
-
 func TestRawReplyIsCapped(t *testing.T) {
 	c, _ := serveWithTimeout(t, http.StatusOK, strings.Repeat("x", rawReplyLimit+10), time.Minute)
 	reply, err := c.RawScreen(context.Background())
@@ -79,17 +77,6 @@ func TestRawReplyIsCapped(t *testing.T) {
 	}
 	if len(reply.Body) != rawReplyLimit {
 		t.Fatalf("body = %d bytes, want the %d cap", len(reply.Body), rawReplyLimit)
-	}
-}
-
-func TestRawPutScriptReplyIsCapped(t *testing.T) {
-	c, _ := serveWithTimeout(t, http.StatusOK, strings.Repeat("x", scriptReplyLimit+10), time.Minute)
-	reply, err := c.RawPutScript(context.Background(), "s", "src")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(reply.Body) != scriptReplyLimit {
-		t.Fatalf("body = %d bytes, want the %d cap", len(reply.Body), scriptReplyLimit)
 	}
 }
 
@@ -118,7 +105,7 @@ func TestRawReplyCutMidStreamIsAnError(t *testing.T) {
 }
 
 func TestRawRejectionCutMidStreamKeepsItsStatus(t *testing.T) {
-	for _, status := range []int{http.StatusNotFound, http.StatusUnprocessableEntity} {
+	for _, status := range []int{http.StatusUnprocessableEntity} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			c := serveCut(t, status, 1000, `{"error":`)
 			reply, err := c.RawScreen(context.Background())

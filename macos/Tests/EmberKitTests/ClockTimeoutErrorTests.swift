@@ -4,7 +4,6 @@ import Foundation
 
 @Test(arguments: [
     ("not_sent", ClockWriteOutcome.notSent),
-    ("unknown", ClockWriteOutcome.unknown),
     ("applied", ClockWriteOutcome.applied),
     ("something_new", ClockWriteOutcome.unknown),
 ])

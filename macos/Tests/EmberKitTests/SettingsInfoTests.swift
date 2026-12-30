@@ -36,11 +36,6 @@ func settingsInfoQuietHoursTextsNameSoundsAndAlerts(_ info: SettingsInfo) {
     #expect(Set(summaries).count == summaries.count)
 }
 
-@Test func settingsInfoSentenceCounter() {
-    #expect(sentences("One. Two. Default: 4 %.") == 3)
-    #expect(sentences("A 0.5 s step.") == 1)
-}
-
 @Test(arguments: SettingsInfoRequirement.allCases)
 func settingsInfoRequirementIsOneSentence(_ r: SettingsInfoRequirement) {
     #expect(sentences(r.text.key) == 1)

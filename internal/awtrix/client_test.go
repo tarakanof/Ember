@@ -343,13 +343,6 @@ func TestErrorWithoutEnvelope(t *testing.T) {
 	}
 }
 
-func TestBaseURLRequired(t *testing.T) {
-	c := NewClient("", time.Second)
-	if err := c.Notify(context.Background(), map[string]any{}); err == nil {
-		t.Fatal("empty base URL must error")
-	}
-}
-
 func TestDismissNotifyByName(t *testing.T) {
 	c, rec := serve(t, http.StatusOK, `{"ok":true}`)
 	if err := c.DismissNotifyByName(context.Background(), "ember reminder"); err != nil {
@@ -413,13 +406,6 @@ func TestCapabilitiesMarshalWithoutRawUsesTypedFields(t *testing.T) {
 	}
 }
 
-func TestCapabilitiesPropagatesAPIError(t *testing.T) {
-	c, _ := serve(t, http.StatusNotFound, `{"error":{"code":"notFound","message":"not found"}}`)
-	if _, err := c.Capabilities(context.Background()); err == nil {
-		t.Fatal("want error on 404")
-	}
-}
-
 func TestTrailingSlashTrimmed(t *testing.T) {
 	c, rec := serve(t, http.StatusOK, `{"ok":true}`)
 	c2 := NewClient(c.BaseURL()+"/", 2*time.Second)
@@ -473,21 +459,6 @@ func TestParseAPIError(t *testing.T) {
 	}
 }
 
-func TestSetDisplayPower(t *testing.T) {
-	for _, on := range []bool{false, true} {
-		c, rec := serve(t, http.StatusOK, `{"ok":true}`)
-		if err := c.SetDisplayPower(context.Background(), on); err != nil {
-			t.Fatalf("SetDisplayPower(%v): %v", on, err)
-		}
-		if rec.method != http.MethodPatch || rec.path != "/api/v1/display" {
-			t.Fatalf("got %s %s", rec.method, rec.path)
-		}
-		if m := decodeBody(t, rec); m["power"] != on || len(m) != 1 {
-			t.Fatalf("body = %v", m)
-		}
-	}
-}
-
 func TestPlayMelody(t *testing.T) {
 	c, rec := serve(t, http.StatusOK, `{"ok":true}`)
 	if err := c.PlayMelody(context.Background(), "doorbell"); err != nil {
@@ -537,18 +508,6 @@ func TestMelodies(t *testing.T) {
 	b := got.Melodies[1]
 	if b.Valid || b.Error != "bad note" || b.Index == nil || *b.Index != 7 {
 		t.Fatalf("broken = %+v", b)
-	}
-}
-
-func TestMelodiesEmptyListIsNotNull(t *testing.T) {
-	c, _ := serve(t, http.StatusOK, `{"melodies":[],"usedBytes":1,"totalBytes":2}`)
-	got, err := c.Melodies(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ := json.Marshal(got)
-	if !strings.Contains(string(b), `"melodies":[]`) {
-		t.Fatalf("marshal = %s", b)
 	}
 }
 

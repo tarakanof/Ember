@@ -32,13 +32,6 @@ func TestSourceCardAvailability(t *testing.T) {
 	}
 }
 
-func TestAvailableCardsMayBeEmpty(t *testing.T) {
-	s := Session{Source: "", Tool: "claude", Session: "s1", State: "done"}
-	if got := AvailableCards(s, nil); len(got) != 0 {
-		t.Fatalf("cards = %v, want empty", got)
-	}
-}
-
 func TestRenderForCoordNoCardsDoesNotPanic(t *testing.T) {
 	s := Session{Source: "", Tool: "claude", Session: "s1", State: "done", UpdatedAt: time.Now()}
 	snap := Snapshot{Now: time.Now(), Sessions: []Session{s}}

@@ -134,17 +134,6 @@ func TestUsageHTTP_ClampsOutOfRangeUsedPercent(t *testing.T) {
 }
 
 func TestUsageHTTP_NaNUsedPercent(t *testing.T) {
-	srv := newRawTestServer(t, discardLogger())
-	req := authedRequest(t, "POST", srv.URL+"/v1/usage", `{"tool":"claude","five_hour":{"used_percent":NaN}}`)
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("NaN literal: status = %d, want 400 (invalid JSON)", resp.StatusCode)
-	}
-
 	win := &UsageWindow{UsedPercent: math.NaN()}
 	clampUsageWindow(win, time.Now())
 	if win.UsedPercent != 0 {

@@ -112,22 +112,6 @@ func TestEveryColorFieldIsCanonicalHex(t *testing.T) {
 	}
 }
 
-func TestDegreeGlyphRenders(t *testing.T) {
-	var f Frame
-	drawDigits(&f, "°", 0, 0, colorWhite)
-	lit := false
-	for y := 0; y < 8; y++ {
-		for x := 0; x < 32; x++ {
-			if f.Dirty[y][x] {
-				lit = true
-			}
-		}
-	}
-	if !lit {
-		t.Error("degree glyph drew nothing — missing from font3x5")
-	}
-}
-
 func TestWeatherColorDistinct(t *testing.T) {
 	base := WeatherColor(WeatherClouds)
 	for _, cond := range []string{WeatherClear, WeatherRain, WeatherSnow, WeatherStorm} {

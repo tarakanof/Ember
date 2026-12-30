@@ -947,11 +947,11 @@ private func waitUntil(_ cond: () async -> Bool) async {
     let bridge = FakeBridge(), sink = FakeSink()
     await bridge.setArt(nil)
     await bridge.setSnapshot(MusicPlayerInfo(state: .playing, name: "Song", persistentID: "T1"))
-    await bridge.set(snapDelay: .milliseconds(1200))
+    await bridge.set(snapDelay: .milliseconds(200))
     let pusher = AppleMusicPusher(bridge: bridge, sink: sink, player: "M4")
     let listener = MusicCommandListener(bridge: bridge, pusher: pusher, sleep: Sleeps().sleep)
     let source = FakeCommands([.failure(APIError.transport("down")),
-                               .success([NowPlayingCommand(id: "queued", action: .next, ageMs: 4_000)])])
+                               .success([NowPlayingCommand(id: "queued", action: .next, ageMs: 4_900)])])
     listener.start(source: source, player: "M4")
     await waitUntil { await source.calls >= 3 }
     await pusher.drain()

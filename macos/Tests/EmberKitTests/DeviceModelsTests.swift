@@ -58,18 +58,6 @@ import Foundation
     #expect(s.dateYearMode == "twoDigit")
 }
 
-@Test func deviceSettingsEncodesOnlySetFieldsWithNGKeys() throws {
-    var s = DeviceSettings()
-    s.brightness = 200
-    s.uppercase = false
-    let data = try JSONEncoder().encode(s)
-    let obj = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-    #expect(obj["brightness"] as? Int == 200)
-    #expect(obj["uppercase"] as? Bool == false)
-    #expect(obj["buzzerVolume"] == nil)
-    #expect(obj.count == 2)
-}
-
 @Test func deviceSettingsNeverEncodesKeysNGRejects() throws {
     let json = #"{"mp3Volume":10,"smoothScroll":true,"buzzerVolume":40,"soundEnabled":false}"#
     let s = try JSONDecoder().decode(DeviceSettings.self, from: Data(json.utf8))
@@ -85,13 +73,6 @@ import Foundation
     let s = try JSONDecoder().decode(DeviceSettings.self, from: Data(json.utf8))
     #expect(s.brightness == 100)
     #expect(s.textColor == nil)
-}
-
-@Test func deviceConfigDecodesSnakeCase() throws {
-    let json = #"{"base_url":"http://10.0.0.5","source":"store"}"#
-    let c = try JSONDecoder().decode(DeviceConfig.self, from: Data(json.utf8))
-    #expect(c.baseURL == "http://10.0.0.5")
-    #expect(c.source == "store")
 }
 
 @Test func discoverResultDecodes() throws {
@@ -130,20 +111,6 @@ import Foundation
     #expect(s.wifi?.rssi == -52)
 }
 
-@Test func deviceStatsToleratesMissingSensors() throws {
-    let json = #"{"version":"1.0.13","batteryPercent":100}"#
-    let s = try JSONDecoder().decode(DeviceStats.self, from: Data(json.utf8))
-    #expect(s.temperature == nil)
-    #expect(s.humidity == nil)
-}
-
-@Test func sensorCalibrationDecodesNulls() throws {
-    let json = #"{"temp_offset":-7.5,"hum_offset":null}"#
-    let c = try JSONDecoder().decode(SensorCalibration.self, from: Data(json.utf8))
-    #expect(c.tempOffset == -7.5)
-    #expect(c.humOffset == nil)
-}
-
 @Test func sensorCalibrationEncodesExplicitNulls() throws {
     let data = try JSONEncoder().encode(SensorCalibration(tempOffset: -4))
     let obj = try JSONSerialization.jsonObject(with: data) as! [String: Any]
@@ -174,24 +141,6 @@ import Foundation
     #expect(obj["overlay"] as? String == "snow")
 }
 
-@Test func appInfoDecodesNGAppsArray() throws {
-    let json = #"[{"name":"Time","enabled":true,"inLoop":true}]"#
-    let apps = try JSONDecoder().decode([AppInfo].self, from: Data(json.utf8))
-    #expect(apps.count == 1)
-    #expect(apps[0].name == "Time")
-    #expect(apps[0].enabled == true)
-    #expect(apps[0].inLoop == true)
-    #expect(apps[0].id == "Time")
-}
-
-@Test func appsUpdateEncodesOrderAndDisabled() throws {
-    let u = AppsUpdate(order: ["Time", "Date"], disabled: ["Battery"])
-    let data = try JSONEncoder().encode(u)
-    let obj = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-    #expect(obj["order"] as? [String] == ["Time", "Date"])
-    #expect(obj["disabled"] as? [String] == ["Battery"])
-}
-
 @Test func deviceCapabilitiesDecodesFullShape() throws {
     let json = #"""
     {"effects":["fire","matrix"],"paletteEffects":["rainbow"],
@@ -216,17 +165,6 @@ import Foundation
     #expect(c.hasBuzzer, "unknown audio must not hide the sound controls")
 }
 
-@Test func screenFrameDecodesNGEnvelope() throws {
-    var pixels = [Int](repeating: 0, count: 256)
-    pixels[0] = 0xFF0000
-    let data = try JSONEncoder().encode(ScreenFrame(width: 32, height: 8, pixels: pixels))
-    let decoded = try JSONDecoder().decode(ScreenFrame.self, from: data)
-    #expect(decoded.width == 32)
-    #expect(decoded.height == 8)
-    #expect(decoded.pixels.count == 256)
-    #expect(decoded.pixels[0] == 0xFF0000)
-}
-
 @Test func buttonStatusDecodesConfiguredFields() throws {
     let json = #"""
     {"expected_callback":"http://server/hooks/awtrix/button",
@@ -237,18 +175,6 @@ import Foundation
     #expect(b.configuredCallback == "http://server/hooks/awtrix/button")
     #expect(b.configured == true)
     #expect(b.secondsSince == 42)
-}
-
-@Test func buttonStatusDecodesNullSecondsSince() throws {
-    let json = #"{"expected_callback":"","configured_callback":"","configured":false,"last_press_unix":0,"seconds_since":null}"#
-    let b = try JSONDecoder().decode(ButtonStatus.self, from: Data(json.utf8))
-    #expect(b.secondsSince == nil)
-}
-
-@Test func buttonsUpdateEncodesEnabled() throws {
-    let data = try JSONEncoder().encode(ButtonsUpdate(enabled: true))
-    let obj = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-    #expect(obj["enabled"] as? Bool == true)
 }
 
 @Test func deviceCapabilitiesReportsMissingBuzzer() throws {

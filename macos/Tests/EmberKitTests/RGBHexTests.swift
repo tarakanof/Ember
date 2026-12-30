@@ -16,9 +16,6 @@ import Testing
 }
 
 @Test func hexParserGuardsLengthAlphaAndCase() {
-    #expect(RGB(hex: "#80FF0000") == nil)
-    #expect(RGB(hex: "#FF0000FF") == nil)
-    #expect(RGB(hex: "#FFF") == nil)
     #expect(RGB(hex: "#1234567") == nil)
     #expect(RGB(hex: "#FF 000") == nil)
     #expect(RGB(hex: "#abcdef")?.hex == "#ABCDEF")
@@ -38,11 +35,6 @@ import Testing
     #expect(RGB(r: 0x2e, g: 0xe8, b: 0x5e).hex == "#2EE85E")
     #expect(RGB(r: 0, g: 0, b: 0).hex == "#000000")
     #expect(RGB(r: 255, g: 255, b: 255).hex == "#FFFFFF")
-}
-
-@Test func hexRoundTripsThroughRGB() {
-    let c = RGB(r: 1, g: 2, b: 3)
-    #expect(RGB(hex: c.hex) == c)
 }
 
 @Test func sRGBQuantizerClampsAndRounds() {

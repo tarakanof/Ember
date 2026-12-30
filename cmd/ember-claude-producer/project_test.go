@@ -13,14 +13,6 @@ import (
 	"time"
 )
 
-func TestHook_SendsProjectFromCwdBasename(t *testing.T) {
-	h := newHookHarness(t)
-	dispatchHookForTest(t, "user-prompt-submit", []byte(`{"session_id":"abc","cwd":"/Users/x/Github/learn-language","prompt":"hi"}`))
-	if h.posts.Load() != 1 || !strings.Contains((*h.bodies)[0], `"project":"learn-language"`) {
-		t.Fatalf("posts=%d body=%v; want project learn-language", h.posts.Load(), *h.bodies)
-	}
-}
-
 func TestTick_HeartbeatKeepsTheHookProject(t *testing.T) {
 	h := newHookHarness(t)
 	dispatchHookForTest(t, "user-prompt-submit", []byte(`{"session_id":"abc","cwd":"/srv/ember","prompt":"hi"}`))

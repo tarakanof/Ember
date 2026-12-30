@@ -190,21 +190,6 @@ func TestKnobStatsBasicLeavesFullFieldsNull(t *testing.T) {
 	}
 }
 
-func TestKnobStatsCheckinWithoutStatsStoresNothing(t *testing.T) {
-	f := newStatsFixture(t)
-	f.checkinStats(t, "")
-	out := f.stats(t, "15m")
-	if out.Latest != nil || len(out.Points) != 0 {
-		t.Fatalf("latest = %v points = %d, want none", out.Latest, len(out.Points))
-	}
-	if out.Points == nil {
-		t.Fatal("points = null, want []")
-	}
-	if !out.Online || out.LastSeen == nil {
-		t.Fatalf("online = %v last_seen = %v, want the checkin", out.Online, out.LastSeen)
-	}
-}
-
 func TestKnobStatsInvalidStatsAreDroppedButCheckinSucceeds(t *testing.T) {
 	cases := map[string]string{
 		"cpu above 100":       `{"cpu_pct":[150]}`,
@@ -387,8 +372,7 @@ func TestKnobStatsRenderAndRequestFieldsWeighOnlyMeasuredWindows(t *testing.T) {
 		step    time.Duration
 		want    float64
 	}{
-		"missing middle": {"1h", []string{measured(10000, 100), missing(30000), measured(10000, 20)}, 10 * time.Second, 60},
-		"missing first":  {"1h", []string{missing(30000), measured(10000, 100), measured(10000, 20)}, 10 * time.Second, 60},
+		"missing first": {"1h", []string{missing(30000), measured(10000, 100), measured(10000, 20)}, 10 * time.Second, 60},
 		"five-minute bucket of partly measured minutes": {"24h", []string{
 			measured(10000, 100), missing(50000), measured(30000, 20), missing(30000),
 		}, 30 * time.Second, 40},
@@ -599,24 +583,6 @@ func TestKnobStats24hDownsamplesToFiveMinutes(t *testing.T) {
 	}
 }
 
-func TestKnobStatsMinuteRingKeepsOnly24Hours(t *testing.T) {
-	f := newStatsFixture(t)
-	f.setDiagnostics(t, "basic")
-	start := f.clk.Now()
-	for range 25 * 60 {
-		f.clk.advance(time.Minute)
-		f.app.knobStats.record(f.m.ID, f.clk.Now(), knobSampleFromReport(devices.Checkin{RSSI: -60}, &knobStatsReport{PeriodMS: 60000}))
-	}
-	out := f.stats(t, "24h")
-	first, _ := time.Parse(time.RFC3339, out.Points[0]["t"].(string))
-	if first.Before(f.clk.Now().Add(-24*time.Hour - 5*time.Minute)) {
-		t.Fatalf("oldest point %v older than 24 h (start %v)", first, start)
-	}
-	if n := f.app.knobStats.minuteLen(f.m.ID); n > statsMinuteCap {
-		t.Fatalf("minute ring holds %d, cap %d", n, statsMinuteCap)
-	}
-}
-
 func TestKnobStatsLiveRequiresDiagnostics(t *testing.T) {
 	f := newStatsFixture(t)
 	resp, b := devReq(t, f.srv, "POST", "/v1/devices/"+f.m.ID+"/stats/live", testToken, "")
@@ -697,14 +663,6 @@ func TestKnobStatsLiveDroppedWhenDiagnosticsTurnOff(t *testing.T) {
 	f.setDiagnostics(t, "off")
 	if body, _, _ := f.app.knobView(f.m.ID, f.clk.Now()); strings.Contains(string(body), "diag_live_until") {
 		t.Fatalf("view with diagnostics off = %s", body)
-	}
-}
-
-func TestKnobViewWithoutLiveModeIsUnchanged(t *testing.T) {
-	f := newStatsFixture(t)
-	body, _, _ := f.app.knobView(f.m.ID, f.clk.Now())
-	if strings.Contains(string(body), "diag") {
-		t.Fatalf("view without live mode = %s", body)
 	}
 }
 

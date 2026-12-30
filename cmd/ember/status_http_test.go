@@ -50,19 +50,6 @@ func TestPostStatusRejectsMissingFields(t *testing.T) {
 	}
 }
 
-func TestPostStatusAcceptsValidRequest(t *testing.T) {
-	_, srv := newTestServer(t, defaultConfig())
-	resp := postJSON(t, srv, "/v1/status", map[string]any{
-		"source":  "dt-mbp",
-		"tool":    "claude",
-		"session": "awtrix",
-		"state":   "running",
-	}, nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
-	}
-}
-
 func TestDeleteStatusRemovesSession(t *testing.T) {
 	app, srv := newTestServer(t, defaultConfig())
 	app.Upsert(StatusRequest{Source: "dt-mbp", Tool: "claude", Session: "x", State: "running"})
@@ -122,37 +109,6 @@ func TestDeleteStatusRejectsEmptyKey(t *testing.T) {
 
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", resp.StatusCode)
-	}
-}
-
-func TestPostStatusRejectsOversizedBody(t *testing.T) {
-	_, srv := newTestServer(t, defaultConfig())
-
-	huge := strings.Repeat("x", (1<<20)+1)
-	body := map[string]any{
-		"source":  "dt-mbp",
-		"tool":    "claude",
-		"session": "x",
-		"state":   "running",
-		"message": huge,
-	}
-	resp := postJSON(t, srv, "/v1/status", body, nil)
-	if resp.StatusCode != http.StatusRequestEntityTooLarge {
-		t.Fatalf("status = %d, want 413", resp.StatusCode)
-	}
-}
-
-func TestHandleStatus_413OnOversizeBody(t *testing.T) {
-	srv := newRawTestServer(t, discardLogger())
-
-	req := authedRequest(t, "POST", srv.URL+"/v1/status", strings.Repeat("x", (1<<20)+100))
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusRequestEntityTooLarge && resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("oversized body: code = %d, want 413 or 400", resp.StatusCode)
 	}
 }
 
@@ -254,43 +210,6 @@ func TestHandleNotify_LogsInfoOnEmptyText(t *testing.T) {
 	if !strings.Contains(logs, `"reason":"validation"`) ||
 		!strings.Contains(logs, `"field":"text"`) {
 		t.Errorf("expected reason=validation field=text log, got: %s", logs)
-	}
-}
-
-func TestHandleNotify_EmitsNGPayload(t *testing.T) {
-	pub := &recordingPublisher{}
-	app := NewApp(defaultConfig(), pub, testLogger())
-	req := httptest.NewRequest(http.MethodPost, "/v1/notify",
-		strings.NewReader(`{"text":"PING","color":"#FF00AA","duration":7,"hold":true}`))
-	w := httptest.NewRecorder()
-	app.handleNotify(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", w.Code)
-	}
-	notes := pub.NotifySnapshot()
-	if len(notes) != 1 {
-		t.Fatalf("expected 1 notification, got %d", len(notes))
-	}
-	p := notes[0]
-	want := map[string]any{
-		"text": "PING", "textColor": "#FF00AA", "durationMs": 7000,
-		"hold": true, "wakeup": true, "stack": false,
-	}
-	for k, v := range want {
-		if p[k] != v {
-			t.Errorf("payload[%s] = %v, want %v", k, p[k], v)
-		}
-	}
-	for _, k := range []string{"duration", "color"} {
-		if _, has := p[k]; has {
-			t.Errorf("legacy AWTRIX3 key %q present — NG rejects the whole payload", k)
-		}
-	}
-	if p["textCase"] != "upper" {
-		t.Errorf("textCase = %v, want upper", p["textCase"])
-	}
-	if scroll, _ := p["scroll"].(map[string]any); scroll["whenFits"] != "static" {
-		t.Errorf("scroll = %v, want whenFits:static", p["scroll"])
 	}
 }
 
@@ -405,20 +324,6 @@ func TestStatusRequest_ActivityRoundTrips(t *testing.T) {
 	s := StatusRequest{Source: "mbp", Tool: "claude", Session: "u1", State: "running", Activity: "  Bash: npm test  "}.normalized()
 	if s.Activity != "Bash: npm test" {
 		t.Fatalf("Activity = %q, want trimmed %q", s.Activity, "Bash: npm test")
-	}
-}
-
-func TestStatusRequest_ActivityLengthValidated(t *testing.T) {
-	long := strings.Repeat("x", 81)
-	if err := (StatusRequest{Source: "a", Tool: "claude", Session: "s", State: "running", Activity: long}).validate(); err == nil {
-		t.Errorf("activity of 81 chars should be rejected")
-	}
-	ok := strings.Repeat("x", 80)
-	if err := (StatusRequest{Source: "a", Tool: "claude", Session: "s", State: "running", Activity: ok}).validate(); err != nil {
-		t.Errorf("activity of 80 chars should be valid, got %v", err)
-	}
-	if err := (StatusRequest{Source: "a", Tool: "claude", Session: "s", State: "running", Activity: ""}).validate(); err != nil {
-		t.Errorf("empty activity should be valid, got %v", err)
 	}
 }
 

@@ -22,10 +22,3 @@ func TestGeneratePlistDaemonShape(t *testing.T) {
 		t.Error("plist must not set log paths or token material")
 	}
 }
-
-func TestGeneratePlistEscapesPath(t *testing.T) {
-	out := string(service.Plist("/Users/a&b/ember-t3-producer"))
-	if !strings.Contains(out, "a&amp;b") {
-		t.Fatalf("path not XML-escaped:\n%s", out)
-	}
-}

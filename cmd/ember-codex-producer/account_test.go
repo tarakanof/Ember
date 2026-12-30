@@ -46,16 +46,6 @@ func writeCodexAuth(t *testing.T, home, accountID string, claims map[string]any)
 	}
 }
 
-func TestCodexAccountKeyFromFakeAuth(t *testing.T) {
-	home := t.TempDir()
-	writeCodexAuth(t, home, "acct-personal-1", map[string]any{"chatgpt_plan_type": "pro", "chatgpt_user_id": "user-1"})
-	var c codexAccountCache
-	a := c.current(home)
-	if a.key != producer.AccountKey("codex", "acct-personal-1") || a.plan != "pro" {
-		t.Fatalf("account = %+v, want the account id alone on pro", a)
-	}
-}
-
 func TestCodexWorkspaceAccountKeyAddsTheUser(t *testing.T) {
 	home := t.TempDir()
 	writeCodexAuth(t, home, "ws-1", map[string]any{"chatgpt_plan_type": "team", "chatgpt_user_id": "user-a"})

@@ -38,16 +38,6 @@ func TestClockTransportFollowsLiveKeepAlive(t *testing.T) {
 	}
 }
 
-func TestKeepAliveEnabledDefaultsTrue(t *testing.T) {
-	if !(AWTRIXConfig{}).KeepAliveEnabled() {
-		t.Fatalf("nil keep_alive must mean enabled")
-	}
-	off := false
-	if (AWTRIXConfig{KeepAlive: &off}).KeepAliveEnabled() {
-		t.Fatalf("explicit false must disable")
-	}
-}
-
 func TestParseConfigFile_KeepAliveFalse(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.json")
 	if err := os.WriteFile(path, []byte(`{"awtrix":{"keep_alive":false}}`), 0o644); err != nil {

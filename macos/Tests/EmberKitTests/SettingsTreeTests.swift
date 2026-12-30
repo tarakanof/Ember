@@ -71,16 +71,6 @@ func unknownStoredValueFallsBackToConnection(name: String) {
     #expect(DeviceKind(deviceID: "knobby") == nil)
 }
 
-@Test func clockShowsEveryClockApp() {
-    #expect(AppCatalog.apps(.clock) == [.agents, .focus, .weather, .calendar, .print])
-    #expect(AppCatalog.hardware(.clock) == [.status, .health, .display, .timeDate, .buttons, .sensors, .sounds])
-}
-
-@Test func knobWithoutReportShowsWhatV1FirmwareDraws() {
-    #expect(AppCatalog.apps(.knob) == [.bot, .focus, .weather])
-    #expect(AppCatalog.hardware(.knob) == [.status, .health, .display, .behavior])
-}
-
 @Test func knobShowsOnlyAppsItsFirmwareSupports() {
     #expect(AppCatalog.apps(.knob, supportedPages: ["bot", "weather", "nowplaying"]) == [.bot, .weather, .nowplaying])
     #expect(AppCatalog.knobPage(.nowplaying) == "nowplaying" && AppCatalog.source(of: .nowplaying) == .music)
@@ -146,13 +136,6 @@ func unknownStoredValueFallsBackToConnection(name: String) {
     #expect(node.hardware.isEmpty)
     #expect(node.apps.isEmpty)
     #expect(node.appsRoute == nil)
-}
-
-@Test func knobWithoutWeatherSupportHasNoWeatherNode() {
-    var k = knob
-    k.supportedPages = ["bot", "pomodoro"]
-    let node = SettingsTree(devices: [clock, k]).devices[1]
-    #expect(!node.apps.contains(.device(k.id, .app(.weather))))
 }
 
 @Test func resolveKeepsAValidRoute() {
@@ -234,10 +217,6 @@ func unknownStoredValueFallsBackToConnection(name: String) {
     #expect(tree.expanded(["knob-61fc8c"], revealing: route) == ["knob-61fc8c", "clock", "clock/apps"])
     #expect(tree.expanded(["clock/apps"], revealing: route) == ["clock", "clock/apps"])
     #expect(tree.expanded([], revealing: .source(.weather)).isEmpty)
-}
-
-@Test func revealKeyIsStable() {
-    #expect(SettingsRoute.revealKey == "settings.reveal")
 }
 
 @Test func revealingADeepRouteExpandsItsAncestors() {

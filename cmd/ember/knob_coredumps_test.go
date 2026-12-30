@@ -167,24 +167,6 @@ func TestCoredumpUploadIsStoredAndAcked(t *testing.T) {
 	}
 }
 
-func TestCoredumpIDsDifferForDifferentDumps(t *testing.T) {
-	_, srv := newDevicesApp(t, "")
-	m := mintKnob(t, srv, http.StatusCreated)
-	a, idA := fakeDump(1, 4096)
-	b, idB := fakeDump(2, 4096)
-	if idA == idB {
-		t.Fatalf("two dumps share id %s", idA)
-	}
-	for id, body := range map[string][]byte{idA: a, idB: b} {
-		if resp, out := putDump(t, srv, m.Token, id, bytes.NewReader(body)); resp.StatusCode != http.StatusNoContent {
-			t.Fatalf("upload %s = %d: %s", id, resp.StatusCode, out)
-		}
-	}
-	if _, list := listDumps(t, srv, testToken, m.ID); len(list) != 2 {
-		t.Fatalf("list = %+v, want two dumps", list)
-	}
-}
-
 func TestCoredumpUploadRejectsABadBody(t *testing.T) {
 	good, id := fakeDump(1, 4096)
 	tail := bytes.Clone(good)

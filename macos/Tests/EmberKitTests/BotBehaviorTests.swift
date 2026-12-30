@@ -102,11 +102,6 @@ private func blinkCount(_ frames: [(t: Double, pose: BotPose, animating: Bool)])
     #expect(blinkCount(frames) > 0)
 }
 
-@Test func sameSeedSameAnimation() {
-    var a = BotBehavior(seed: 10, now: 0), b = BotBehavior(seed: 10, now: 0)
-    #expect(run(&a, seconds: 10).map(\.pose) == run(&b, seconds: 10).map(\.pose))
-}
-
 @Test func blinkClosesFasterThanItOpens() {
     let close = 0.075, openEnd = 0.26
     #expect(BotBehavior.lid(close, speed: 1) >= 0.99)

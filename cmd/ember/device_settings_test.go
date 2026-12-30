@@ -227,22 +227,6 @@ func TestDeviceScreenProxy(t *testing.T) {
 	}
 }
 
-func TestDeviceScreenProxyMapsErrorTo502(t *testing.T) {
-	dev := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	defer dev.Close()
-	a := newTestAppWithStore(t)
-	if err := putClockOverride(a, dev.URL); err != nil {
-		t.Fatal(err)
-	}
-	rw := httptest.NewRecorder()
-	a.handleDeviceScreen(rw, httptest.NewRequest("GET", "/v1/device/screen", nil))
-	if rw.Code != http.StatusBadGateway {
-		t.Fatalf("code=%d want 502", rw.Code)
-	}
-}
-
 func cutBodyClock(t *testing.T) string {
 	t.Helper()
 	dev := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

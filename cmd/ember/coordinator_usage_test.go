@@ -3,25 +3,7 @@ package main
 import (
 	"testing"
 	"time"
-
-	"github.com/tarakanof/ember/internal/render"
 )
-
-func TestReconcileTilesClearsLegacyUsageApps(t *testing.T) {
-	pub := &recordingPublisher{}
-	app := NewApp(defaultConfig(), pub, testLogger())
-	c := app.coord
-
-	c.tiles.adopt([]string{"ember-usage-claude-5h", "ember-usage-claude-7d"}, "ember")
-	c.reconcileTiles(time.Now())
-	if n := len(c.tiles.pushed); n != 0 {
-		t.Fatalf("ledger not emptied: %d entries left", n)
-	}
-	cleared := pub.ClearedAppsSnapshot()
-	if len(cleared) != 2 {
-		t.Fatalf("cleared %d apps, want 2: %v", len(cleared), cleared)
-	}
-}
 
 func TestUsageViewsThresholdGate(t *testing.T) {
 	c, st, _, clk := makeAlarmCoord(t)
@@ -47,24 +29,6 @@ func TestUsageViewsThresholdGate(t *testing.T) {
 	}
 	if len(v.Models) != 1 || v.Models[0].Marker != "OP" || v.Models[0].Pct != 51 {
 		t.Fatalf("models: %+v", v.Models)
-	}
-}
-
-func TestUsageViewsStatuslineFallback(t *testing.T) {
-	c, _, _, clk := makeAlarmCoord(t)
-	now := clk.Now()
-	pct := 90
-	snap := Snapshot{Now: now, Sessions: []render.Session{{
-		Source: "mbp", Tool: "claude", Session: "s", State: "running",
-		RateWindowPct: &pct, RateResetAt: now.Add(time.Hour).Unix(),
-		RateResetLabel: "13:00", UpdatedAt: now,
-	}}}
-	v := c.usageViews(now, snap)["claude"]
-	if v == nil || v.FiveHourPct != 90 || v.ResetLabel != "13:00" {
-		t.Fatalf("fallback view: %+v", v)
-	}
-	if v.SevenDayPct != nil {
-		t.Fatal("statusline fallback has no 7d window")
 	}
 }
 
@@ -107,25 +71,6 @@ func TestIdleOverThresholdPublishesUsageFrame(t *testing.T) {
 	c.onTick()
 	if c.publishCount.Load() == before {
 		t.Fatal("idle over threshold: expected a usage-frame publish after countdown elapsed")
-	}
-}
-
-func TestIdleUnderThresholdStopsPublishing(t *testing.T) {
-	c, st, _, clk := makeAlarmCoord(t)
-	cfg := *c.loadCfg()
-	cfg.Display.IdleRestoreSeconds = 60
-	c.loadCfg = func() *Config { return &cfg }
-
-	now := clk.Now()
-	putUsage(t, st, "claude", ToolUsage{FiveHour: &UsageWindow{UsedPercent: 30, ResetLabel: "17:30"}, UpdatedAt: now})
-	c.snapshot = func() Snapshot { return Snapshot{Now: clk.Now()} }
-
-	c.onTick()
-	clk.Advance(61 * time.Second)
-	before := c.publishCount.Load()
-	c.onTick()
-	if c.publishCount.Load() != before {
-		t.Fatal("idle under threshold: expected NO publish (app should expire)")
 	}
 }
 

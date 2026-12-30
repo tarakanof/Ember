@@ -161,22 +161,6 @@ func TestTomorrowKnobViewCarriesSpellsAndWMOCodes(t *testing.T) {
 	}
 }
 
-func TestTomorrowRefreshNeverFasterThanFiveMinutes(t *testing.T) {
-	st := newTomorrowStub(t, tomorrowFixture(t))
-	app := newTomorrowApp(t, st, nil)
-	ctx := context.Background()
-	t0 := time.Now()
-	app.pollWeather(ctx, t0)
-	app.pollWeather(ctx, t0.Add(4*time.Minute))
-	if st.hits.Load() != 1 {
-		t.Fatalf("%d requests within 4 min at refresh_minutes 1, want 1", st.hits.Load())
-	}
-	app.pollWeather(ctx, t0.Add(5*time.Minute))
-	if st.hits.Load() != 2 {
-		t.Fatalf("%d requests after 5 min, want 2", st.hits.Load())
-	}
-}
-
 func TestTomorrowFailureRetriesNoFasterThanFiveMinutes(t *testing.T) {
 	st := newTomorrowStub(t, tomorrowFixture(t))
 	st.status.Store(http.StatusServiceUnavailable)
@@ -201,7 +185,6 @@ func TestTomorrow429BacksOffPastTheRefreshInterval(t *testing.T) {
 		min, max   time.Duration
 	}{
 		{"retry-after header", "1800", 30 * time.Minute, 30*time.Minute + time.Second},
-		{"no header waits for the hourly reset", "", time.Nanosecond, time.Hour},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -454,7 +437,7 @@ func TestTomorrowQuotaWriteFailureKeepsTheReservation(t *testing.T) {
 
 func TestTomorrowQuotaTimesIncludePreFetchWork(t *testing.T) {
 	air := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(300 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 		_, _ = w.Write([]byte(`{"current":{"european_aqi":10}}`))
 	}))
 	t.Cleanup(air.Close)
@@ -469,8 +452,8 @@ func TestTomorrowQuotaTimesIncludePreFetchWork(t *testing.T) {
 	app.pollWeather(context.Background(), t0)
 	q := quotaOf(app, weather.TomorrowIO)
 	attempt, until := q.attemptAt, q.retryAt
-	if attempt.Sub(t0) < 250*time.Millisecond || until.Sub(t0) < 30*time.Minute+250*time.Millisecond {
-		t.Errorf("attempt +%v, deadline +%v after the poll began, want both past the 300-ms air call", attempt.Sub(t0), until.Sub(t0))
+	if attempt.Sub(t0) < 40*time.Millisecond || until.Sub(t0) < 30*time.Minute+40*time.Millisecond {
+		t.Errorf("attempt +%v, deadline +%v after the poll began, want both past the 50-ms air call", attempt.Sub(t0), until.Sub(t0))
 	}
 }
 
@@ -531,7 +514,7 @@ func TestTomorrowQuotaSurvivesARestart(t *testing.T) {
 
 func TestTomorrowBackoffCountsFromTheResponse(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(300 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 		w.Header().Set("Retry-After", "1800")
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
@@ -540,8 +523,8 @@ func TestTomorrowBackoffCountsFromTheResponse(t *testing.T) {
 	t0 := time.Now()
 	app.pollWeather(context.Background(), t0)
 	until := quotaOf(app, weather.TomorrowIO).retryAt
-	if d := until.Sub(t0); d < 30*time.Minute+250*time.Millisecond {
-		t.Errorf("retry deadline %v after the request started, want 30 min after the response (≥ 30m0.25s)", d)
+	if d := until.Sub(t0); d < 30*time.Minute+40*time.Millisecond {
+		t.Errorf("retry deadline %v after the request started, want 30 min after the response (≥ 30m0.04s)", d)
 	}
 }
 

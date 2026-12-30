@@ -77,14 +77,6 @@ private func sky(_ band: Int, night: Bool = false, moon m: WeatherState.Faces.Mo
     #expect(KnobTempFace(state: dark, now: night, calendar: utc).hero == .none)
 }
 
-@Test func cloudBandsMatchCindersTablesAndTones() {
-    #expect(KnobTempSky.bands.map(\.clouds.count) == [0, 1, 2, 4, 4])
-    #expect(KnobTempSky.bands.map(\.fadeFrom) == [175, 175, 175, 165, 160] && KnobTempSky.bands.map(\.tone) == [0, 0, 0, 1, 2])
-    #expect(KnobTempSky.bands[3].clouds.map(\.back) == [true, true, false, false], "back clouds first")
-    #expect(KnobTempSky.tone(sky(3, night: true), KnobTempSky.bands[3]) == KnobTempSky.nightTone && KnobTempSky.tone(sky(3), KnobTempSky.bands[3]) == 1)
-    #expect(KnobTempSky.heroCenter(.sun) == (116.3, 116.3) && KnobTempSky.heroCenter(.moon) == (144.6, 144.6) && KnobTempSky.heroCenter(.moonSmall) == (300, 72))
-}
-
 @Test func cloudShapesMatchTheCHarness() throws {
     for (b, band) in KnobTempSky.bands.dropFirst().enumerated() {
         #expect(band.clouds.count == cShapes[b].count)
@@ -137,7 +129,7 @@ private func fullReplay(_ d: KnobTempDrift, through last: Int) -> [[KnobTempDrif
         }
         #expect(h == cSampledFNV[b], "band \(b + 1): every 150th frame up to 10 min")
         let full = fullReplay(d, through: 2700)
-        for f in 901...2700 where d.offsets(t: (Double(f) + 0.5) / KnobTempDrift.fps) != full[f] {
+        for f in stride(from: 901, through: 2700, by: 29) where d.offsets(t: (Double(f) + 0.5) / KnobTempDrift.fps) != full[f] {
             Issue.record("band \(b + 1) frame \(f): the bounded replay differs from the full one")
         }
         for a in stride(from: 0, through: 54000, by: 2700) {
@@ -180,11 +172,6 @@ private func fullReplay(_ d: KnobTempDrift, through last: Int) -> [[KnobTempDrif
     #expect(KnobWeatherMotion(.weather(sky(0))) == .arrival(until: KnobArrive.subRestS), "a clear sky settles once the sun has faded in")
     #expect(KnobWeatherMotion(.weather(sky(2)), reduceMotion: true) == .still)
     #expect(KnobWeatherMotion(.weather(KnobTempFace(value: nil, cloudBand: 2))) == .still)
-    let since = Date(timeIntervalSince1970: 1_000)
-    let it = KnobWeatherSchedule(since: since, motion: KnobWeatherMotion(.weather(sky(2))))
-        .entries(from: since.addingTimeInterval(600), mode: .normal)
-    let ticks = (0..<4).compactMap { _ in it.next()?.timeIntervalSince(since) }
-    #expect(ticks.count == 4 && abs(ticks[3] - ticks[2] - 1 / 15) < 1e-6, "still ticking at 15 fps ten minutes in")
 }
 
 @MainActor

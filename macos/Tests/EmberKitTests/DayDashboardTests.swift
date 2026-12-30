@@ -71,15 +71,6 @@ private let historyJSON = #"""
     #expect(w.weeks[0].breakSec == 7200 && w.weeks[1].breakSec == nil)
 }
 
-@Test func dayConfigRoundTrips() throws {
-    let data = try JSONEncoder().encode(DayConfig(defaultStop: "23:30", breakHintMinutes: 0))
-    let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-    #expect(object["default_stop"] as? String == "23:30")
-    #expect(object["break_hint_minutes"] as? Int == 0)
-    #expect(Set(object.keys) == ["enabled", "default_stop", "break_hint_minutes", "auto_stop_minutes", "grace_minutes"])
-    #expect(try JSONDecoder().decode(DayConfig.self, from: data).defaultStop == "23:30")
-}
-
 private func strip(_ now: String = "2026-10-27T13:30:00+01:00") async throws -> DayStrip {
     let h: DayHistory = try await decode(historyJSON)
     return DayStrip(days: h.days, now: iso(now), calendar: calendar())

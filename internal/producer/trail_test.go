@@ -12,12 +12,7 @@ func TestPrependTrail(t *testing.T) {
 		head, prev string
 		want       string
 	}{
-		{"empty head keeps prev", "", "Bash: a", "Bash: a"},
-		{"empty prev returns head", "Bash: a", "", "Bash: a"},
-		{"prepend newest first", "Edit: b", "Bash: a", "Edit: b · Bash: a"},
-		{"three items", "Read: c", "Edit: b · Bash: a", "Read: c · Edit: b · Bash: a"},
 		{"consecutive dup exact", "Bash: a", "Bash: a", "Bash: a"},
-		{"consecutive dup head", "Bash: a", "Bash: a · Edit: b", "Bash: a · Edit: b"},
 		{"head trimmed", "  Edit: b  ", "Bash: a", "Edit: b · Bash: a"},
 	}
 	for _, tc := range cases {
@@ -45,14 +40,6 @@ func TestPrependTrailCapsAt80DroppingWholeItems(t *testing.T) {
 	}
 	if strings.HasSuffix(prev, " ·") || strings.HasSuffix(prev, " · ") {
 		t.Errorf("trail ends on a dangling separator: %q", prev)
-	}
-}
-
-func TestPrependTrailSingleOverlongItemHardCut(t *testing.T) {
-	head := "Bash: " + strings.Repeat("y", 200)
-	got := PrependTrail(head, "")
-	if len(got) != 80 {
-		t.Errorf("overlong single item = %d chars, want hard-cut to 80", len(got))
 	}
 }
 

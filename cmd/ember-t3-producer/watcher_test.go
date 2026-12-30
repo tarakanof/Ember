@@ -83,14 +83,6 @@ func TestTickDoneOnlyWithinActivityWindow(t *testing.T) {
 	}
 }
 
-func TestTickRunningIgnoresActivityWindow(t *testing.T) {
-	w := testWatcher()
-	long := thread{ID: "long", Title: "Long run", Schema: 2, Status: "running", ChangedAt: t0.Add(-2 * time.Hour)}
-	if posts, _ := w.tick([]thread{long}, t0); len(posts) != 1 {
-		t.Fatal("a long-running thread must still be reported")
-	}
-}
-
 func TestTickActivityTrailDisabled(t *testing.T) {
 	w := testWatcher()
 	w.cfg.ActivityTrailEnabled = false

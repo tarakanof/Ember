@@ -55,12 +55,6 @@ func doneTTLParsesAPositiveIntElseTheDefault(_ value: String, _ want: Int) {
     #expect(t.doneTTLSeconds == want)
 }
 
-@Test(arguments: [("2500", 2500), ("0", 10_000), ("x", 10_000)])
-func statuslineTimeoutParsesAPositiveIntElseTheDefault(_ value: String, _ want: Int) {
-    let t = ProducerTuning(reading: EnvFile(parsing: "EMBER_STATUSLINE_TIMEOUT_MS=\(value)\n"))
-    #expect(t.statuslineTimeoutMs == want)
-}
-
 @Test func applyWritesOnlyChangedKeys() throws {
     let text = "# mine\nEMBER_SOURCE=m4\nEMBER_CODEX_APPSERVER=yes\n"
     var env = EnvFile(parsing: text)

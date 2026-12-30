@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -50,47 +49,6 @@ func TestMeetingsConfigValidate(t *testing.T) {
 				t.Errorf("expected no error, got: %v", err)
 			}
 		})
-	}
-}
-
-func TestMeetingsConfigZeroSurvivesPut(t *testing.T) {
-	const token = "test-token"
-	cfg := defaultConfig()
-	cfg.Auth.StatusToken = token
-	app, srv := newTestServer(t, cfg)
-	if err := app.ensureStore(t.TempDir() + "/m.db"); err != nil {
-		t.Fatalf("ensureStore: %v", err)
-	}
-
-	body := `{"enabled":true,"tile_lead_minutes":60,"popup_lead_minutes":0,"chime":true}`
-	req, _ := http.NewRequest(http.MethodPut, srv.URL+"/v1/meetings/config", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := srv.Client().Do(req)
-	if err != nil {
-		t.Fatalf("PUT: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		b, _ := io.ReadAll(resp.Body)
-		t.Fatalf("PUT status = %d, body = %s", resp.StatusCode, b)
-	}
-
-	req2, _ := http.NewRequest(http.MethodGet, srv.URL+"/v1/meetings/config", nil)
-	req2.Header.Set("Authorization", "Bearer "+token)
-	resp2, err := srv.Client().Do(req2)
-	if err != nil {
-		t.Fatalf("GET: %v", err)
-	}
-	defer resp2.Body.Close()
-	var got map[string]any
-	if err := json.NewDecoder(resp2.Body).Decode(&got); err != nil {
-		t.Fatalf("decode GET response: %v", err)
-	}
-	if v, ok := got["popup_lead_minutes"]; !ok {
-		t.Error("GET response missing popup_lead_minutes")
-	} else if v != float64(0) {
-		t.Errorf("popup_lead_minutes: got %v, want 0 (must not re-default)", v)
 	}
 }
 

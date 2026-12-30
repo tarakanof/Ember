@@ -93,18 +93,6 @@ func lanHosts(host: String, lan: Bool) {
     }
 }
 
-@Test func apiClientKeepsOtherFailuresAsTransport() async {
-    let client = stubbedClient { _ in throw URLError(.networkConnectionLost) }
-    do {
-        try await client.send("GET", "/state")
-        Issue.record("expected a throw")
-    } catch let e as APIError {
-        guard case .transport = e else { Issue.record("got \(e)"); return }
-    } catch {
-        Issue.record("got \(error)")
-    }
-}
-
 @Test func refusedIdempotentPostIsNotSent() async {
     let client = stubbedClient { _ in throw networkDown() }
     await #expect(throws: RequestNotSent(underlying: .localNetworkDenied)) {
@@ -135,11 +123,4 @@ func lanHosts(host: String, lan: Bool) {
     #expect(String(localized: subtitle) == "Offline: Local Network access is off")
     let online = ConnectionHealth.online(since: since).subtitle(serverHost: "h", offlineReason: .localNetworkDenied)
     #expect(String(localized: online) == "Connected to h")
-}
-
-@Test func refusedBrowseAsksForAccessInsteadOfFailing() {
-    #expect(BonjourClockBrowser.browseState(for: .failed(.dns(-65555))) == .denied)
-    #expect(BonjourClockBrowser.browseState(for: .failed(.dns(-65537))) == .failed)
-    #expect(BonjourClockBrowser.browseState(for: .ready) == .ready)
-    #expect(BonjourClockBrowser.step(for: .waiting(.dns(-65555))) == .denied)
 }

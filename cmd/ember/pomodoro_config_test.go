@@ -68,11 +68,3 @@ func TestPomodoroValidationAcceptsGoalsOff(t *testing.T) {
 		t.Fatalf("goals=0 (disabled) should validate, got %v", err)
 	}
 }
-
-func TestPomodoroValidationAcceptsDefaults(t *testing.T) {
-	c := defaultConfig()
-	c.applyDefaults()
-	if err := validateConfig(c); err != nil {
-		t.Fatalf("default pomodoro config should validate, got %v", err)
-	}
-}

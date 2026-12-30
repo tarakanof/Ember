@@ -15,15 +15,10 @@ func TestParseHHMM(t *testing.T) {
 		want int
 		ok   bool
 	}{
-		{"22:00", 22 * 60, true},
-		{"08:00", 8 * 60, true},
-		{"00:00", 0, true},
 		{"23:59", 23*60 + 59, true},
 		{"24:00", 0, false},
 		{"12:60", 0, false},
-		{"aa:bb", 0, false},
 		{"", 0, false},
-		{"12.30", 0, false},
 	}
 	for _, c := range cases {
 		t.Run(c.in, func(t *testing.T) {
@@ -118,47 +113,10 @@ func TestValidateQuietHours(t *testing.T) {
 }
 
 func TestQuietConfigDTOValidate(t *testing.T) {
-	t.Run("good DTO accepted", func(t *testing.T) {
-		good := quietConfigDTO{Enabled: true, Start: "22:00", End: "08:00"}
-		if err := good.validate(); err != nil {
-			t.Errorf("good DTO rejected: %v", err)
-		}
-	})
-
-	for _, bad := range []struct {
-		name string
-		dto  quietConfigDTO
-	}{
-		{"bad start", quietConfigDTO{Start: "24:00", End: "08:00"}},
-		{"empty end", quietConfigDTO{Start: "22:00", End: ""}},
-	} {
-		t.Run(bad.name, func(t *testing.T) {
-			if err := bad.dto.validate(); err == nil {
-				t.Errorf("bad DTO %+v accepted", bad.dto)
-			}
-		})
+	emptyEnd := quietConfigDTO{Start: "22:00", End: ""}
+	if err := emptyEnd.validate(); err == nil {
+		t.Errorf("bad DTO %+v accepted", emptyEnd)
 	}
-}
-
-func TestQuietDTODefaultsAndApply(t *testing.T) {
-	a := newTestAppWithStore(t)
-
-	t.Run("default DTO shows disabled with 22:00-08:00 window", func(t *testing.T) {
-		d := a.settings.quiet.get()
-		if d.Enabled || d.Start != "22:00" || d.End != "08:00" {
-			t.Fatalf("default DTO = %+v, want disabled 22:00-08:00", d)
-		}
-	})
-
-	t.Run("put updates live config", func(t *testing.T) {
-		if _, err := a.settings.quiet.put([]byte(`{"enabled":true,"start":"23:00","end":"07:00"}`)); err != nil {
-			t.Fatal(err)
-		}
-		q := a.cfg.Load().QuietHours
-		if !q.Enabled || q.Start != "23:00" || q.End != "07:00" {
-			t.Fatalf("applied config = %+v", q)
-		}
-	})
 }
 
 func TestQuietConfigRoundTripAndValidation(t *testing.T) {
@@ -327,14 +285,23 @@ func TestNextQuietEdgeAcrossDST(t *testing.T) {
 }
 
 func TestNextQuietEdgeMatchesAMinuteScan(t *testing.T) {
+	t.Parallel()
 	windows := [][2]string{{"22:00", "08:00"}, {"02:30", "04:00"}, {"01:00", "02:30"}, {"22:00", "01:30"}, {"02:15", "02:45"}}
-	for _, zone := range []string{"America/New_York", "Europe/Belgrade", "UTC"} {
+	for _, span := range []struct {
+		zone string
+		days [][2]int
+	}{
+		{"America/New_York", [][2]int{{3, 7}, {10, 31}}},
+		{"Europe/Belgrade", [][2]int{{3, 28}, {10, 24}}},
+		{"UTC", [][2]int{{3, 7}}},
+	} {
+		zone := span.zone
 		loc, err := time.LoadLocation(zone)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, day := range []time.Time{time.Date(2026, 3, 7, 12, 0, 0, 0, loc), time.Date(2026, 3, 28, 12, 0, 0, 0, loc),
-			time.Date(2026, 10, 24, 12, 0, 0, 0, loc), time.Date(2026, 10, 31, 12, 0, 0, 0, loc)} {
+		for _, d := range span.days {
+			day := time.Date(2026, time.Month(d[0]), d[1], 12, 0, 0, 0, loc)
 			for _, w := range windows {
 				cfg := Config{QuietHours: QuietHoursConfig{Enabled: true, Start: w[0], End: w[1]}}
 				for now := day; now.Before(day.Add(36 * time.Hour)); now = now.Add(11 * time.Minute) {

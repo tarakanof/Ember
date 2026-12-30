@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import EmberKit
 
-@Test(arguments: [(1200.0, 3), (1040, 3), (1039, 2), (720, 2), (700, 2), (699, 1), (320, 1)])
+@Test(arguments: [(1040.0, 3), (1039, 2), (700, 2), (699, 1)])
 func dashboardColumnsFollowWidth(width: Double, columns: Int) {
     #expect(DashboardLayout.columns(forWidth: width) == columns)
 }

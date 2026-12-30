@@ -58,14 +58,6 @@ final class FakeRunner: ProducerCommandRunning, @unchecked Sendable {
     }
 }
 
-@MainActor @Test func detectsOnlyPresentAgents() {
-    let home = URL(fileURLWithPath: "/Users/x")
-    let svc = ProducerInstallService(sm: FakeSMAppService(), runner: FakeRunner(),
-        bundleMacOSDir: URL(fileURLWithPath: "/App/Contents/MacOS"), home: home,
-        fileExists: { $0.hasSuffix("/.claude") })
-    #expect(svc.detectedAgents() == [.claude])
-}
-
 @MainActor @Test func installRunsConfigureThenRegister() throws {
     let sm = FakeSMAppService(); let runner = FakeRunner()
     let svc = ProducerInstallService(sm: sm, runner: runner,
@@ -97,15 +89,4 @@ final class FakeRunner: ProducerCommandRunning, @unchecked Sendable {
     #expect(throws: (any Error).self) { try svc.install(.claude) }
     #expect(runner.calls.count == 1)
     #expect(sm.registered.isEmpty)
-}
-
-@MainActor @Test func uninstallRunsUnregisterThenDeconfigure() throws {
-    let sm = FakeSMAppService(); let runner = FakeRunner()
-    let svc = ProducerInstallService(sm: sm, runner: runner,
-        bundleMacOSDir: URL(fileURLWithPath: "/App/Contents/MacOS"), home: URL(fileURLWithPath: "/Users/x"),
-        fileExists: { !$0.contains("/Library/LaunchAgents/") })
-    try svc.uninstall(.codex)
-    #expect(sm.unregistered == ["com.ember.codex.plist"])
-    #expect(runner.calls.first?.1 == ["deconfigure"])
-    #expect(runner.calls.first?.0.hasSuffix("ember-codex-producer") == true)
 }

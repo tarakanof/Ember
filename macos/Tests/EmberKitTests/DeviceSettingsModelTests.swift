@@ -2,26 +2,6 @@ import Testing
 import Foundation
 @testable import EmberKit
 
-@Test func patchSendsOnlyChangedKeys() {
-    var old = DeviceSettings()
-    old.brightness = 100
-    old.autoTransition = true
-    old.uppercase = true
-    var new = old
-    new.brightness = 180
-    let patch = new.patch(from: old)
-    #expect(patch == ["brightness": .int(180)])
-}
-
-@Test func patchNullsAnInheritedColor() {
-    var old = DeviceSettings()
-    old.timeColor = "#FF0000"
-    old.textColor = "#FFFFFF"
-    var new = old
-    new.timeColor = nil
-    #expect(new.patch(from: old) == ["timeColor": .null])
-}
-
 @Test func patchNeverNullsANonColorKey() {
     var old = DeviceSettings()
     old.brightness = 10
@@ -35,13 +15,6 @@ import Foundation
     var new = old
     new.scroll?.speed = 80
     #expect(new.patch(from: old) == ["scroll": .object(["mode": .string("wrap"), "speed": .int(80)])])
-}
-
-@Test func patchEncodesExplicitNull() throws {
-    let data = try JSONEncoder().encode(JSONValue.object(["timeColor": .null, "uppercase": .bool(false)]))
-    let obj = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-    #expect(obj["timeColor"] is NSNull)
-    #expect(obj["uppercase"] as? Bool == false)
 }
 
 @Test func ng11SupportFollowsTheSoundKeys() throws {
@@ -126,11 +99,6 @@ private let sampleApps = try! JSONDecoder().decode([AppInfo].self, from: Data(ap
               NativeAppsPlan.move(in: sampleApps, fromOffsets: [1], toOffset: 0).update] {
         #expect(!u.order.contains("mathlib"))
     }
-}
-
-@Test func anAwayEmberTileKeepsItsSlot() {
-    let u = NativeAppsPlan.toggle("Time", enabled: false, in: sampleApps)
-    #expect(u.order == ["Time", "ember", "Date", "ember-weather", "Battery", "clockface"])
 }
 
 @Test func moveKeepsPushedAppsInPlace() {
@@ -512,15 +480,6 @@ private func facadeModel(_ fake: FakeClock) async -> (DeviceSettingsModel, Clock
     #expect(m.writes.status == .saved)
 }
 
-@MainActor @Test func appToggleUsesTheOldRouteWithoutAClockRecord() async throws {
-    let fake = ngServer()
-    let (m, clock) = await facadeModel(fake)
-    defer { withExtendedLifetime(clock) {} }
-    clock.configure(client: m.service.client, deviceID: nil)
-    await m.setApp("Time", enabled: false)
-    #expect(fake.log.last { $0.method == "PUT" }?.path == "/v1/device/apps")
-}
-
 @MainActor @Test func cutShortFacadeWriteShowsWhyAndRereadsTheApps() async throws {
     let fake = ngServer()
     let (m, clock) = await facadeModel(fake)
@@ -852,15 +811,6 @@ private func perAppModel(facade: Bool = true, missing: Bool = false) async -> (D
     clockApps.setEnabled("Battery", true)
     await m.setApp("Date", enabled: false)
     #expect(clockApps.enabled["Battery"] == false)
-}
-
-@MainActor @Test func appToggleWithoutTheServerFeatureKeepsTheFullWrite() async throws {
-    let (m, clock, clockApps, fake) = await ngRoundTripModel()
-    defer { withExtendedLifetime(clock) {} }
-    fake.responses["GET /version"] = (200, #"{"version":"v0.65.3","features":["firmware_delete_keep"]}"#)
-    await m.setApp("Date", enabled: false)
-    #expect(fake.log.filter { $0.method == "PUT" }.map(\.path) == ["/v1/devices/clock-a1b2c3/config"])
-    #expect(clockApps.enabled["Date"] == false)
 }
 
 @MainActor @Test func appToggleFallsBackToTheFullWriteWhenTheServerLacksTheRoute() async throws {

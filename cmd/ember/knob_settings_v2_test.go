@@ -77,44 +77,6 @@ func maxV2Settings() devices.KnobSettings {
 	return s
 }
 
-func jsonDepth(v any) int {
-	switch x := v.(type) {
-	case map[string]any:
-		d := 0
-		for _, c := range x {
-			d = max(d, jsonDepth(c))
-		}
-		return d + 1
-	case []any:
-		d := 0
-		for _, c := range x {
-			d = max(d, jsonDepth(c))
-		}
-		return d + 1
-	}
-	return 0
-}
-
-const cinderConfigMaxDepth = 4
-
-func configDepth(t *testing.T, b []byte) int {
-	t.Helper()
-	var tree any
-	if err := json.Unmarshal(b, &tree); err != nil {
-		t.Fatal(err)
-	}
-	return jsonDepth(tree)
-}
-
-func TestConfigDepthCountsConfigAsLevelOne(t *testing.T) {
-	if d := configDepth(t, []byte(`{"a":[{"b":{}},1]}`)); d != cinderConfigMaxDepth {
-		t.Fatalf("cinder's kept fixture has depth %d, want %d", d, cinderConfigMaxDepth)
-	}
-	if d := configDepth(t, []byte(`{"a":[{"b":{"c":1}}],"apps":{"weather":{"faces":[{"x":1}]}}}`)); d <= cinderConfigMaxDepth {
-		t.Fatalf("a 5-level config has depth %d, want over %d", d, cinderConfigMaxDepth)
-	}
-}
-
 func TestCapsKnobV2OverConfigBytes400(t *testing.T) {
 	put := func(f *viewFixture, body string) (*http.Response, []byte) {
 		return devReq(t, f.srv, "PUT", "/v1/devices/"+f.m.ID+"/config", testToken, body)

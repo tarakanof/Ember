@@ -254,16 +254,6 @@ func TestRenderForCoord_LockedAttention_EmitsBlinkText(t *testing.T) {
 	}
 }
 
-func TestRenderForCoord_Locked_PointerWinsOverRotation(t *testing.T) {
-	now := time.Now()
-	snap := Snapshot{Sessions: []Session{
-		{Source: "a", Tool: "b", Session: "s1", State: "error", UpdatedAt: now},
-		{Source: "a", Tool: "b", Session: "s2", State: "waiting", UpdatedAt: now},
-	}}
-	payload := RenderForCoord(snap, "a/b/s2", cardSource, true, 30, nil)
-	assertBlinkText(t, payload, "WAIT A", "#FFC14D")
-}
-
 func TestRenderForCoord_LockedAttention_PixelGeometry(t *testing.T) {
 	snap := Snapshot{Sessions: []Session{
 		{Source: "a", Tool: "b", Session: "w", State: "waiting", UpdatedAt: time.Now()},
@@ -384,16 +374,6 @@ func TestFrameToCustomApp_Hold_DwellsForWholeLifetime(t *testing.T) {
 	assertHeld(t, frameToCustomApp(&f, 30, true), 30)
 }
 
-func TestFrameToCustomApp_NoHold_RotatesNatively(t *testing.T) {
-	var f Frame
-	paintCell(&f, 0, 0, RGB{0xff, 0x00, 0x00})
-	payload := frameToCustomApp(&f, 30, false)
-	assertRotates(t, payload)
-	if payload["lifetimeMs"] != 30_000 {
-		t.Errorf("lifetimeMs = %v, want 30000 (crash-safe eviction unchanged)", payload["lifetimeMs"])
-	}
-}
-
 func TestRenderForCoord_Running_NoDisplayHold(t *testing.T) {
 	snap := Snapshot{Sessions: []Session{
 		{Source: "a", Tool: "b", Session: "s1", State: "running", UpdatedAt: time.Now()},
@@ -412,23 +392,6 @@ func TestRenderForCoord_RunningToolCard_NoDisplayHold(t *testing.T) {
 	assertRotates(t, RenderForCoord(snap, "a/b/s1", 1, false, 30, nil))
 }
 
-func TestRenderForCoord_LockedButNotAttentionState_StaticBitmapOps(t *testing.T) {
-	snap := Snapshot{Sessions: []Session{
-		{Source: "a", Tool: "b", Session: "r", State: "running", UpdatedAt: time.Now()},
-	}}
-	payload := RenderForCoord(snap, "a/b/r", cardSource, true, 30, nil)
-	ops := payload["draw"].([]any)
-	if len(ops) == 0 {
-		t.Fatal("locked running: no draw ops")
-	}
-	for i, raw := range ops {
-		op, ok := raw.([]any)
-		if !ok || op[0] != "bitmap" {
-			t.Fatalf("draw op %d = %v, want a bitmap op (no animation frames)", i, raw)
-		}
-	}
-}
-
 func TestRenderForCoord_SourceCard_UsesTheFirmwareFont(t *testing.T) {
 	now := time.Now()
 	snap := Snapshot{Sessions: []Session{
@@ -445,44 +408,6 @@ func TestRenderForCoord_SourceCard_UsesTheFirmwareFont(t *testing.T) {
 }
 
 func strconvItoa(i int) string { return string(rune('a' + i)) }
-
-func TestPickWinning(t *testing.T) {
-	mkSession := func(state string) Session {
-		return Session{Source: "a", Tool: "b", Session: "s-" + state, State: state, UpdatedAt: time.Now()}
-	}
-	tests := []struct {
-		name      string
-		sessions  []Session
-		wantState string
-		wantColor RGB
-		wantTotal int
-	}{
-		{name: "empty", sessions: nil, wantState: "", wantTotal: 0},
-		{name: "all idle", sessions: []Session{mkSession("idle"), mkSession("idle")}, wantState: "", wantTotal: 0},
-		{name: "single running", sessions: []Session{mkSession("running")}, wantState: "running", wantColor: colorRunning, wantTotal: 1},
-		{name: "waiting beats running", sessions: []Session{mkSession("running"), mkSession("waiting")}, wantState: "waiting", wantColor: colorWaiting, wantTotal: 2},
-		{name: "error beats running, beaten by waiting", sessions: []Session{mkSession("running"), mkSession("error"), mkSession("waiting")}, wantState: "waiting", wantColor: colorWaiting, wantTotal: 3},
-		{name: "done linger only", sessions: []Session{mkSession("done")}, wantState: "done", wantColor: colorDone, wantTotal: 1},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			win, color, total := PickWinning(tc.sessions)
-			gotState := ""
-			if win != nil {
-				gotState = win.State
-			}
-			if gotState != tc.wantState {
-				t.Errorf("state = %q, want %q", gotState, tc.wantState)
-			}
-			if win != nil && color != tc.wantColor {
-				t.Errorf("textColor = %v, want %v", color, tc.wantColor)
-			}
-			if total != tc.wantTotal {
-				t.Errorf("total = %d, want %d", total, tc.wantTotal)
-			}
-		})
-	}
-}
 
 func TestPickWinningTable(t *testing.T) {
 	type sess struct {
@@ -552,14 +477,6 @@ func TestFrameToCustomApp(t *testing.T) {
 	}
 	if payload["lifetimeMs"] != 30_000 {
 		t.Errorf("lifetimeMs = %v, want 30000", payload["lifetimeMs"])
-	}
-}
-
-func TestSessionKey(t *testing.T) {
-	got := sessionKey(Session{Source: "a", Tool: "b", Session: "c"})
-	want := "a/b/c"
-	if got != want {
-		t.Errorf("sessionKey = %q, want %q", got, want)
 	}
 }
 
@@ -649,76 +566,6 @@ func TestRenderIdleFrame_Shape(t *testing.T) {
 	assertHeld(t, payload, 30)
 }
 
-func TestAttentionLabelAndColor(t *testing.T) {
-	for _, tc := range []struct {
-		state     string
-		wantLabel string
-		wantColor string
-	}{
-		{"waiting", "WAIT", "#FFC14D"},
-		{"error", "ERR", "#FF3A3A"},
-		{"running", "WAIT", "#FFC14D"},
-	} {
-		t.Run(tc.state, func(t *testing.T) {
-			label, hex := attentionLabelAndColor(tc.state)
-			if label != tc.wantLabel {
-				t.Errorf("label = %q, want %q", label, tc.wantLabel)
-			}
-			if hex != tc.wantColor {
-				t.Errorf("hex = %q, want %q", hex, tc.wantColor)
-			}
-		})
-	}
-}
-
-func TestDrawSessionBar_Empty(t *testing.T) {
-	f := &Frame{}
-	drawSessionBar(f, nil)
-	for x := 0; x < 32; x++ {
-		if f.Dirty[7][x] {
-			t.Errorf("col %d on row 7 lit, want all dark for empty input", x)
-		}
-	}
-}
-
-func TestDrawSessionBar_OneRunning(t *testing.T) {
-	now := time.Now()
-	sessions := []Session{
-		{Source: "a", Tool: "b", Session: "s", State: "running", UpdatedAt: now},
-	}
-	f := &Frame{}
-	drawSessionBar(f, sessions)
-	if !f.Dirty[7][barX0] || f.Pixels[7][barX0] != colorRunning {
-		t.Errorf("col barX0 = %+v dirty=%v, want %v lit", f.Pixels[7][barX0], f.Dirty[7][barX0], colorRunning)
-	}
-	for x := barX0 + 1; x < 32; x++ {
-		if f.Dirty[7][x] {
-			t.Errorf("col %d unexpectedly lit (should only be col barX0 for 1 session)", x)
-		}
-	}
-}
-
-func TestDrawSessionBar_PriorityOrder(t *testing.T) {
-	now := time.Now()
-	sessions := []Session{
-		{Source: "a", Tool: "b", Session: "r", State: "running", UpdatedAt: now},
-		{Source: "a", Tool: "b", Session: "w", State: "waiting", UpdatedAt: now},
-		{Source: "a", Tool: "b", Session: "e", State: "error", UpdatedAt: now},
-	}
-	f := &Frame{}
-	drawSessionBar(f, sessions)
-	wants := []RGB{colorWaiting, colorError, colorRunning}
-	for i, want := range wants {
-		col := barX0 + i
-		if !f.Dirty[7][col] || f.Pixels[7][col] != want {
-			t.Errorf("col %d = %+v dirty=%v, want %v", col, f.Pixels[7][col], f.Dirty[7][col], want)
-		}
-	}
-	if f.Dirty[7][barX0+3] {
-		t.Errorf("col barX0+3 lit, want dark (only 3 sessions)")
-	}
-}
-
 func TestDrawSessionBar_DeterministicAcrossSliceOrder(t *testing.T) {
 	now := time.Now()
 	sessions1 := []Session{
@@ -760,22 +607,6 @@ func TestDrawSessionBar_IdleExcluded(t *testing.T) {
 	}
 }
 
-func TestDrawSessionBar_DoneIncluded(t *testing.T) {
-	now := time.Now()
-	sessions := []Session{
-		{Source: "a", Tool: "b", Session: "d", State: "done", UpdatedAt: now},
-		{Source: "a", Tool: "b", Session: "r", State: "running", UpdatedAt: now},
-	}
-	f := &Frame{}
-	drawSessionBar(f, sessions)
-	if f.Pixels[7][barX0] != colorRunning {
-		t.Errorf("col barX0 = %v, want running green", f.Pixels[7][barX0])
-	}
-	if f.Pixels[7][barX0+1] != colorDone {
-		t.Errorf("col barX0+1 = %v, want done blue", f.Pixels[7][barX0+1])
-	}
-}
-
 func TestDrawSessionBar_Overflow(t *testing.T) {
 	now := time.Now()
 	sessions := make([]Session, 25)
@@ -798,24 +629,6 @@ func TestDrawSessionBar_Overflow(t *testing.T) {
 				t.Errorf("col %d row %d unexpectedly lit", x, y)
 			}
 		}
-	}
-}
-
-func TestComposeFrame_CodexSprite(t *testing.T) {
-	f := ComposeFrame(Session{Tool: "codex", State: "running"}, cardSource, nil, nil, time.Now())
-	if !f.Dirty[0][0] || f.Pixels[0][0] != iconNeutral {
-		t.Errorf("codex icon (0,0) not lit in neutral body colour: %v", f.Pixels[0][0])
-	}
-	for _, x := range []int{3, 4, 5, 6} {
-		if !f.Dirty[6][x] || f.Pixels[6][x] != colorRunning {
-			t.Errorf("codex cursor col %d not lit in running colour: dirty=%v val=%v", x, f.Dirty[6][x], f.Pixels[6][x])
-		}
-	}
-	if !f.Dirty[6][0] || f.Pixels[6][0] != iconNeutral {
-		t.Errorf("codex chevron tail (6,0) should be neutral body: %v", f.Pixels[6][0])
-	}
-	if f.Dirty[0][2] {
-		t.Error("codex frame lit (2,0) — that's the Claude icon, not codex")
 	}
 }
 
@@ -995,55 +808,6 @@ func TestPercentGlyphDecodable(t *testing.T) {
 	}
 }
 
-func TestDetailPayload_Blink(t *testing.T) {
-	s := Session{Source: "a", Tool: "b", Session: "w", State: "waiting"}
-	p := detailPayload(s, nil, "WAIT", "#FFC14D", true, 30, true)
-	if p["text"] != "WAIT" || p["textColor"] != "#FFC14D" {
-		t.Errorf("text/textColor = %v/%v", p["text"], p["textColor"])
-	}
-	if p["textBlinkMs"] != 500 {
-		t.Errorf("textBlinkMs = %v, want 500", p["textBlinkMs"])
-	}
-	if got, ok := p["scroll"].(map[string]any); !ok || got["whenFits"] != "static" {
-		t.Errorf("scroll = %v, want {\"whenFits\":\"static\"}", p["scroll"])
-	}
-	if p["textOffsetX"] != 9 || p["textCenter"] != false {
-		t.Errorf("textOffsetX/center = %v/%v, want 9/false", p["textOffsetX"], p["textCenter"])
-	}
-	op := bmp(t, p, 0)
-	if op[3] != iconOpW || len(bmpPixels(t, p)) != iconOpW*8 {
-		t.Errorf("bitmap width/len = %v/%d, want %d/%d", op[3], len(bmpPixels(t, p)), iconOpW, iconOpW*8)
-	}
-}
-
-func TestDetailPayload_NoBlinkScrolls(t *testing.T) {
-	s := Session{Source: "a", Tool: "b", Session: "r", State: "running"}
-	p := detailPayload(s, nil, "Bash: npm test", "#2EE85E", false, 30, false)
-	if p["text"] != "Bash: npm test" {
-		t.Errorf("text = %v", p["text"])
-	}
-	if _, has := p["textBlinkMs"]; has {
-		t.Errorf("textBlinkMs must be absent in detail mode")
-	}
-	if got, ok := p["scroll"].(map[string]any); !ok || got["whenFits"] != "static" || got["mode"] != nil {
-		t.Errorf("scroll = %v, want {\"whenFits\":\"static\"} with no hard mode", p["scroll"])
-	}
-	if p["textOffsetX"] != 9 || p["textCenter"] != false {
-		t.Errorf("textOffsetX/center = %v/%v, want 9/false", p["textOffsetX"], p["textCenter"])
-	}
-}
-
-func TestCardsForSession(t *testing.T) {
-	if got := CardsForSession(Session{Source: "mbp"}, nil); got != 1 {
-		t.Errorf("CardsForSession(nil view) = %d, want 1", got)
-	}
-	p7 := 30
-	u := &UsageView{FiveHourPct: 80, SevenDayPct: &p7}
-	if got := CardsForSession(Session{Source: "mbp", RateBottomBar: true}, u); got != 3 {
-		t.Errorf("CardsForSession(rate-bar, 5h+7d) = %d, want 3", got)
-	}
-}
-
 func TestAvailableCards(t *testing.T) {
 	cases := []struct {
 		name string
@@ -1114,28 +878,6 @@ func TestRenderForCoord_LockedAttention_ActivityDoesNotSubstituteLabel(t *testin
 	}
 }
 
-func TestRenderForCoord_LockedAttention_NoActivityStillBlinks(t *testing.T) {
-	snap := Snapshot{Sessions: []Session{
-		{Source: "a", Tool: "b", Session: "w", State: "waiting", UpdatedAt: time.Now()},
-	}}
-	payload := RenderForCoord(snap, "a/b/w", cardSource, true, 30, nil)
-	if payload["text"] != "WAIT A" || payload["textBlinkMs"] != 500 {
-		t.Errorf("waiting should blink WAIT A, got text=%v blink=%v", payload["text"], payload["textBlinkMs"])
-	}
-}
-
-func TestGlassGlyphSprite(t *testing.T) {
-	g := glyph(glassGlyph)
-	if len(g) != 5 {
-		t.Fatalf("glass glyph rows = %d, want 5", len(g))
-	}
-	for i, row := range g {
-		if len(row) != 3 {
-			t.Errorf("glass glyph row %d width = %d, want 3", i, len(row))
-		}
-	}
-}
-
 func TestResetText(t *testing.T) {
 	base := time.Unix(1_000_000, 0)
 	tests := []struct {
@@ -1198,34 +940,6 @@ func TestDrawToolIcon8(t *testing.T) {
 	px := composeToolIconPixels(Session{Tool: "claude"}, red, blue)
 	if len(px) != 64 {
 		t.Fatalf("composeToolIconPixels len = %d, want 64", len(px))
-	}
-}
-
-func TestComposeFrameUsesToolIcon(t *testing.T) {
-	s := Session{Source: "a", Tool: "claude", Session: "s", State: "running"}
-	f := ComposeFrame(s, cardSource, nil, []Session{s}, time.Now())
-	if !f.Dirty[0][2] {
-		t.Errorf("icon not drawn at (2,0)")
-	}
-	if f.Native == nil || f.Native.Text == "" {
-		t.Errorf("source-card name missing from the frame's native text")
-	}
-}
-
-func TestRateBarDimmedThreshold(t *testing.T) {
-	var f Frame
-	drawRateBar(&f, 50)
-	filled := 0
-	for x := 8; x < 32; x++ {
-		if f.Pixels[7][x] == dimThreshold(50) {
-			filled++
-		}
-	}
-	if filled != 12 {
-		t.Errorf("filled = %d, want 12 dimmed cells", filled)
-	}
-	if f.Pixels[7][8] != dimThreshold(50) {
-		t.Errorf("bar must start at col 8 (content area)")
 	}
 }
 

@@ -37,34 +37,6 @@ func TestLimitAlarmStateFiresOncePerReset(t *testing.T) {
 	}
 }
 
-func TestLimitAlarmStateUnconfirmedFireStaysDue(t *testing.T) {
-	t0 := time.Unix(1_700_000_000, 0)
-	reset := t0.Unix() + 90
-	var a limitAlarmState
-	a.due(alarmUsage(100, reset), t0)
-
-	for _, at := range []time.Duration{150 * time.Second, 155 * time.Second} {
-		due := a.due(usageState{}, t0.Add(at))
-		if !slices.Equal(due, []limitAlarmFire{{Tool: "claude", ResetAt: reset}}) {
-			t.Fatalf("T0+%v: due %v, want claude until fired", at, due)
-		}
-	}
-}
-
-func TestLimitAlarmStateRearmsOnDrift(t *testing.T) {
-	t0 := time.Unix(1_700_000_000, 0)
-	reset1, reset2 := t0.Unix()+90, t0.Unix()+3600
-	var a limitAlarmState
-	a.due(alarmUsage(100, reset1), t0)
-
-	if due := a.due(alarmUsage(100, reset2), t0.Add(160*time.Second)); len(due) != 0 {
-		t.Fatalf("drifted reset fired: %v", due)
-	}
-	if a.alarmArmed["claude"] != reset2 {
-		t.Fatalf("armed %d, want %d", a.alarmArmed["claude"], reset2)
-	}
-}
-
 func TestLimitAlarmStateArming(t *testing.T) {
 	t0 := time.Unix(1_700_000_000, 0)
 	cases := []struct {

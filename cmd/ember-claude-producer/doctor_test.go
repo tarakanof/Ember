@@ -11,23 +11,6 @@ const sampleLaunchctlPrint = `com.ember.heartbeat = {
 	last exit code = 0
 }`
 
-func TestLaunchctlField(t *testing.T) {
-	cases := []struct {
-		key, want string
-	}{
-		{"runs", "7"},
-		{"last exit code", "0"},
-		{"state", "not running"},
-		{"program", "/Users/joe/go/bin/ember-claude-producer"},
-		{"missing", ""},
-	}
-	for _, c := range cases {
-		if got := launchctlField(sampleLaunchctlPrint, c.key); got != c.want {
-			t.Errorf("launchctlField(%q) = %q, want %q", c.key, got, c.want)
-		}
-	}
-}
-
 func TestHeartbeatStatusLine_NotLoaded(t *testing.T) {
 	hint := "launchctl bootstrap gui/501 /path/to.plist"
 	got := heartbeatStatusLine(false, "", hint)

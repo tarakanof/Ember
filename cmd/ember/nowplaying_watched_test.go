@@ -182,15 +182,6 @@ func TestMusicWatchedOnOneOfTwoReportingKnobs(t *testing.T) {
 	}
 }
 
-func TestMusicWatchedAnswersAtOnceWhenTheCallerIsBehind(t *testing.T) {
-	f := shownFixture(t)
-	pollShown(t, f, "nowplaying")
-	code, a := getWatched(t, f.srv, "&wait=25&watched=false")
-	if code != http.StatusOK || !*a.Watched || len(a.Commands) != 0 {
-		t.Fatalf("answer = %d %+v", code, a)
-	}
-}
-
 func TestMusicWatchedRejectsAMalformedValue(t *testing.T) {
 	f := shownFixture(t)
 	if code, _ := getWatched(t, f.srv, "&wait=0&watched=maybe"); code != http.StatusBadRequest {

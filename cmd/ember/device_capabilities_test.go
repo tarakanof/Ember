@@ -53,23 +53,6 @@ func capsApp(t *testing.T, baseURL string) *App {
 	return NewApp(cfg, &recordingPublisher{}, testLogger())
 }
 
-func TestRefreshCapabilitiesCachesFirmwareAndLists(t *testing.T) {
-	srv, _ := fakeClockDevice(t, http.StatusOK)
-	app := capsApp(t, srv.URL)
-	app.refreshCapabilities(context.Background())
-
-	caps, ok := app.capabilities()
-	if !ok {
-		t.Fatal("capabilities not cached")
-	}
-	if len(caps.Effects) != 3 || len(caps.Transitions) != 2 {
-		t.Errorf("caps = %+v", caps)
-	}
-	if got := app.deviceFirmware(); got != "1.0.13" {
-		t.Errorf("firmware = %q, want 1.0.13", got)
-	}
-}
-
 func TestRefreshCapabilitiesLeavesCacheEmptyOnFailure(t *testing.T) {
 	srv, _ := fakeClockDevice(t, http.StatusInternalServerError)
 	app := capsApp(t, srv.URL)

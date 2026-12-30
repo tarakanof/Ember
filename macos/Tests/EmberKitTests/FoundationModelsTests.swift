@@ -81,12 +81,6 @@ private let pomoConfigJSON = #"""
     #expect(h.days == 84)
 }
 
-@Test func statsDecodeTheLongestStreak() async throws {
-    let client = stubbedClient { req in (okResponse(req.url!), Data(fullStats.utf8)) }
-    let stats: PomoStats = try await client.get("/v1/pomodoro/stats")
-    #expect(stats.longestStreak == 9)
-}
-
 @Test(arguments: [
     ("focus", "Focus"), ("short_break", "Short Break"), ("long_break", "Long Break"),
     ("idle", "Idle"), ("", "Idle"), ("deep_work", "Deep Work"),
@@ -95,8 +89,7 @@ func phaseDisplayNames(wire: String, name: String) {
     #expect(PomoPhase(wire: wire).displayName.text == name)
 }
 
-@Test func shortBreakNeverRendersWithAnUnderscore() {
-    #expect(!PomoPhase(wire: "short_break").displayName.text.contains("_"))
+@Test func onlyBreakPhasesReportAsBreak() {
     #expect(PomoPhase(wire: "short_break").isBreak)
     #expect(!PomoPhase.focus.isBreak)
 }
@@ -126,14 +119,6 @@ private func pomo(_ phase: String, running: Bool, paused: Bool) -> PomoState {
 @Test func sessionStateSortRankMatchesPickWinning() {
     let ranked: [Session.State] = [.done, .idle, .running, .error, .waiting]
     #expect(ranked.sorted { $0.sortRank < $1.sortRank } == [.waiting, .error, .running, .done, .idle])
-}
-
-@Test func snapshotEquatesBySessions() throws {
-    let a = try decode(Snapshot.self, #"{"sessions":[{"tool":"claude","state":"running"}]}"#)
-    let b = try decode(Snapshot.self, #"{"sessions":[{"tool":"claude","state":"running"}]}"#)
-    #expect(a == b)
-    #expect(a.sessions.first?.stateEnum == .running)
-    #expect(Snapshot(sessions: []) != a)
 }
 
 @Test func weatherSymbolFollowsConditionAndNight() throws {

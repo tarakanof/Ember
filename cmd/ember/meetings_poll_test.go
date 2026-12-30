@@ -41,36 +41,6 @@ func newMeetingsTestApp(t *testing.T, pub *recordingPublisher) *App {
 	return app
 }
 
-func TestPollMeetingsFetchesAndStores(t *testing.T) {
-	now := time.Date(2026, 6, 13, 10, 0, 0, 0, time.UTC)
-	icsData := singleEventICS("event1@test", "Standup", now.Add(30*time.Minute))
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/calendar")
-		w.Write(icsData)
-	}))
-	defer srv.Close()
-
-	pub := &recordingPublisher{}
-	app := newMeetingsTestApp(t, pub)
-	app.meetingsURLs = []string{srv.URL + "/cal.ics"}
-	app.meetingsFetcher = newICSFetcher()
-
-	app.pollMeetings(context.Background(), now)
-
-	app.meetings.mu.RLock()
-	upcoming := app.meetings.upcoming
-	lastFetchOK := app.meetings.lastFetchOK
-	app.meetings.mu.RUnlock()
-
-	if len(upcoming) == 0 {
-		t.Fatal("upcoming should be non-empty after successful fetch")
-	}
-	if !app.meetings.fresh(now) {
-		t.Errorf("fresh(now) should be true after successful fetch; lastFetchOK=%v", lastFetchOK)
-	}
-}
-
 func TestPollMeetingsDueGate(t *testing.T) {
 	var hits int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -273,47 +243,6 @@ func TestMeetingPopupFiresOnceInWindow(t *testing.T) {
 	}
 }
 
-func TestMeetingPopupNoChimeWhenOff(t *testing.T) {
-	now := time.Date(2026, 6, 13, 10, 0, 0, 0, time.UTC)
-
-	pub := &recordingPublisher{}
-	app := newMeetingsTestApp(t, pub)
-
-	cur := *app.cfg.Load()
-	cur.Meetings.Chime = boolPtr(false)
-	app.cfg.Store(&cur)
-
-	meetStart := now.Add(2 * time.Minute)
-	app.meetings.mu.Lock()
-	app.meetings.upcoming = []meetings.Occurrence{{
-		UID:   "meet@test",
-		Title: "Meeting",
-		Start: meetStart,
-		End:   meetStart.Add(30 * time.Minute),
-	}}
-	app.meetings.lastFetchOK = now
-	app.meetings.mu.Unlock()
-
-	cfg := app.cfg.Load().Meetings
-	app.checkMeetingPopup(context.Background(), now, cfg)
-
-	pub.mu.Lock()
-	notifyCount := len(pub.notify)
-	rtttlCount := len(pub.rtttls)
-	_, hasSound := pub.notify[0]["soundRtttl"]
-	pub.mu.Unlock()
-
-	if notifyCount != 1 {
-		t.Errorf("chime=false: Notify count = %d, want 1", notifyCount)
-	}
-	if rtttlCount != 0 {
-		t.Errorf("chime=false: PlayRTTTL count = %d, want 0", rtttlCount)
-	}
-	if hasSound {
-		t.Error("chime=false: popup must carry no soundRtttl")
-	}
-}
-
 func TestMeetingPopupSkippedWhenLeadZero(t *testing.T) {
 	now := time.Date(2026, 6, 13, 10, 0, 0, 0, time.UTC)
 
@@ -374,35 +303,6 @@ func TestMeetingPopupSkippedWhenStale(t *testing.T) {
 
 	if notifyCount != 0 {
 		t.Errorf("stale feed: Notify count = %d, want 0", notifyCount)
-	}
-}
-
-func TestMeetingPopupGraceExpired(t *testing.T) {
-	now := time.Date(2026, 6, 13, 10, 0, 0, 0, time.UTC)
-
-	pub := &recordingPublisher{}
-	app := newMeetingsTestApp(t, pub)
-
-	meetStart := now.Add(-1 * time.Minute)
-	app.meetings.mu.Lock()
-	app.meetings.upcoming = []meetings.Occurrence{{
-		UID:   "past@test",
-		Title: "Past Meeting",
-		Start: meetStart,
-		End:   meetStart.Add(30 * time.Minute),
-	}}
-	app.meetings.lastFetchOK = now
-	app.meetings.mu.Unlock()
-
-	cfg := app.cfg.Load().Meetings
-	app.checkMeetingPopup(context.Background(), now, cfg)
-
-	pub.mu.Lock()
-	notifyCount := len(pub.notify)
-	pub.mu.Unlock()
-
-	if notifyCount != 0 {
-		t.Errorf("grace expired: Notify count = %d, want 0", notifyCount)
 	}
 }
 

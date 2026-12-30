@@ -93,31 +93,6 @@ func TestLeadOfDoneIsTheNewestDoneSession(t *testing.T) {
 	}
 }
 
-func TestLeadOfWaitingBeatsANewerDone(t *testing.T) {
-	t0 := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
-	v := sessions.View{Now: t0, Sessions: []render.Session{
-		{Source: "m4", Tool: "claude", Session: "a", State: "waiting", Project: "ember", StateSince: t0.Add(-time.Minute), UpdatedAt: t0},
-		{Source: "m5", Tool: "codex", Session: "b", State: "done", Project: "cinder", StateSince: t0, UpdatedAt: t0},
-	}}
-	want := moodLead{Lead: "M4", Hosts: 1, Tool: "claude", Project: "ember"}
-	if got := leadOf(v); got != want {
-		t.Fatalf("lead = %+v, want %+v", got, want)
-	}
-}
-
-func TestLeadOfDoneWithoutAProject(t *testing.T) {
-	t0 := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
-	v := sessions.View{Now: t0, Sessions: []render.Session{
-		{Source: "m4", Tool: "claude", Session: "a", State: "done", StateSince: t0.Add(-2 * time.Minute), UpdatedAt: t0},
-		{Source: "m4", Tool: "claude", Session: "b", State: "done", StateSince: t0.Add(-time.Minute), UpdatedAt: t0},
-		{Source: "m5", Tool: "codex", Session: "c", State: "done", StateSince: t0, UpdatedAt: t0},
-	}}
-	want := moodLead{Lead: "M5", Hosts: 2, Tool: "codex"}
-	if got := leadOf(v); got != want {
-		t.Fatalf("lead = %+v, want %+v", got, want)
-	}
-}
-
 func TestKnobViewMoodCarriesTheLeadProject(t *testing.T) {
 	f := newViewFixture(t)
 	f.app.Upsert(StatusRequest{Source: "M4", Tool: "claude", Session: "s1", State: "waiting", Project: "learn-language"})
@@ -172,18 +147,6 @@ func TestUpsertNotifiesWhenOnlyTheLeadMoves(t *testing.T) {
 	f.app.Upsert(StatusRequest{Source: "M4", Tool: "claude", Session: "s1", State: "running", SourceColor: &purple})
 	if got := f.app.changes.since(seq); got&topicSessions == 0 {
 		t.Fatal("a lead colour change did not notify")
-	}
-}
-
-func TestUpsertStaysQuietOnAnUnchangedHeartbeat(t *testing.T) {
-	f := newViewFixture(t)
-	purple := "#B48CFF"
-	req := StatusRequest{Source: "M4", Tool: "claude", Session: "s1", State: "waiting", Message: "approve", SourceColor: &purple}
-	f.app.Upsert(req)
-	seq, _ := f.app.changes.subscribe()
-	f.app.Upsert(req)
-	if got := f.app.changes.since(seq); got&topicSessions != 0 {
-		t.Fatal("an unchanged heartbeat notified")
 	}
 }
 

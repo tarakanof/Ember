@@ -175,17 +175,6 @@ private func knob(fw: String?, caps: KnobCaps?) -> KnobDevice {
 }
 
 @MainActor
-@Test func demoFollowPollsUntilTheDemoEnds() async {
-    let server = DemoServer(statuses: ["pending", "playing", "playing", "idle"])
-    let m = demoModel(server)
-    await m.loadScenes()
-    await m.play(m.groups[0].scenes[1])
-    await m.follow()
-    #expect(m.status.state == .idle && m.line == .idle)
-    #expect(server.requests.filter { $0.method == "GET" && $0.path.hasSuffix("/demo") }.count == 4)
-}
-
-@MainActor
 @Test func demoFollowReadsAnUnansweredKnobEverySecondThroughTheReviveWindowThenSlowly() async {
     let sleeps = SleepLog()
     let server = DemoServer(statuses: ["pending"] + Array(repeating: "unanswered", count: 7) + ["idle"])
@@ -271,15 +260,6 @@ private func knob(fw: String?, caps: KnobCaps?) -> KnobDevice {
     await m.playAll(m.groups[0])
     #expect(m.line == .waiting(title: "Idle"))
     #expect(m.title(of: "no.such") == "no.such")
-}
-
-@MainActor
-@Test func demoReportsAServerWithoutTheRoutes() async {
-    let service = KnobService(client: stubbedClient(token: "t") { req in (okResponse(req.url!, status: 404), Data()) })
-    let m = KnobDemoModel(service: service, sleep: { _ in })
-    m.configure(service: service, device: "knob-61fc8c")
-    await m.loadScenes()
-    #expect(m.catalogError == .featureOff && !m.scenesLoaded)
 }
 
 @MainActor

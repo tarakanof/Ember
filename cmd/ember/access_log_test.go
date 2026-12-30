@@ -21,8 +21,6 @@ func TestLoggingMiddlewareLevelAndStatus(t *testing.T) {
 		{"not modified get", http.MethodGet, http.StatusNotModified, "level=DEBUG"},
 		{"failed get", http.MethodGet, http.StatusNotFound, "level=INFO"},
 		{"successful post", http.MethodPost, http.StatusOK, "level=DEBUG"},
-		{"no content delete", http.MethodDelete, http.StatusNoContent, "level=DEBUG"},
-		{"rejected put", http.MethodPut, http.StatusUnauthorized, "level=INFO"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

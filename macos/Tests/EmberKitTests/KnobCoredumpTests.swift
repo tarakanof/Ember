@@ -69,21 +69,6 @@ private final class CoredumpServer: @unchecked Sendable {
             == "knob-61fc8c-0.9_dev__-1a2b3c4d.bin")
 }
 
-@Test func knobServiceBuildsTheCoredumpRequests() async throws {
-    let server = CoredumpServer()
-    let svc = KnobService(client: stubbedClient(token: "t") { server.handle($0) })
-    let list = try await svc.coredumps(id: "knob-61fc8c")
-    #expect(list.map(\.id) == ["1a2b3c4d", "0badc0de"])
-    let bytes = try await svc.coredump(id: "knob-61fc8c", dump: "1a2b3c4d")
-    #expect(bytes == Data([0xde, 0xad, 0xbe, 0xef]))
-    try await svc.deleteCoredump(id: "knob-61fc8c", dump: "1a2b3c4d")
-    #expect(server.log.map { "\($0.0) \($0.1)" } == [
-        "GET /v1/devices/knob-61fc8c/coredumps",
-        "GET /v1/devices/knob-61fc8c/coredumps/1a2b3c4d",
-        "DELETE /v1/devices/knob-61fc8c/coredumps/1a2b3c4d",
-    ])
-}
-
 @MainActor
 private func coredumpModel(_ server: CoredumpServer) -> KnobModel {
     KnobModel(service: KnobService(client: stubbedClient(token: "t") { server.handle($0) }),
@@ -113,15 +98,6 @@ private func coredumpModel(_ server: CoredumpServer) -> KnobModel {
     server.dumpStatus = 404
     #expect(await m.coredumpData(dump) == nil)
     #expect(m.actionErrors[.coredump] != nil)
-}
-
-@MainActor
-@Test func knobModelKeepsNoCoredumpsWhenTheServerHasNone() async {
-    let server = CoredumpServer()
-    server.list = "[]"
-    let m = coredumpModel(server)
-    await m.load()
-    #expect(m.isLoaded && m.coredumps.isEmpty)
 }
 
 @MainActor

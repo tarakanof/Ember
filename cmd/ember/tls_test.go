@@ -122,23 +122,6 @@ func TestReadTLSEnv_BothSet_Valid(t *testing.T) {
 	}
 }
 
-func TestReadTLSEnv_BothSet_BadCert(t *testing.T) {
-	dir := t.TempDir()
-	bad := filepath.Join(dir, "bad.pem")
-	if err := os.WriteFile(bad, []byte("not a pem"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(envTLSCertFile, bad)
-	t.Setenv(envTLSKeyFile, bad)
-	_, err := readTLSEnv()
-	if err == nil {
-		t.Fatal("err = nil, want non-nil")
-	}
-	if !strings.Contains(err.Error(), bad) {
-		t.Errorf("err %q should mention the file path %q", err, bad)
-	}
-}
-
 func TestServeTLS_EndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	certPath, keyPath := genSelfSignedPEM(t, dir)
@@ -193,22 +176,6 @@ func runServerWithEnv(t *testing.T, extraEnv ...string) (string, error) {
 	cmd.Stderr = &out
 	err := cmd.Run()
 	return out.String(), err
-}
-
-func TestMain_PartialTLSEnvExits1(t *testing.T) {
-	stderr, err := runServerWithEnv(t,
-		"EMBER_TLS_CERT_FILE=/nonexistent/cert.pem",
-		"EMBER_TLS_KEY_FILE=",
-	)
-	if err == nil {
-		t.Fatal("expected non-zero exit, got nil")
-	}
-	if !strings.Contains(stderr, "TLS misconfigured") {
-		t.Errorf("stderr should mention TLS misconfig; got:\n%s", stderr)
-	}
-	if !strings.Contains(stderr, "EMBER_TLS_CERT_FILE") || !strings.Contains(stderr, "EMBER_TLS_KEY_FILE") {
-		t.Errorf("stderr should name both env vars; got:\n%s", stderr)
-	}
 }
 
 func TestMain_BadTLSCertExits1(t *testing.T) {

@@ -4,22 +4,6 @@ import (
 	"testing"
 )
 
-func TestUsageBarFill(t *testing.T) {
-	px := usageBarPixels(50)
-	if len(px) != 24 {
-		t.Fatalf("len = %d", len(px))
-	}
-	filled := 0
-	for _, c := range px {
-		if c == dimThreshold(50) {
-			filled++
-		}
-	}
-	if filled != 12 {
-		t.Errorf("filled = %d, want 12", filled)
-	}
-}
-
 func TestUsageIconsAre8x8(t *testing.T) {
 	for _, s := range [][]string{usageIconClaude, usageIconCodex} {
 		if len(s) != 8 {

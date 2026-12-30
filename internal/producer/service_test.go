@@ -28,13 +28,6 @@ func TestServicePlist(t *testing.T) {
 	}
 }
 
-func TestServiceUserUnit(t *testing.T) {
-	u := Service{Unit: "ember-x", Description: "X"}.UserUnit("/bin/ember-x")
-	if u.Name != "ember-x" || strings.Join(u.ExecStart, " ") != "/bin/ember-x run" {
-		t.Fatalf("unit = %+v", u)
-	}
-}
-
 type fakeSvcLaunchctl struct {
 	print []byte
 	err   error
@@ -164,24 +157,6 @@ func TestConfigureSeedsDirsAndEnv(t *testing.T) {
 	}
 }
 
-func TestConfigureRewritesPlaceholderSource(t *testing.T) {
-	defer SetHostNameForTest("Dmitrys-Mac-mini")()
-	home := t.TempDir()
-	envPath := EnvFilePath(home)
-	if err := os.MkdirAll(filepath.Dir(envPath), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(envPath, []byte("EMBER_SOURCE=\nEMBER_TOKEN=t\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := Configure(home); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(envPath); string(b) != "EMBER_SOURCE=mini\nEMBER_TOKEN=t\n" {
-		t.Errorf("env = %q", b)
-	}
-}
-
 func TestShellSafePath(t *testing.T) {
 	for p, ok := range map[string]bool{
 		"/usr/local/bin/ember-claude-producer": true, "/path with space/bin": false,
@@ -218,7 +193,6 @@ func TestPrintSetupHintsForConfigure(t *testing.T) {
 func TestDoctorPreludeDefaultsSource(t *testing.T) {
 	defer SetHostNameForTest("Dmitrys-Mac-mini")()
 	home := t.TempDir()
-	DoctorPrelude("")
 	if err := os.MkdirAll(filepath.Dir(EnvFilePath(home)), 0o700); err != nil {
 		t.Fatal(err)
 	}

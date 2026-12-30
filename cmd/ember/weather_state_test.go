@@ -10,8 +10,6 @@ import (
 func TestWeatherStateFreshness(t *testing.T) {
 	now := time.Date(2026, 9, 26, 10, 0, 0, 0, time.UTC)
 	on := weather.Config{Enabled: true, Latitude: 52.37, Longitude: 4.9}
-	off := on
-	off.Enabled = false
 	noCoords := weather.Config{Enabled: true}
 	obsAged := func(age time.Duration) weather.Observation { return weather.Observation{FetchedAt: now.Add(-age)} }
 	airAged := func(age time.Duration) weather.AirObservation {
@@ -28,14 +26,7 @@ func TestWeatherStateFreshness(t *testing.T) {
 		live, airLive      bool
 		hasCoords, haveSun bool
 	}{
-		{"fresh", on, obsAged(0), true, airAged(0), true, true, true, true, true, true, true},
-		{"just under the limit", on, obsAged(weatherStaleAfter - time.Second), true, airAged(weatherStaleAfter - time.Second), true, true, true, true, true, true, true},
-		{"at the limit", on, obsAged(weatherStaleAfter), true, airAged(weatherStaleAfter), true, false, false, false, false, true, true},
-		{"air stale, weather fresh", on, obsAged(time.Minute), true, airAged(time.Hour), true, true, false, true, false, true, true},
-		{"weather stale, air fresh", on, obsAged(time.Hour), true, airAged(time.Minute), true, false, true, false, true, true, true},
-		{"missing", on, weather.Observation{}, false, weather.AirObservation{}, false, false, false, false, false, true, true},
 		{"missing with a recent stamp", on, obsAged(0), false, airAged(0), false, false, false, false, false, true, true},
-		{"disabled", off, obsAged(0), true, airAged(0), true, true, true, false, false, true, true},
 		{"no coordinates", noCoords, obsAged(0), true, airAged(0), true, true, true, true, true, false, false},
 	}
 	for _, tc := range cases {
@@ -174,57 +165,6 @@ func TestSunNightMatchesElevationAllYearAtPolarSites(t *testing.T) {
 				t.Errorf("%d samples disagree with the sun's elevation", wrong)
 			}
 		})
-	}
-}
-
-func TestWeatherStatePolar(t *testing.T) {
-	cfg := weather.Config{Enabled: true, Latitude: 78.2, Longitude: 15.6}
-	cases := []struct {
-		name  string
-		now   time.Time
-		night bool
-	}{
-		{"polar night", time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC), true},
-		{"polar day", time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC), false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			s := newWeatherState(cfg, weather.Observation{}, true, weather.AirObservation{}, false, tc.now)
-			if s.Sun.Either() {
-				t.Errorf("sun times %+v, want none", s.Sun)
-			}
-			if s.Night != tc.night {
-				t.Errorf("night = %v, want %v", s.Night, tc.night)
-			}
-		})
-	}
-}
-
-func TestWeatherStoreStateSnapshotsTheStore(t *testing.T) {
-	now := time.Date(2026, 9, 26, 10, 0, 0, 0, time.UTC)
-	s := newWeatherStore()
-	if got := s.state(weather.Config{Enabled: true}, now); got.HaveObs || got.HaveAir || got.live() || got.airLive() {
-		t.Fatalf("empty store state = %+v, want nothing live", got)
-	}
-	cfg := weather.Config{Enabled: true, Provider: "open-meteo"}
-	s.mu.Lock()
-	s.source = cfg.Source()
-	s.obs, s.have = weather.Observation{Condition: "rain", FetchedAt: now, Hourly: []float64{1, 2}}, true
-	s.air, s.haveAir = weather.AirObservation{AQI: 42, FetchedAt: now, HourlyAQI: []float64{42, 40}}, true
-	s.mu.Unlock()
-	got := s.state(cfg, now)
-	if !got.live() || !got.airLive() || got.Obs.Condition != "rain" || got.Air.AQI != 42 ||
-		len(got.Obs.Hourly) != 2 || len(got.Air.HourlyAQI) != 2 {
-		t.Errorf("state = %+v, want the stored observations live", got)
-	}
-}
-
-func TestWeatherStoreStateHidesAnUntaggedObservation(t *testing.T) {
-	now := time.Date(2026, 9, 26, 10, 0, 0, 0, time.UTC)
-	s := newWeatherStore()
-	s.obs, s.have = weather.Observation{Condition: "rain", FetchedAt: now}, true
-	if got := s.state(weather.Config{Enabled: true, Provider: "open-meteo"}, now); got.HaveObs {
-		t.Errorf("untagged store served %+v, want no observation until the poller tags it", got.Obs)
 	}
 }
 

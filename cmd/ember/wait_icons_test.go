@@ -27,15 +27,6 @@ func TestEnsureWaitIconsUploadsTheMissingLogosAndArmsThem(t *testing.T) {
 	}
 }
 
-func TestEnsureWaitIconsStaysOffWhenTheClockCannotList(t *testing.T) {
-	pub := &recordingPublisher{iconsErr: errTest}
-	app := NewApp(defaultConfig(), pub, testLogger())
-	app.ensureNativeIcons(context.Background())
-	if app.waitIcons.Load() {
-		t.Fatal("icons armed without reaching the clock")
-	}
-}
-
 func TestClockMoveDisarmsTheWaitIcons(t *testing.T) {
 	app := NewApp(stubClockConfig(t), &recordingPublisher{iconsErr: errTest}, testLogger())
 	ownIconJobs(t, app)

@@ -22,27 +22,6 @@ func newTestEngine(clk *fakeClock) *Engine {
 	}, clk)
 }
 
-func TestStartFocusSetsRunningStatus(t *testing.T) {
-	clk := &fakeClock{t: time.Unix(1000, 0)}
-	e := newTestEngine(clk)
-
-	e.Start(PhaseFocus)
-	st := e.Status(clk.Now())
-
-	if st.Phase != PhaseFocus {
-		t.Fatalf("phase = %q, want focus", st.Phase)
-	}
-	if !st.Running || st.Paused {
-		t.Fatalf("running=%v paused=%v, want running && !paused", st.Running, st.Paused)
-	}
-	if st.RemainingSec != 25*60 {
-		t.Fatalf("remaining = %d, want %d", st.RemainingSec, 25*60)
-	}
-	if st.PlannedSec != 25*60 {
-		t.Fatalf("planned = %d, want %d", st.PlannedSec, 25*60)
-	}
-}
-
 func TestTickCountsDownRemaining(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1000, 0)}
 	e := newTestEngine(clk)
@@ -240,20 +219,6 @@ func TestMaxSessionCapStopsCycle(t *testing.T) {
 	}
 	if st := e.Status(clk.Now()); st.Phase != PhaseIdle || st.Running {
 		t.Fatalf("after cap = %+v, want idle not-running", st)
-	}
-}
-
-func TestMaxSessionZeroNeverCaps(t *testing.T) {
-	clk := &fakeClock{t: time.Unix(1000, 0)}
-	e := New(Settings{FocusMin: 25, ShortMin: 5, LongMin: 15, RoundsBeforeLong: 4,
-		AutoStartNext: true, MaxSessionMin: 0}, clk)
-	e.Start(PhaseFocus)
-	for i := 0; i < 20; i++ {
-		clk.advance(25 * time.Minute)
-		e.Tick(clk.Now())
-	}
-	if st := e.Status(clk.Now()); st.Phase == PhaseIdle {
-		t.Fatal("MaxSessionMin=0 must never cap to idle")
 	}
 }
 

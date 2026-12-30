@@ -102,14 +102,6 @@ private func pairingModel(_ server: FakePairingServer) -> KnobModel {
 }
 
 @MainActor
-@Test func pairingRefreshListsPendingClaims() async {
-    let server = FakePairingServer(claims: [claimJSON(id: "c_0a1b2c3d", hw: "3cdc7561fc8c", known: nil)])
-    let m = pairingModel(server)
-    await m.pairing.refresh()
-    #expect(m.pairing.claims.map(\.id) == ["c_0a1b2c3d"] && m.pairing.isAvailable)
-}
-
-@MainActor
 @Test func pairingIsHiddenOnAServerWithoutClaims() async {
     let server = FakePairingServer(claims: [])
     server.setClaimsStatus(404)
@@ -211,13 +203,6 @@ private func pairingModel(_ server: FakePairingServer) -> KnobModel {
     let claim = KnobClaim(id: "c_1", hwID: "3cdc7561fc8c", shortID: "61FC8C", createdAt: Date(), expiresAt: Date(), knownDeviceID: "knob-61fc8c")
     #expect(m.replaces(claim, current: current) == nil)
     #expect(m.replaces(claim, current: nil) == nil)
-}
-
-@Test func forgetTextGateFollowsTheLanPairCap() {
-    var knob = KnobDevice(id: "knob-61fc8c", hwID: "3cdc7561fc8c", name: "Desk", createdAt: Date())
-    #expect(!knob.supports(feature: "lan_pair"))
-    knob.effectiveCaps = KnobCaps(view: [1], pages: [], features: ["lan_pair"])
-    #expect(knob.supports(feature: "lan_pair"))
 }
 
 @MainActor

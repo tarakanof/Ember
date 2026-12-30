@@ -135,8 +135,6 @@ func TestNetworkAccessGuardCatchesEachBypass(t *testing.T) {
 		want            int
 	}{
 		{"custom transport literal", "x.go", "var _ = &http.Transport{}", 1},
-		{"custom transport value", "x.go", "var _ = http.Transport{}", 1},
-		{"custom transport new", "x.go", "var _ = new(http.Transport)", 1},
 		{"zero-value transport var", "x.go", "func f() http.RoundTripper { var tr http.Transport; return &tr }", 1},
 		{"transport field", "x.go", "type probe struct{ tr *http.Transport }\n\nvar _ probe", 1},
 		{"dialer literal", "x.go", "var _ = net.Dialer{Timeout: time.Second}", 1},

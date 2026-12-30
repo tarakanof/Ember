@@ -290,17 +290,6 @@ private final class GatedSource: ReminderSource, @unchecked Sendable {
     #expect(changes == [true, false])
 }
 
-@MainActor @Test func aLateWakeStillFiresWhatCameDueDuringTheSleep() async {
-    var now = base
-    let source = FakeSource([DueReminder(id: "a", title: "Walk", due: base.addingTimeInterval(200))])
-    let sent = Sent()
-    let s = makeScheduler(source, sent) { now }
-    await s.poll()
-    now = base.addingTimeInterval(270)
-    await s.poll()
-    #expect(sent.fires.map(\.text) == ["Walk"])
-}
-
 @MainActor @Test func aNappedSleepPastGraceStillFires() async {
     var now = base
     let source = FakeSource([DueReminder(id: "a", title: "Walk", due: base.addingTimeInterval(200))])

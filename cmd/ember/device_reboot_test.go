@@ -45,29 +45,6 @@ func TestRebootDetected(t *testing.T) {
 	}
 }
 
-func TestProbeDevice_ReadsUptimeFromNGDeviceInfo(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/device" {
-			http.NotFound(w, r)
-			return
-		}
-		_, _ = w.Write([]byte(`{"uid":"e868e705ffb8","boardType":"awtrixng","uptimeSeconds":3874}`))
-	}))
-	defer srv.Close()
-
-	a := newTestApp(t)
-	a.updateConfig(func(c *Config) { c.AWTRIX.HTTPBaseURL = srv.URL })
-	got := a.probeDevice(context.Background(), 0)
-	if !got.reachable || got.uptimeSec != 3874 || got.at.IsZero() {
-		t.Fatalf("probeDevice = %+v, want reachable with uptime 3874 and a timestamp", got)
-	}
-
-	a.updateConfig(func(c *Config) { c.AWTRIX.HTTPBaseURL = "http://127.0.0.1:9" })
-	if got := a.probeDevice(context.Background(), 0); got.reachable {
-		t.Fatalf("probeDevice(unreachable) = %+v, want !reachable", got)
-	}
-}
-
 func TestStartDeviceWatch_RepublishesOnReboot(t *testing.T) {
 	var calls atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

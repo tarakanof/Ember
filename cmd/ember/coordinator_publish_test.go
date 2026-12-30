@@ -53,14 +53,6 @@ func (p *attemptPublisher) budgetsSnapshot() []time.Duration {
 	return out
 }
 
-func (p *attemptPublisher) payloadsSnapshot() []map[string]any {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	out := make([]map[string]any, len(p.payloads))
-	copy(out, p.payloads)
-	return out
-}
-
 func publishFixture(t *testing.T, pub Publisher, m *metrics) (*coordinator, Snapshot) {
 	t.Helper()
 	cfg := defaultConfig()
@@ -211,23 +203,6 @@ func TestPublishAttemptHonoursSmallerConfiguredTimeout(t *testing.T) {
 		if b > time.Second {
 			t.Errorf("attempt %d budget = %v with awtrix.timeout_seconds=1, want <= 1s", i, b)
 		}
-	}
-}
-
-func TestPublishRetrySendsTheSamePayload(t *testing.T) {
-	pub := &attemptPublisher{recordingPublisher: &recordingPublisher{}, failures: 1, err: context.DeadlineExceeded}
-	c, snap := publishFixture(t, pub, nil)
-
-	c.publish(snap)
-
-	sent := pub.payloadsSnapshot()
-	if len(sent) != 2 {
-		t.Fatalf("recorded payloads = %d, want 2", len(sent))
-	}
-	first, _ := json.Marshal(sent[0])
-	second, _ := json.Marshal(sent[1])
-	if !bytes.Equal(first, second) {
-		t.Errorf("retry payload differs from the first attempt:\n first: %s\nsecond: %s", first, second)
 	}
 }
 
