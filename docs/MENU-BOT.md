@@ -310,6 +310,36 @@ rewriting one `NSBitmapImageRep`'s pixels in place froze the menu bar on the
 first frame. With one display the rep swap cost a mono idle bot 0.87 s of CPU
 over 120 s.
 
+### Dock frame
+
+Core Graphics blurs a shadow again on every fill, so two blurs (the plate's
+and the body's) were about 95 % of a Dock frame (#904). With
+`BotStyle.cachesShadows`, which only `BotDockView` sets, `BotRenderer` keeps
+one plate image per pixel size and one body-shadow image per pixel size,
+`triangle` and badge cut-outs, places the shadow with the pose's offset and
+scale, and draws it without interpolation. CPU per frame, both renderers in
+one `-O` binary, 500 frames into an sRGB bitmap (2026-12-30, Apple silicon):
+
+| Frame | Live shadows | Cached |
+|---|---|---|
+| Dock 256 px | 0.82 to 0.85 ms | 0.17 ms |
+| Dock, badge up | 0.83 to 0.85 ms | 0.18 to 0.19 ms |
+| Dock, mid morph (a cache miss each frame) | 0.82 to 0.84 ms | 1.05 to 1.07 ms |
+| No plate, no shadow | 0.042 ms | 0.043 ms |
+
+The real tile context is 16-bit Display P3, where drawing costs more: a
+steady frame went from 0.86 to 0.43 ms, against 0.33 ms with no plate and no
+shadow at all. The largest difference from live shadows there is 5 of 255
+(10 in a 128 px bitmap, mid hop or squash).
+
+Shadow offset and blur ignore the CTM. In the Dock tile view one shadow unit
+is one CTM unit (2 px on Retina), which the cache relies on to size its
+images. In an `NSImage` drawing handler drawn at another size it isn't, and
+cached shadows there differ by up to 53 of 255, so `BotAnimator.staticIcon`
+keeps live shadows. A scaled bitmap context doesn't scale shadows either:
+compare the two paths at a CTM of 1. `tile.display()` has its own cost, which
+these numbers don't include.
+
 ### Second display
 
 With a second display every push also redraws the status item's mirrored

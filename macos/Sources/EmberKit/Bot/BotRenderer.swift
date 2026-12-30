@@ -14,6 +14,8 @@ public struct BotStyle: Sendable {
     public var plate: CGColor?
     public var printTemplate = false
     public var printMark: CGColor? = BotStyle.printMarkColor
+    // Only for a context whose shadow units follow the CTM: the Dock tile view, not NSImage drawing (docs/MENU-BOT.md).
+    public var cachesShadows = false
 
     public init(body: CGColor, eyes: CGColor?, rim: CGColor? = nil, badge: CGColor? = nil,
                 shadow: Bool = false, fill: Double, eyeScale: Double = 1, hopScale: Double = 1,
@@ -61,30 +63,43 @@ public enum BotRenderer {
         ctx.saveGState()
         defer { ctx.restoreGState() }
 
+        let showPrintBadge = pose.printBadge > 0
+        let showBadge = style.badge != nil && pose.badge > 0.01 && !showPrintBadge
+        let cut = BotCut(badge: showBadge ? pose.badge : 0, print: showPrintBadge ? pose.printBadge : 0)
+
         if let plate = style.plate {
-            let side = 2 * half * BotStyle.plateSize
-            let box = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
-            let shape = CGPath(roundedRect: box, cornerWidth: side * BotStyle.plateCorner,
-                               cornerHeight: side * BotStyle.plateCorner, transform: nil)
-            ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -0.012 * side), blur: 0.03 * side,
-                          color: CGColor(gray: 0, alpha: 0.3))
-            ctx.addPath(shape)
-            ctx.setFillColor(plate)
-            ctx.fillPath()
-            ctx.restoreGState()
-            ctx.addPath(shape)
+            let tile = CGRect(x: rect.midX - half, y: rect.midY - half, width: 2 * half, height: 2 * half)
+            let scale = pixelRadius / r
+            let key = PlateKey(pixels: tile.width * scale, color: plate)
+            if style.cachesShadows, let image = plates.image(for: key, make: { plateImage(key) }) {
+                let side = Double(image.width) / scale
+                ctx.draw(image, in: CGRect(origin: tile.origin, size: CGSize(width: side, height: side)))
+            } else {
+                fillPlate(tile, color: plate, in: ctx)
+            }
+            ctx.addPath(platePath(in: tile))
             ctx.clip()
         }
 
-        if style.shadow {
+        if style.shadow && !style.cachesShadows {
             ctx.setShadow(offset: CGSize(width: 0, height: -0.04 * r), blur: 0.1 * r,
                           color: CGColor(gray: 0, alpha: 0.22))
         }
         ctx.translateBy(x: rect.midX, y: rect.midY - (style.plate == nil ? 0.12 * r : 0))
         ctx.scaleBy(x: r, y: r)
-        ctx.translateBy(x: pose.offsetX, y: pose.offsetY * style.hopScale - (1 - pose.scaleY))
-        ctx.scaleBy(x: pose.scaleX, y: pose.scaleY)
+        if style.shadow && style.cachesShadows {
+            let key = ShadowKey(radius: pixelRadius, triangle: pose.triangle, cut: cut)
+            if let image = shadows.image(for: key, make: { shadowImage(key) }) {
+                let side = Double(image.width) / pixelRadius
+                ctx.saveGState()
+                ctx.interpolationQuality = .none
+                ctx.translateBy(x: 0, y: -0.04)
+                place(pose, style: style, in: ctx)
+                ctx.draw(image, in: CGRect(x: -side / 2, y: -side / 2, width: side, height: side))
+                ctx.restoreGState()
+            }
+        }
+        place(pose, style: style, in: ctx)
 
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         let body = bodyPath(triangle: pose.triangle)
@@ -109,15 +124,7 @@ public enum BotRenderer {
         ctx.restoreGState()
         ctx.setBlendMode(.normal)
 
-        let badgeAt = CGPoint(x: cos(.pi / 4) * 0.98, y: sin(.pi / 4) * 0.98)
-        let showPrintBadge = pose.printBadge > 0
-        let showBadge = style.badge != nil && pose.badge > 0.01 && !showPrintBadge
-        if showBadge || showPrintBadge {
-            ctx.setBlendMode(.clear)
-            if showBadge { ctx.fillEllipse(in: circle(badgeAt, 0.3 * pose.badge)) }
-            if showPrintBadge { ctx.fillEllipse(in: circle(printBadgeAt, (printBadgeRadius + 0.08) * pose.printBadge)) }
-            ctx.setBlendMode(.normal)
-        }
+        clear(cut, in: ctx)
         ctx.endTransparencyLayer()
         ctx.setShadow(offset: .zero, blur: 0, color: nil)
         if showBadge, let badge = style.badge {
@@ -128,6 +135,71 @@ public enum BotRenderer {
         if pose.sparkle > 0 { drawSparkle(pose.sparkle, style: style, in: ctx) }
     }
 
+    static func place(_ pose: BotPose, style: BotStyle, in ctx: CGContext) {
+        ctx.translateBy(x: pose.offsetX, y: pose.offsetY * style.hopScale - (1 - pose.scaleY))
+        ctx.scaleBy(x: pose.scaleX, y: pose.scaleY)
+    }
+
+    static func clear(_ cut: BotCut, in ctx: CGContext) {
+        guard cut.badge > 0 || cut.print > 0 else { return }
+        ctx.setBlendMode(.clear)
+        if cut.badge > 0 { ctx.fillEllipse(in: circle(badgeAt, 0.3 * cut.badge)) }
+        if cut.print > 0 { ctx.fillEllipse(in: circle(printBadgeAt, (printBadgeRadius + 0.08) * cut.print)) }
+        ctx.setBlendMode(.normal)
+    }
+
+    private static let plates = BotImageCache<PlateKey>()
+    private static let shadows = BotImageCache<ShadowKey>()
+    static let shadowReach = 1.3
+
+    static func platePath(in tile: CGRect) -> CGPath {
+        let side = tile.width * BotStyle.plateSize
+        let box = CGRect(x: tile.midX - side / 2, y: tile.midY - side / 2, width: side, height: side)
+        return CGPath(roundedRect: box, cornerWidth: side * BotStyle.plateCorner,
+                      cornerHeight: side * BotStyle.plateCorner, transform: nil)
+    }
+
+    static func fillPlate(_ tile: CGRect, color: CGColor, in ctx: CGContext) {
+        let side = tile.width * BotStyle.plateSize
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -0.012 * side), blur: 0.03 * side,
+                      color: CGColor(gray: 0, alpha: 0.3))
+        ctx.addPath(platePath(in: tile))
+        ctx.setFillColor(color)
+        ctx.fillPath()
+        ctx.restoreGState()
+    }
+
+    private static func plateImage(_ key: PlateKey) -> CGImage? {
+        guard let ctx = bitmap(side: key.pixels) else { return nil }
+        fillPlate(CGRect(x: 0, y: 0, width: key.pixels, height: key.pixels), color: key.color, in: ctx)
+        return ctx.makeImage()
+    }
+
+    private static func shadowImage(_ key: ShadowKey) -> CGImage? {
+        guard let ctx = bitmap(side: 2 * shadowReach * key.radius) else { return nil }
+        let side = Double(ctx.width), away = side
+        ctx.setShadow(offset: CGSize(width: away, height: 0), blur: 0.1 * key.radius,
+                      color: CGColor(gray: 0, alpha: 0.22))
+        ctx.translateBy(x: side / 2 - away, y: side / 2)
+        ctx.scaleBy(x: key.radius, y: key.radius)
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        ctx.addPath(bodyPath(triangle: key.triangle))
+        ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+        ctx.fillPath()
+        clear(key.cut, in: ctx)
+        ctx.endTransparencyLayer()
+        return ctx.makeImage()
+    }
+
+    private static func bitmap(side: Double) -> CGContext? {
+        let pixels = Int(side.rounded(.up))
+        return CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
+                         space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    }
+
+    static let badgeAt = CGPoint(x: cos(.pi / 4) * 0.98, y: sin(.pi / 4) * 0.98)
     static let printRim = 0.12
     static let printBadgeAt = CGPoint(x: cos(.pi / 4) * 1.1, y: sin(.pi / 4) * 1.1)
     static let printBadgeRadius = 0.38
@@ -291,5 +363,33 @@ public enum BotRenderer {
 
     static func circle(_ c: CGPoint, _ r: Double) -> CGRect {
         CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
+    }
+}
+
+struct BotCut: Equatable, Sendable {
+    var badge, print: Double
+}
+
+private struct PlateKey: Equatable, Sendable {
+    var pixels: Double
+    var color: CGColor
+}
+
+private struct ShadowKey: Equatable, Sendable {
+    var radius, triangle: Double
+    var cut: BotCut
+}
+
+private final class BotImageCache<Key: Equatable & Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entry: (key: Key, image: CGImage)?
+
+    func image(for key: Key, make: () -> CGImage?) -> CGImage? {
+        lock.withLock {
+            if let entry, entry.key == key { return entry.image }
+            guard let image = make() else { return nil }
+            entry = (key, image)
+            return image
+        }
     }
 }
