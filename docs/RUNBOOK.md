@@ -10,7 +10,12 @@ GOROOT` resolve to Homebrew's `libexec`).
 
 ```sh
 go test ./... -race
+scripts/go-test.sh          # the same tests, cmd/ember split across processes
 ```
+
+`cmd/ember` has most of the tests and they mostly wait, one after another.
+`scripts/go-test.sh` runs its test binary in several processes at once; CI
+gives each part its own job.
 
 T3 Code probes new loopback listeners with `GET /`, so a test stub must not count it.
 
@@ -491,15 +496,18 @@ in the catalog. EmberKit's strings aren't extracted by Xcode, so the script
 adds them as manual entries. `scripts/strings.sh check` is what CI runs; it also
 warns about keys no code uses any more (delete those by hand).
 
-**CI**: [`ci.yml`](../.github/workflows/ci.yml) runs the Go job on every push/PR,
-plus a `macos` job (path-filtered to `macos/**`, `scripts/**`, `cmd/ember/testdata/**`,
-`cmd/ember-claude-producer/testdata/**` and
-the workflow file itself) that installs `xcodegen`, runs `swift test
---package-path macos`, regenerates the Xcode project, and does an unsigned
+**CI**: [`ci.yml`](../.github/workflows/ci.yml) runs the Go jobs on every push/PR,
+plus a `macos` job (path-filtered to `macos/**`, `scripts/**`,
+`cmd/ember/testdata/**`, `cmd/ember-claude-producer/testdata/**` and the workflow
+file itself). It installs `xcodegen` and runs `scripts/ci-macos.sh`, which does three
+things at once: `swift test --package-path macos`; the release script tests; and the
+app part, which regenerates the Xcode project and does an unsigned
 `xcodebuild ... CODE_SIGNING_ALLOWED=NO build` — there's no Developer ID on the
 runner, so `build-producers.sh`'s sign phase skips itself under
 `GITHUB_ACTIONS` (see that script) — then `scripts/strings.sh check` on that
 build, which fails when a string is missing from the catalog.
+Keep it one job: GitHub sometimes leaves a macOS job waiting five or ten minutes for a
+runner, and every extra job is another chance of that.
 The `image-vcs` job builds the amd64 image on every push/PR and runs
 `scripts/check-image-vcs.sh`: it fails unless `ember version` in the image shows
 the checked-out commit without `+dirty`.
@@ -2115,7 +2123,7 @@ wall time, so a slow runner doesn't fail it.
 | Producers idle | each daemon (`run`) against a second scratch server, 60 s | CPU over budget; goroutines (SIGQUIT dump, the per-core `gcBgMarkWorker`s left out) of a 65 s-old instance above a 35 s-old one's by more than the budget |
 | Rediscovery | `TestRediscoverClock_BrowsesADayAtTheBackedOffRate` | more browses in a simulated day with no clock than the backed-off schedule (#879) |
 | mDNS lookups | `TestBrowseSocketsLeavesNoGoroutinesWhileAnswersArrive`, `-count=20` | a lookup goroutine left (#876) |
-| T3 producer | `TestScopedPollCostDoesNotGrowWithSettledThreads`, `TestStoreReaderSkipsAnUnchangedDatabaseAndSeesEveryCommit` | 4,000 settled threads cost 2× or more of 500; an unchanged database queried again (#877) |
+| T3 producer | `TestScopedPollCostDoesNotGrowWithSettledThreads`, `TestStoreReaderSkipsAnUnchangedDatabaseAndSeesEveryCommit` | 2,000 settled threads cost 2× or more of 250; an unchanged database queried again (#877) |
 | Bot push rate | `menuBarPushRateStaysInBudget` (EmberKit, `swift test` in CI's macOS job, not the script) | distinct menu-bar frames per minute over a mood's budget, worst of five seeds over 10 simulated minutes |
 
 The budgets live in one table, `BUDGETS` at the top of the script (the bot's

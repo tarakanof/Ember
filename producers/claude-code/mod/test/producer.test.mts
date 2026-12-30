@@ -828,78 +828,78 @@ describe('Sender', () => {
   const post = (state: string): Effect => ({ method: 'POST', body: { ...KEY, state, source_card: true, session_bar: true } })
   const del: Effect = { method: 'DELETE', body: KEY }
 
-  function server(slowFirstPost: number, answer = true) {
-    const rows = new Map<string, string>()
-    const log: string[] = []
-    let first = true
-    const deliver = async (e: Effect) => {
-      const slow = first && e.method === 'POST'
-      first = false
-      if (slow) await wait(slowFirstPost)
-      if (e.method === 'POST') rows.set(e.body.session, e.body.state)
-      else rows.delete(e.body.session)
-      log.push(e.method + (e.method === 'POST' ? ` ${e.body.state}` : '') + (slow ? ' (late)' : ''))
-      return slow ? answer : true
-    }
-    return { rows, log, deliver }
-  }
-
   test('a timed-out POST that lands after the DELETE is deleted again (reviewer harness)', async () => {
-    const srv = server(300)
-    let current: Effect = post('running')
-    const io = { deliver: srv.deliver, timer: wait, reconcile: () => current }
+    const m = manual()
     const sender = new Sender()
-    void sender.push(post('running'), 50, io, 0)
-    await wait(10)
-    current = del
-    void sender.push(del, 50, io, 10)
-    await wait(500)
-    assert.equal(srv.log.join(' -> '), 'DELETE -> POST running (late) -> DELETE')
-    assert.equal(srv.rows.has('s1'), false)
+    void sender.push(post('running'), 50, m.io, 0)
+    await flush()
+    m.setCurrent(del)
+    void sender.push(del, 50, m.io, 10)
+    m.timers[0]()
+    await flush()
+    m.calls[1].land()
+    await flush()
+    m.calls[0].land()
+    await flush()
+    m.calls[2].land()
+    await flush()
+    assert.equal(m.log.join(' -> '), 'DELETE -> POST running -> DELETE')
+    assert.equal(m.rows.has('s1'), false)
     assert.equal(sender.outbox.busy, 0)
     assert.equal(sender.lateSends(), 0)
   })
 
   test('the repair runs even when the late POST reports failure (the server may have applied it)', async () => {
-    const srv = server(300, false)
-    let current: Effect = post('running')
-    const io = { deliver: srv.deliver, timer: wait, reconcile: () => current }
+    const m = manual()
     const sender = new Sender()
-    void sender.push(post('running'), 50, io, 0)
-    await wait(10)
-    current = del
-    void sender.push(del, 50, io, 10)
-    await wait(500)
-    assert.equal(srv.rows.has('s1'), false)
+    void sender.push(post('running'), 50, m.io, 0)
+    await flush()
+    m.setCurrent(del)
+    void sender.push(del, 50, m.io, 10)
+    m.timers[0]()
+    await flush()
+    m.calls[1].land()
+    await flush()
+    m.calls[0].land(false)
+    await flush()
+    m.calls[2].land()
+    await flush()
+    assert.equal(m.rows.has('s1'), false)
   })
 
   test('a late running that lands after done re-sends the current state', async () => {
-    const srv = server(300)
-    const io = { deliver: srv.deliver, timer: wait, reconcile: () => post('done') }
+    const m = manual()
     const sender = new Sender()
-    void sender.push(post('running'), 50, io, 0)
-    await wait(10)
-    void sender.push(post('done'), 50, io, 10)
-    await wait(500)
-    assert.equal(srv.log.join(' -> '), 'POST done -> POST running (late) -> POST done')
-    assert.equal(srv.rows.get('s1'), 'done')
+    void sender.push(post('running'), 50, m.io, 0)
+    await flush()
+    void sender.push(post('done'), 50, m.io, 10)
+    m.timers[0]()
+    await flush()
+    m.calls[1].land()
+    await flush()
+    m.calls[0].land()
+    await flush()
+    m.calls[2].land()
+    await flush()
+    assert.equal(m.log.join(' -> '), 'POST done -> POST running -> POST done')
+    assert.equal(m.rows.get('s1'), 'done')
   })
 
   test('a repair send is not watched again, so a slow server cannot loop it', async () => {
-    let calls = 0
-    const io = {
-      deliver: async () => {
-        calls++
-        await wait(100)
-        return true
-      },
-      timer: wait,
-      reconcile: () => post('running'),
-    }
+    const m = manual()
+    m.setCurrent(post('running'))
     const sender = new Sender()
-    void sender.push(post('running'), 10, io, 0)
-    await wait(400)
-    assert.equal(calls, 2)
+    void sender.push(post('running'), 10, m.io, 0)
+    await flush()
+    m.timers[0]()
+    await flush()
+    m.calls[0].land()
+    await flush()
+    m.timers[1]()
+    await flush()
+    m.calls[1].land()
+    await flush()
+    assert.equal(m.calls.length, 2)
     assert.equal(sender.lateSends(), 0)
   })
 
