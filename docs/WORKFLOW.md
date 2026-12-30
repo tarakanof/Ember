@@ -186,10 +186,9 @@ they apply at every step.
 
 ## Obsidian vault
 
-- Project task note `AI/Tasks/Ember.md`: current status and the canonical
-  open-items list (the repo has no `TODO.md`).
-- Before vault updates read `AI/SCHEMA.md` and `AI/Rules/{Core,Security}.md`.
-  When meaningful work lands, update the task note, `AI/Dashboard.md` if status
-  or priority changed, and append a line to `AI/log.md`.
+- Notes live under `Personal/Ember/`: dated designs, plans and research in
+  `Specs/`, undated notes beside it. The vault's root `README.md` describes the
+  layout.
+- Open items are GitHub issues, not vault notes.
 - When a spec's work ships, add a status line at its top (versions, issues closed).
 - `docs/superpowers/` stays gitignored so specs cannot land in the repo.
