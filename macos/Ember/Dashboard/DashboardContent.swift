@@ -101,6 +101,7 @@ struct DashboardContent<Source: DashboardSource>: View {
 struct DashboardCardSlot<Source: DashboardSource>: View {
     let id: DashboardCardID
     let source: Source
+    @Environment(\.windowVisible) private var windowVisible
 
     var body: some View {
         #if DEBUG
@@ -109,7 +110,9 @@ struct DashboardCardSlot<Source: DashboardSource>: View {
         if let fixed = source.fixedNow {
             card(now: fixed)
         } else if let tick = id.clockTick {
-            TimelineView(.periodic(from: .now, by: tick)) { ctx in card(now: ctx.date) }
+            TimelineView(WindowPeriodicSchedule(interval: tick, windowVisible: windowVisible)) { ctx in
+                card(now: ctx.date)
+            }
         } else {
             card(now: Date())
         }
