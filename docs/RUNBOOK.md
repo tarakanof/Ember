@@ -507,6 +507,7 @@ app part, which regenerates the Xcode project and does an unsigned
 runner, so `build-producers.sh`'s sign phase skips itself under
 `GITHUB_ACTIONS` (see that script) — then `scripts/strings.sh check` on that
 build, which fails when a string is missing from the catalog.
+A part that passes prints only its last 30 lines; `scripts/ci-macos.sh app` runs one part.
 Keep it one job: GitHub sometimes leaves a macOS job waiting five or ten minutes for a
 runner, and every extra job is another chance of that.
 The `image-vcs` job builds the amd64 image on every push/PR and runs
