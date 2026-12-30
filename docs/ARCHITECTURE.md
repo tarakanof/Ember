@@ -577,12 +577,14 @@ marker lock never waits on it (#258). Discovery never runs in `configure` (Ember
 reads `/proc/<pid>/stat` (BusyBox has no `ps -p`). Headless mode (no Ember.app,
 or `--headless`) only changes service ownership and hints; see RUNBOOK
 "Headless / Linux producers".
-**Shared marker directory contract:** producers write session markers into the
-same `~/.local/state/ember/sessions/` directory, but each daemon only owns
-markers whose `tool` field matches its own (e.g. the Claude daemon skips a
-marker with `tool: "codex"`); a marker with a missing/empty `tool` (a legacy
-marker written before the field existed) is treated as Claude's so old
-markers still get reaped.
+**Shared marker directory contract:** only the Claude producer keeps session
+markers in `~/.local/state/ember/sessions/`. The Codex and T3 producers hold
+their sessions in memory; the only file the T3 producer keeps there is
+`t3-replies.cursor`. Releases up to 0.94.6 also wrote a marker per Codex and T3
+session, so each of those producers removes the `.json` files tagged with its
+own `tool` at start and on uninstall. The Claude daemon still owns only markers
+whose `tool` is `claude`, missing or empty (a legacy marker written before the
+field existed), so a leftover of another tool is never re-posted or reaped.
 
 - **Claude Code producer — `cmd/ember-claude-producer`.** Hook-based: Claude
   fires hooks per invocation; the producer maps 8 events to states
@@ -779,9 +781,9 @@ markers still get reaped.
   `stream_error` is a retry → running. Rate limits only from `limit_id`
   `codex` (or none); a null window keeps its last value until its
   `resets_at` passes. `POST /v1/usage` carries the newest snapshot across
-  sessions (by rollout line timestamp), on change or every 15 s. It also writes
-  `~/.local/state/ember/sessions/<uuid>.json` markers so Codex shows
-  in the menu app. Codex gets a distinct **chevron+underscore** 8×8 icon vs
+  sessions (by rollout line timestamp), on change or every 15 s. It writes no
+  session markers: the menu app gets Codex sessions from the server.
+  Codex gets a distinct **chevron+underscore** 8×8 icon vs
   Claude's robot-face (the `_` cursor overlaid in the state colour). It
   also reads `rate_limits.primary` (5h) **and `secondary`** (weekly) from the
   rollout `token_count` events and posts both to `POST /v1/usage` alongside each
@@ -1036,6 +1038,10 @@ markers still get reaped.
     statement, so no read transaction stays open. `facts` and `judged` are
     `MATERIALIZED`, else SQLite evaluates the holds once per reference.
     Together a scoped read takes 1.3 ms on 910 threads.
+  - **Temp data stays in memory** (`temp_store=2` on the read-only
+    connection). The full read materializes `facts` and `judged` with every
+    payload, which outgrows the page cache: on disk SQLite spilled 6.5 MB to a
+    temp file every 5 minutes on 1,082 rows, ~1.8 GB a day (#905).
   - **Prompts** (`queryPrompts…`, every 10 s) seek each thread's messages by
     `created_at` instead of scanning every user message (34 ms → 2 ms), on
     the same connection, so there is one page cache.

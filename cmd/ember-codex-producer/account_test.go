@@ -775,7 +775,7 @@ func TestAccountHistorySavesTheCheckTimeOnShutdown(t *testing.T) {
 	w.tick()
 	now = t0.Add(time.Minute)
 	w.tick()
-	shutdown(w, nil)
+	shutdown(w)
 	if got := historyCheckedAt(t, dir); !got.Equal(now) {
 		t.Fatalf("checked_at = %v after shutdown, want %v", got, now)
 	}

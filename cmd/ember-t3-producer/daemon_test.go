@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -64,8 +66,8 @@ func TestPollPostsThenDeletesWhenServerStops(t *testing.T) {
 	if len(calls) != 1 || calls[0].method != http.MethodPost || calls[0].body["tool"] != "t3" || calls[0].body["session"] != "th-1" || calls[0].body["activity"] != "Fix login" {
 		t.Fatalf("calls = %+v", calls)
 	}
-	if _, err := os.Stat(markerPath(stateDir, "th-1")); err != nil {
-		t.Fatalf("marker not written: %v", err)
+	if files, err := os.ReadDir(stateDir); err != nil || slices.ContainsFunc(files, func(f os.DirEntry) bool { return filepath.Ext(f.Name()) == ".json" }) {
+		t.Fatalf("post left a marker: %v %v", files, err)
 	}
 
 	alive = false
@@ -75,9 +77,6 @@ func TestPollPostsThenDeletesWhenServerStops(t *testing.T) {
 	calls = got()
 	if len(calls) != 2 || calls[1].method != http.MethodDelete || calls[1].body["session"] != "th-1" {
 		t.Fatalf("calls after T3 stopped = %+v", calls)
-	}
-	if _, err := os.Stat(markerPath(stateDir, "th-1")); !os.IsNotExist(err) {
-		t.Fatal("marker not removed")
 	}
 }
 

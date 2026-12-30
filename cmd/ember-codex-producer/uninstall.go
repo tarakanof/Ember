@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+
+	"github.com/tarakanof/ember/internal/producer"
 )
 
 func runUninstall() {
@@ -13,6 +15,9 @@ func runUninstall() {
 	}
 	if err := service.Uninstall(home, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "uninstall:", err)
+	}
+	if cfg, err := loadConfig(); err == nil {
+		producer.RemoveMarkers(cfg.StateDir, "codex")
 	}
 	fmt.Println("Uninstall complete. producer.env was left in place (shared with the Claude producer).")
 }

@@ -1029,8 +1029,9 @@ as `install` writes them; the statusline is the same. The plugin shim finds
 the binary on `PATH`, `~/go/bin` or `~/.local/bin` (no Ember.app there). Usage polling reads the
 OAuth token from `~/.claude/.credentials.json` (no Keychain on Linux).
 
-**Paths**: config `~/.config/ember/producer.env` (0600); session markers
-`~/.local/state/ember/sessions/` (fixed: shared with Ember.app); the server
+**Paths**: config `~/.config/ember/producer.env` (0600); Claude session markers
+and the T3 producer's `t3-replies.cursor` in
+`~/.local/state/ember/sessions/` (fixed path); the server
 cache and Linux logs follow an absolute `$XDG_STATE_HOME`
 (`$XDG_STATE_HOME/ember/server.json`, the Codex producer's hashed account
 history `…/ember/codex-accounts.json`, `…/ember/logs/<producer>.log`, default

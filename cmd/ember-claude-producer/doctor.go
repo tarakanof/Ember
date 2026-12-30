@@ -57,13 +57,7 @@ func runDoctor() {
 
 	stateD, _ := stateDir()
 	if entries, err := os.ReadDir(stateD); err == nil {
-		count := 0
-		for _, e := range entries {
-			if filepath.Ext(e.Name()) == ".json" {
-				count++
-			}
-		}
-		fmt.Printf("  active markers: %d in %s\n", count, stateD)
+		fmt.Printf("  active markers: %d in %s\n", countClaudeMarkers(stateD, entries), stateD)
 		for _, l := range staleHooksDoctorLines(ctx, stateD) {
 			fmt.Println("  " + l)
 		}
@@ -124,4 +118,16 @@ func dashIfEmpty(s string) string {
 		return "-"
 	}
 	return s
+}
+
+func countClaudeMarkers(dir string, entries []os.DirEntry) (count int) {
+	for _, e := range entries {
+		if filepath.Ext(e.Name()) != ".json" {
+			continue
+		}
+		if tool, ok := markerTool(filepath.Join(dir, e.Name())); !ok || tool == "" || tool == "claude" {
+			count++
+		}
+	}
+	return count
 }
