@@ -166,7 +166,7 @@ func TestCoordinatorHiddenAppDoesNotGrabAttentionLock(t *testing.T) {
 	c.snapshot = func() Snapshot { return snap }
 	c.hiddenApps = func() map[string]bool { return map[string]bool{"codex": true} }
 
-	c.onUpsert("mbp/codex/b", "running", "waiting")
+	c.onUpsert(coordCmd{sessionKey: "mbp/codex/b", priorState: "running", newState: "waiting"})
 
 	if c.locked {
 		t.Fatalf("hidden codex grabbed the attention lock: lockedKey=%q", c.lockedKey)

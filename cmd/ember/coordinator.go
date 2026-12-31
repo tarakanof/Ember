@@ -38,6 +38,7 @@ type coordCmd struct {
 	sessionKey string
 	priorState string
 	newState   string
+	unchanged  bool
 }
 
 type coordinator struct {
@@ -215,7 +216,7 @@ func (c *coordinator) handle(cmd coordCmd) {
 	case cmdTick:
 		c.onTick()
 	case cmdUpsert:
-		c.onUpsert(cmd.sessionKey, cmd.priorState, cmd.newState)
+		c.onUpsert(cmd)
 	case cmdDelete:
 		c.onDelete(cmd.sessionKey)
 	case cmdClear:
@@ -227,8 +228,12 @@ func (c *coordinator) handle(cmd coordCmd) {
 	}
 }
 
-func (c *coordinator) onUpsert(key, prior, next string) {
-	step := c.attentionState.onTransition(key, prior, next)
+func (c *coordinator) onUpsert(cmd coordCmd) {
+	key := cmd.sessionKey
+	step := c.attentionState.onTransition(key, cmd.priorState, cmd.newState)
+	if cmd.unchanged && step == attentionKeep {
+		return
+	}
 	if step == attentionAcquire && c.keyHidden(key) {
 		step = attentionKeep
 	}

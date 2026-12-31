@@ -359,10 +359,10 @@ func runClockParity(t *testing.T, pat []bool) string {
 			dev.mu.Unlock()
 		case 3:
 			state = "waiting"
-			c.onUpsert("mbp/claude/a", "running", "waiting")
+			c.onUpsert(coordCmd{sessionKey: "mbp/claude/a", priorState: "running", newState: "waiting"})
 		case 8:
 			state = "running"
-			c.onUpsert("mbp/claude/a", "waiting", "running")
+			c.onUpsert(coordCmd{sessionKey: "mbp/claude/a", priorState: "waiting", newState: "running"})
 		case 12:
 			pomo = true
 		case 20:
@@ -371,7 +371,7 @@ func runClockParity(t *testing.T, pat []bool) string {
 			pomo = false
 		case 33:
 			state = "error"
-			c.onUpsert("mbp/claude/a", "running", "error")
+			c.onUpsert(coordCmd{sessionKey: "mbp/claude/a", priorState: "running", newState: "error"})
 		}
 		c.onTick()
 		clk.Advance(37 * time.Second)
