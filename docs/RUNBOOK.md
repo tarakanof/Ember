@@ -1853,6 +1853,13 @@ fingerprint doesn't exist on NG). The server advertises itself as
 - `EMBER_MDNS_ADVERTISE` (default on; `0`/`false`/`no`/`off` disables) gates only the
   advertising side; clock discovery and Settings › Devices › Clock still work with a
   configured URL.
+- The server doesn't advertise on Docker's and libvirt's own bridges (`docker0`,
+  `br-<12 hex digits>`, `virbr0`) or on bridge ports such as `veth…` (#929): the mDNS
+  library re-reads every interface for each address record it hears, and re-announces on
+  all of them at each link change, so a host with 40 interfaces spent 8-10 CPU seconds on
+  a start. The LAN is unaffected. A producer in a container on such a bridge can't find
+  the server over mDNS; give it `EMBER_SERVER_URL`. The list is fixed at start: restart
+  the server after adding a LAN interface to a host that has these bridges.
 - The advertisement publishes its own host record, `ember-<hostname>.local`, as the
   SRV target, never the machine's name: a second responder claiming `<hostname>.local`
   makes Avahi rename the whole host (`Tosaka-2`, SMB and SSH included). `<hostname>.local`
