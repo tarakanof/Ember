@@ -77,80 +77,18 @@ public enum MenuRows {
                           accessibilityValue: value)
     }
 
-    public struct SessionRow: Identifiable, Sendable {
-        public let id: String
-        public let text: LocalizedStringResource
+    public struct SessionList: Equatable, Sendable {
+        public let rows: [AgentsTable.Row]
+        public let hidden: Int
+        public let running: Int
+        public let waiting: Int
     }
 
-    public struct OtherSessions: Sendable {
-        public let rows: [SessionRow]
-        public let overflow: LocalizedStringResource?
-    }
-
-    public static func otherSessions(_ sessions: [Session], winning: Session?, limit: Int = 8,
-                                     locale: Locale = .current) -> OtherSessions {
-        guard sessions.count > 1 else { return OtherSessions(rows: [], overflow: nil) }
-        let winnerKey = winning.map(key)
-        let multi = multiHost(sessions)
-        let rest = sessions
-            .filter { key($0) != winnerKey }
-            .sorted {
-                let (a, b) = ($0.stateEnum.sortRank, $1.stateEnum.sortRank)
-                return a != b ? a < b : $0.updatedAt > $1.updatedAt
-            }
-        let shown = rest.prefix(max(0, limit)).map { s in
-            let p = SessionPresentation(s)
-            let title = String(localized: p.rowTitle(multiHost: multi))
-            let text: LocalizedStringResource = p.contextText(locale: locale).map {
-                "\(title) · \(String(localized: $0))"
-            } ?? "\(title)"
-            return SessionRow(id: key(s), text: text)
-        }
-        let hidden = rest.count - shown.count
-        return OtherSessions(rows: shown, overflow: hidden > 0 ? "\(hidden) more" : nil)
-    }
-
-    public static func multiHost(_ sessions: [Session]) -> Bool {
-        Set(sessions.filter { $0.stateEnum != .idle && !$0.source.isEmpty }.map(\.source)).count > 1
-    }
-
-    private static func key(_ s: Session) -> String { "\(s.source)\u{1F}\(s.tool)\u{1F}\(s.session)" }
-
-    public struct UsageRow: Identifiable, Sendable {
-        public enum Level: Sendable, Equatable {
-            case normal
-            case high
-            case limit
-        }
-
-        public let tool: String
-        public let text: LocalizedStringResource
-        public let level: Level
-        public var id: String { tool }
-    }
-
-    public static let highPercent: Double = 80
-
-    public static func usage(_ usage: Loadable<UsageSnapshot>, sessions: [Session], now: Date,
-                             locale: Locale = .current, timeZone: TimeZone = .current) -> [UsageRow] {
-        var rows: [String: UsageRow] = [:]
-        var covered = Set<String>()
-        for t in usage.value?.tools ?? [] where !t.stale {
-            guard let w = t.fiveHour, w.resetsAt.map({ $0 > now }) ?? true else { continue }
-            covered.insert(t.tool)
-            let reset: String?
-            if let at = w.resetsAt {
-                reset = resetText(at, now: now, locale: locale, timeZone: timeZone)
-            } else {
-                reset = w.resetLabel.flatMap { SessionPresentation.displayText($0, maxLength: 24) }
-            }
-            rows[t.tool] = usageRow(tool: t.tool, percent: w.usedPercent, reset: reset, locale: locale)
-        }
-        for w in sessionFiveHour(sessions, excluding: covered, now: now) {
-            rows[w.tool] = usageRow(tool: w.tool, percent: Double(w.percent),
-                                    reset: resetText(w.resetsAt, now: now, locale: locale, timeZone: timeZone), locale: locale)
-        }
-        return rows.values.sorted { $0.tool < $1.tool }
+    public static func sessionList(_ sessions: [Session], limit: Int = 5) -> SessionList {
+        let table = AgentsTable(sessions: sessions)
+        let shown = Array(table.rows.prefix(table.rows.count == limit + 1 ? limit + 1 : limit))
+        return SessionList(rows: shown, hidden: table.rows.count - shown.count,
+                           running: table.running, waiting: table.waiting)
     }
 
     struct SessionWindow: Equatable {
@@ -160,9 +98,9 @@ public enum MenuRows {
         let session: Session
     }
 
-    static func sessionFiveHour(_ sessions: [Session], excluding: Set<String> = [], now: Date) -> [SessionWindow] {
+    static func sessionFiveHour(_ sessions: [Session], now: Date) -> [SessionWindow] {
         let candidates = sessions.filter {
-            $0.rateWindowPct != nil && $0.rateResetAt > 0 && !$0.tool.isEmpty && !excluding.contains($0.tool)
+            $0.rateWindowPct != nil && $0.rateResetAt > 0 && !$0.tool.isEmpty
         }
         let latest = Dictionary(grouping: candidates, by: \.tool)
             .compactMapValues { $0.max { $0.updatedAt < $1.updatedAt } }
@@ -178,71 +116,6 @@ public enum MenuRows {
     public static func liveSessions(_ snapshot: Loadable<Snapshot>) -> [Session] {
         guard case .loaded(let snap, _) = snapshot else { return [] }
         return snap.sessions
-    }
-
-    private static func usageRow(tool: String, percent: Double, reset: String?, locale: Locale) -> UsageRow {
-        let name = String(localized: AppNames.display(tool))
-        let pct = min(max(percent, 0), 100)
-        let level: UsageRow.Level = percent >= 100 ? .limit : percent >= highPercent ? .high : .normal
-        let text: LocalizedStringResource
-        switch (level, reset) {
-        case (.limit, let reset?): text = "\(name) 5h limit reached · resets \(reset)"
-        case (.limit, nil): text = "\(name) 5h limit reached"
-        case (_, let reset?): text = "\(name) 5h \(Percent.text(pct, locale: locale)) · resets \(reset)"
-        case (_, nil): text = "\(name) 5h \(Percent.text(pct, locale: locale))"
-        }
-        return UsageRow(tool: tool, text: text, level: level)
-    }
-
-    private static func resetText(_ date: Date, now: Date, locale: Locale, timeZone: TimeZone) -> String? {
-        let ahead = date.timeIntervalSince(now)
-        guard ahead > 0 else { return nil }
-        if ahead < 24 * 3600 { return time(date, locale: locale, timeZone: timeZone) }
-        var style = Date.FormatStyle(date: .omitted, time: .shortened).weekday(.abbreviated).locale(locale)
-        style.timeZone = timeZone
-        return date.formatted(style)
-    }
-
-    public struct Reminder: Equatable, Sendable {
-        public let title: String
-        public let due: Date
-        public init(title: String, due: Date) {
-            self.title = title
-            self.due = due
-        }
-    }
-
-    public static let nextEventHorizon: TimeInterval = 36 * 3600
-    static let startedGrace: TimeInterval = 5 * 60
-
-    public static func nextEvent(meetings: MeetingsState?, reminders: [Reminder], now: Date,
-                                 locale: Locale = .current, timeZone: TimeZone = .current) -> LocalizedStringResource? {
-        let candidates: [(title: String, start: Date)] =
-            (meetings?.upcoming ?? []).compactMap { m in
-                SessionPresentation.displayText(m.title, maxLength: 40).map { ($0, m.start) }
-            } + reminders.compactMap { r in
-                SessionPresentation.displayText(r.title, maxLength: 40).map {
-                    (String(localized: "Reminder: \($0)"), r.due)
-                }
-            }
-        guard let next = candidates
-            .filter({ $0.start.timeIntervalSince(now) > -startedGrace && $0.start.timeIntervalSince(now) <= nextEventHorizon })
-            .min(by: { $0.start < $1.start })
-        else { return nil }
-        let title = next.title
-        let ahead = next.start.timeIntervalSince(now)
-        if ahead < 60 { return "Next: \(title) now" }
-        if ahead < 3600 { return "Next: \(title) in \(Int((ahead / 60).rounded(.up))) min" }
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = timeZone
-        let at = time(next.start, locale: locale, timeZone: timeZone)
-        if cal.isDate(next.start, inSameDayAs: now) { return "Next: \(title) at \(at)" }
-        if let tomorrow = cal.date(byAdding: .day, value: 1, to: now), cal.isDate(next.start, inSameDayAs: tomorrow) {
-            return "Next: \(title) tomorrow at \(at)"
-        }
-        var style = Date.FormatStyle(date: .omitted, time: .shortened).weekday(.abbreviated).locale(locale)
-        style.timeZone = timeZone
-        return "Next: \(title) \(next.start.formatted(style))"
     }
 
     public static func pomodoroStatus(_ state: PomoState?, locale: Locale = .current) -> LocalizedStringResource? {
@@ -265,15 +138,6 @@ public enum MenuRows {
     public static func pomodoroControls(_ pomodoro: Loadable<PomoState>, connection: ConnectionHealth) -> PomodoroGroup? {
         if pomodoro.error == .featureOff { return nil }
         return PomodoroGroup(items: PomodoroControls.items(for: pomodoro.value), isEnabled: connection.isOnline)
-    }
-
-    public static func today(_ stats: PomoStats?, locale: Locale = .current) -> LocalizedStringResource? {
-        guard let stats else { return nil }
-        let done = stats.today.completedFocus
-        let time = DurationText.minutes(stats.today.focusMin, locale: locale)
-        let goal = stats.goal.dailySessions
-        if goal > 0 { return "Today \(done) of \(goal) · \(time)" }
-        return "Today \(done) sessions · \(time)"
     }
 
     public static func failure(_ action: EmberAction, _ error: FeedError) -> LocalizedStringResource {
@@ -334,6 +198,13 @@ public enum MenuRows {
         public let disabledNotice: LocalizedStringResource?
         public let power: [PowerItem]
         public let apps: [AppRow]
+
+        public init(disabledNotice: LocalizedStringResource?, power: [PowerItem], apps: [AppRow]) {
+            self.disabledNotice = disabledNotice
+            self.power = power
+            self.apps = apps
+        }
+
         public var showsActions: Bool { disabledNotice == nil }
     }
 

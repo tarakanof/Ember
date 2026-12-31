@@ -52,22 +52,6 @@
     "%@ (this Mac)" : {
       "comment" : "Settings › Knob › Controls: the Mac running this app in the target list (\"m4 (this Mac)\")."
     },
-    "%@ 5h %@" : {
-      "comment" : "Menu usage row: tool name, then percent of its 5-hour window used (\"Claude 5h 47%\").",
-      "extractionState" : "manual"
-    },
-    "%@ 5h %@ · resets %@" : {
-      "comment" : "Menu usage row: tool name, percent used, then when the 5-hour window resets (a time, or weekday and time).",
-      "extractionState" : "manual"
-    },
-    "%@ 5h limit reached" : {
-      "comment" : "Menu usage row: tool name; its 5-hour window is used up.",
-      "extractionState" : "manual"
-    },
-    "%@ 5h limit reached · resets %@" : {
-      "comment" : "Menu usage row: tool name, then when the used-up 5-hour window resets.",
-      "extractionState" : "manual"
-    },
     "%@ Ember is offline, so this is the last state it sent." : {
       "comment" : "Knob 3D printer preview while Ember can't be reached: the last printer state (\"Printer off.\", \"Printing, 42% done.\") and a note."
     },
@@ -91,9 +75,8 @@
     "%@ connected, not set up" : {
       "comment" : "Settings › Knob USB row: the knob's name (\"Knob 61FC8C\"); it has no Wi-Fi or Ember settings yet."
     },
-    "%@ context" : {
-      "comment" : "Share of an agent session's context window in use (\"41% context\"). The argument is a percent.",
-      "extractionState" : "manual"
+    "%@ focus today" : {
+      "comment" : "Menu panel: total focus time today, as a duration (\"1h 15m focus today\")."
     },
     "%@ fps" : {
       "comment" : "Frames per second (\"29.5 fps\")."
@@ -327,6 +310,9 @@
         }
       }
     },
+    "%@ · paused" : {
+      "comment" : "Menu panel: the Pomodoro phase, while its timer is paused."
+    },
     "%@ · paused · %@ left" : {
       "comment" : "Menu Pomodoro status while paused: phase name, remaining time.",
       "extractionState" : "manual"
@@ -334,6 +320,17 @@
     "%@ · ready to start" : {
       "comment" : "Menu Pomodoro status: the next phase's name, waiting to be started.",
       "extractionState" : "manual"
+    },
+    "%@ · round %lld" : {
+      "comment" : "Menu panel: the running Pomodoro phase, then its round number.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · round %2$lld"
+          }
+        }
+      }
     },
     "%@ — %@" : {
       "comment" : "An agent session with no Mac name, or its project: tool name or project, then its state (\"Claude — Running\", \"learn-language — Waiting\").",
@@ -982,7 +979,6 @@
     "Clear this failed update." : {},
     "Clock" : {},
     "Clock Agent Settings…" : {},
-    "Clock Controls" : {},
     "Clock Settings…" : {},
     "Clock Sounds…" : {},
     "Clock Web UI" : {},
@@ -1265,6 +1261,7 @@
     "Display" : {},
     "Display link" : {},
     "Display on" : {},
+    "Display power" : {},
     "Display stall" : {
       "comment" : "From EmberKit (not extracted automatically; kept in step by StringCatalogTests).",
       "extractionState" : "manual"
@@ -1779,6 +1776,7 @@
     "Month names" : {},
     "Month, day, year" : {},
     "Moon phase at night" : {},
+    "More" : {},
     "More info about %@" : {
       "comment" : "VoiceOver label of a Settings row's info button; the row's title (\"Fast display link\")."
     },
@@ -1837,26 +1835,6 @@
     "Next Track" : {},
     "Next days" : {},
     "Next meeting" : {},
-    "Next: %@ %@" : {
-      "comment" : "Menu next-event row: event title, then weekday and time (\"Next: Retro Mon 09:00\").",
-      "extractionState" : "manual"
-    },
-    "Next: %@ at %@" : {
-      "comment" : "Menu next-event row: event title, then a time today.",
-      "extractionState" : "manual"
-    },
-    "Next: %@ in %lld min" : {
-      "comment" : "Menu next-event row: event title, then minutes until it starts.",
-      "extractionState" : "manual"
-    },
-    "Next: %@ now" : {
-      "comment" : "Menu next-event row: event title; it starts now.",
-      "extractionState" : "manual"
-    },
-    "Next: %@ tomorrow at %@" : {
-      "comment" : "Menu next-event row: event title, then a time tomorrow.",
-      "extractionState" : "manual"
-    },
     "No" : {},
     "No Claude Code, Codex or T3 Code found on this Mac." : {},
     "No Claude hooks are registered in ~/.claude/settings.json (a plugin enabled only for a project isn't checked), so Claude Code sessions may not report." : {},
@@ -2030,7 +2008,6 @@
     "Opens the pane that uses it." : {},
     "Order" : {},
     "Order and home page are set in Pages." : {},
-    "Other Sessions" : {},
     "Other days" : {},
     "Other users can read %@. Run chmod 700 on that folder and try again." : {
       "comment" : "Saving settings failed: the folder holding the token is readable by other users. The argument is its path.",
@@ -2226,10 +2203,6 @@
       "extractionState" : "manual"
     },
     "Reminder due" : {},
-    "Reminder: %@" : {
-      "comment" : "Prefix for an Apple Reminder title in the menu's next-event row.",
-      "extractionState" : "manual"
-    },
     "Reminders" : {},
     "Reminders access off" : {},
     "Reminders access on" : {},
@@ -2897,34 +2870,6 @@
     "Today" : {},
     "Today %@" : {
       "comment" : "Agent time card header: agent time today (\"1h 15m\")."
-    },
-    "Today %lld of %lld · %@" : {
-      "comment" : "Menu row: focus sessions completed today, the daily goal, total focus time (\"1h 15m\").",
-      "extractionState" : "manual"
-    },
-    "Today %lld sessions · %@" : {
-      "comment" : "Menu row: focus sessions completed today (no daily goal), total focus time (\"1h 15m\").",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Today %lld session · %@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Today %lld sessions · %@"
-                }
-              }
-            }
-          }
-        }
-      }
     },
     "Token" : {},
     "Token rejected" : {},

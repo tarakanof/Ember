@@ -179,6 +179,15 @@ enum DashboardFixtures {
         return Snapshot(sessions: rows.map { try! decoder.decode(Session.self, from: Data($0.utf8)) })
     }
 
+    static var menuSnapshot: Snapshot {
+        var sessions = snapshot.sessions
+        for (i, name) in ["ember", "cinder", "learn-language"].enumerated() {
+            sessions[i].project = name
+            sessions[i].stateSince = sessions[i].updatedAt
+        }
+        return Snapshot(sessions: sessions)
+    }
+
     private static func noise(_ seed: Int) -> Double {
         var x = UInt64(truncatingIfNeeded: seed &* 2_654_435_761 &+ 97)
         x ^= x >> 13; x = x &* 0x5bd1e995; x ^= x >> 15

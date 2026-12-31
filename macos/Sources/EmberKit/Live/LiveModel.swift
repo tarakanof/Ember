@@ -189,7 +189,7 @@ public final class LiveModel {
         await coordinator.refreshNow(feeds, ifOlderThan: age)
     }
 
-    public static let menuFeeds: [Feed] = [.stats, .meetings, .usage]
+    public static let menuFeeds: [Feed] = [.stats, .meetings]
 
     public func refreshMenuFeeds() async {
         await coordinator.refreshNow(Self.menuFeeds, ifOlderThan: .seconds(60))

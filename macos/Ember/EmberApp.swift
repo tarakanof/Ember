@@ -10,13 +10,13 @@ struct EmberApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarContentView()
+            MenuPanel()
                 .environment(env)
                 .capturesOpenWindow(into: env)
         } label: {
             MenuBarLabel(state: env.menuBarLabel)
         }
-        .menuBarExtraStyle(.menu)
+        .menuBarExtraStyle(.window)
         .commands { EmberCommands(env: env) }
 
         Window("Ember", id: WindowID.dashboard) {
@@ -83,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HardwareSnapshotRenderer.runIfRequested()
         DashboardSnapshotRenderer.runIfRequested()
         SettingsSnapshotRenderer.runIfRequested()
+        MenuPanelSnapshotRenderer.runIfRequested()
         #endif
         NSApp.setActivationPolicy(.accessory)
         BotAnimator.shared.activationPolicyDidChange(.accessory)

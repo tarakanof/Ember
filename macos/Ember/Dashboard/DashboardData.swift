@@ -67,6 +67,10 @@ struct DashboardData: DashboardSource {
     var remindersEnabled = false
     var pomoConfig: PomoConfig?
     var meetingsEnabled: Bool?
+    var running: Set<EmberAction> = []
+    var actionFailure: ActionRunner.Failure?
+    var clockMenu = MenuRows.ClockMenu(disabledNotice: nil, power: [], apps: [])
+    var waitingUpdate: String?
     var now = Date()
     var calendar = Calendar.current
     var fixedNow: Date? { now }

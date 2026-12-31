@@ -103,7 +103,6 @@ extension DashboardCardModelsTests {
     @Test func usageSessionRowsDropOnceTheWindowHasReset() {
         let sessions = [session("claude", pct: 97, resetAt: "2026-09-26T09:30:00+02:00")]
         #expect(UsageRow.rows(from: emptyUsage, sessions: sessions, now: now).isEmpty)
-        #expect(MenuRows.usage(.loaded(emptyUsage, at: now), sessions: sessions, now: now).isEmpty)
     }
 
     @Test func usageFreshSnapshotWinsOverSessions() {
@@ -152,11 +151,6 @@ extension DashboardCardModelsTests {
         let alone = UsageRow.rows(from: over, sessions: [], now: now)
         #expect(alone.first?.fiveHour == nil)
         #expect(alone.first?.sevenDay?.percent == 33)
-        let menu = MenuRows.usage(.loaded(over, at: now), sessions: live, now: now)
-        #expect(menu.count == 1)
-        #expect(String(localized: menu[0].text).contains("4"))
-        #expect(!String(localized: menu[0].text).contains("97"))
-        #expect(MenuRows.usage(.loaded(over, at: now), sessions: [], now: now).isEmpty)
     }
 
     @Test func usageFreshSnapshotWithoutFiveHourBorrowsTheSessionWindow() {

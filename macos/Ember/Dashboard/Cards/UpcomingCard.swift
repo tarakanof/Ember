@@ -34,25 +34,48 @@ struct UpcomingCard: View {
 
     private func row(_ item: UpcomingItem) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: item.kind == .meeting ? "calendar" : "checklist")
-                .foregroundStyle(item.kind == .meeting ? Color.accentColor : Color.orange)
-                .frame(width: 18)
-                .accessibilityLabel(item.kind == .meeting ? Text("Meeting") : Text("Reminder"))
+            UpcomingSymbol(kind: item.kind)
             Text(verbatim: item.title)
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 8)
-            when(item.date)
-                .font(.callout)
-                .foregroundStyle(item.date.timeIntervalSince(now) < UpcomingItem.relativeBelow ? .primary : .secondary)
-                .monospacedDigit()
+            UpcomingTime(date: item.date, now: now)
         }
         .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
     }
 
+    static let placeholder: [UpcomingItem] = [
+        UpcomingItem(id: "1", kind: .meeting, title: "Team standup", date: .now.addingTimeInterval(900)),
+        UpcomingItem(id: "2", kind: .reminder, title: "Call the bank", date: .now.addingTimeInterval(7200)),
+        UpcomingItem(id: "3", kind: .meeting, title: "One-on-one", date: .now.addingTimeInterval(14400)),
+    ]
+}
+
+struct UpcomingSymbol: View {
+    let kind: UpcomingItem.Kind
+
+    var body: some View {
+        Image(systemName: kind == .meeting ? "calendar" : "checklist")
+            .foregroundStyle(kind == .meeting ? Color.accentColor : Color.orange)
+            .frame(width: 18)
+            .accessibilityLabel(kind == .meeting ? Text("Meeting") : Text("Reminder"))
+    }
+}
+
+struct UpcomingTime: View {
+    let date: Date
+    let now: Date
+
+    var body: some View {
+        label
+            .font(.callout)
+            .foregroundStyle(date.timeIntervalSince(now) < UpcomingItem.relativeBelow ? .primary : .secondary)
+            .monospacedDigit()
+    }
+
     @ViewBuilder
-    private func when(_ date: Date) -> some View {
+    private var label: some View {
         let delta = date.timeIntervalSince(now)
         if delta < 60 {
             Text("Now")
@@ -64,10 +87,4 @@ struct UpcomingCard: View {
             Text(date, format: .dateTime.weekday(.abbreviated).hour().minute())
         }
     }
-
-    static let placeholder: [UpcomingItem] = [
-        UpcomingItem(id: "1", kind: .meeting, title: "Team standup", date: .now.addingTimeInterval(900)),
-        UpcomingItem(id: "2", kind: .reminder, title: "Call the bank", date: .now.addingTimeInterval(7200)),
-        UpcomingItem(id: "3", kind: .meeting, title: "One-on-one", date: .now.addingTimeInterval(14400)),
-    ]
 }
