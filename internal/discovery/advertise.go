@@ -5,6 +5,8 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -20,7 +22,11 @@ const (
 	InstanceBase = "Ember"
 
 	maxDNSLabel = 63
+
+	sysClassNet = "/sys/class/net"
 )
+
+var containerBridge = regexp.MustCompile(`^(docker\d+|br-[0-9a-f]{12}|virbr\d+)$`)
 
 var machineNameFuncs = machineNameFuncsFor(runtime.GOOS)
 
@@ -87,9 +93,37 @@ func advertiseConfig(name string, port int, version, machine string) dnssd.Confi
 	}
 }
 
+func advertiseIfaces(ifaces []net.Interface, sysDir string) []string {
+	var names []string
+	skipped := false
+	for _, ifi := range ifaces {
+		if ifi.Flags&net.FlagMulticast == 0 {
+			continue
+		}
+		if containerBridge.MatchString(ifi.Name) || isBridgePort(sysDir, ifi.Name) {
+			skipped = true
+			continue
+		}
+		names = append(names, ifi.Name)
+	}
+	if !skipped {
+		return nil
+	}
+	return names
+}
+
+func isBridgePort(sysDir, name string) bool {
+	_, err := os.Stat(filepath.Join(sysDir, name, "brport"))
+	return err == nil
+}
+
 func Advertise(ctx context.Context, port int, version string) error {
 	machine := machineName(machineNameFuncs)
-	sv, err := dnssd.NewService(advertiseConfig(advertiseName(machine), port, version, machine))
+	cfg := advertiseConfig(advertiseName(machine), port, version, machine)
+	if ifaces, err := net.Interfaces(); err == nil {
+		cfg.Ifaces = advertiseIfaces(ifaces, sysClassNet)
+	}
+	sv, err := dnssd.NewService(cfg)
 	if err != nil {
 		return err
 	}

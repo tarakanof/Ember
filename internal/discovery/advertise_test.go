@@ -2,6 +2,10 @@ package discovery
 
 import (
 	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -106,6 +110,44 @@ func TestDnssdKeepsTheMachineLabelInTheInstanceName(t *testing.T) {
 		}
 		if sv.Name != advertiseName(machine) || sv.Name == InstanceBase {
 			t.Errorf("machine %q: dnssd name %q, want %q", machine, sv.Name, advertiseName(machine))
+		}
+	}
+}
+
+func TestAdvertiseSkipsBridgePortsAndContainerBridges(t *testing.T) {
+	up := net.FlagUp | net.FlagMulticast
+	ifaces := func(names ...string) []net.Interface {
+		out := []net.Interface{{Name: "lo", Flags: net.FlagUp | net.FlagLoopback}}
+		for _, n := range names {
+			out = append(out, net.Interface{Name: n, Flags: up})
+		}
+		return out
+	}
+	eth1Down := net.Interface{Name: "eth1", Flags: net.FlagMulticast}
+	for _, tc := range []struct {
+		name  string
+		ifs   []net.Interface
+		ports []string
+		want  []string
+	}{
+		{"nothing to skip leaves the library following the interfaces", ifaces("eth0", "wlan0"), nil, nil},
+		{"macOS names stay", ifaces("en0", "bridge0", "awdl0"), nil, nil},
+		{"unraid", ifaces("eth0", "br0", "shim-br0", "docker0", "br-0123456789ab", "virbr0", "veth1a2b"),
+			[]string{"eth0", "veth1a2b"}, []string{"br0", "shim-br0"}},
+		{"docker on a plain host", ifaces("eth0", "docker0", "vethff00"), []string{"vethff00"}, []string{"eth0"}},
+		{"a hand-made br- bridge stays", ifaces("br-lan", "docker0"), nil, []string{"br-lan"}},
+		{"a LAN interface that is down stays, to be announced once it is up", append(ifaces("eth0", "docker0"), eth1Down),
+			nil, []string{"eth0", "eth1"}},
+		{"only skippable ones fall back to all", ifaces("docker0"), nil, nil},
+	} {
+		sys := t.TempDir()
+		for _, p := range tc.ports {
+			if err := os.MkdirAll(filepath.Join(sys, p, "brport"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := advertiseIfaces(tc.ifs, sys); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }
