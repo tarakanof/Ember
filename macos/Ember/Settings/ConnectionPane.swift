@@ -9,11 +9,8 @@ struct ConnectionPane: View {
     @State private var source = ""
     @State private var serverURL = ""
     @State private var token = ""
-    @State private var tokenIsSet = false
     @State private var tokenError: String?
     @State private var tokenSaved = false
-    @State private var probe: ConnectionProbe.Result?
-    @State private var probing = false
     @State private var stoppedHere = false
 
     private enum Field: Hashable { case source, serverURL, token }
@@ -21,6 +18,7 @@ struct ConnectionPane: View {
 
     private var model: EnvConfigModel<ConnectionSettings> { env.settings.connectionEnv }
     private var server: BuiltInServerModel { env.builtInServer }
+    private var connectionTest: ConnectionTestModel { env.connectionTest }
     private var runsHere: Bool { server.mode == .thisMac }
 
     var body: some View {
@@ -50,8 +48,8 @@ struct ConnectionPane: View {
                             statusLabel
                                 .lineLimit(1)
                                 .fixedSize()
-                            Button("Test Connection") { Task { await runProbe() } }
-                                .disabled(probing)
+                            Button("Test Connection") { Task { await connectionTest.test() } }
+                                .disabled(connectionTest.isTesting)
                         }
                     }
                 }
@@ -89,7 +87,7 @@ struct ConnectionPane: View {
                     LabeledContent("Token") {
                         HStack {
                             SecureField("Token", text: $token,
-                                        prompt: Text(tokenIsSet ? "Saved — leave blank to keep" : "Not set"))
+                                        prompt: Text(connectionTest.tokenIsSet ? "Saved — leave blank to keep" : "Not set"))
                                 .labelsHidden()
                                 .focused($focused, equals: .token)
                                 .onSubmit { Task { await saveToken() } }
@@ -129,7 +127,6 @@ struct ConnectionPane: View {
             stoppedHere = false
         }
         .onChange(of: model.applied) { _, _ in showApplied() }
-        .onChange(of: env.serverURL) { _, _ in Task { await runProbe() } }
         .task { await env.serverDiscovery.browse() }
         .repeatsWhileVisible(every: .seconds(5), when: server.mode == .thisMac, startsAfterWait: true) {
             await server.refresh()
@@ -138,16 +135,15 @@ struct ConnectionPane: View {
             await server.refresh()
             await model.load()
             showApplied()
-            tokenIsSet = ConnectionSettings.tokenIsSet(in: await env.envStore.read())
-            await runProbe()
+            await connectionTest.refresh()
         }
     }
 
     @ViewBuilder private var statusLabel: some View {
-        if probing {
+        if connectionTest.isTesting {
             ProgressView().controlSize(.small)
         } else {
-            switch probe {
+            switch connectionTest.result {
             case .connected(let version?):
                 Label { Text("Connected · \(version)") } icon: {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
@@ -273,13 +269,6 @@ struct ConnectionPane: View {
         if focused != .serverURL { serverURL = applied.serverURL }
     }
 
-    private func runProbe() async {
-        probing = true
-        defer { probing = false }
-        let file = await env.envStore.read()
-        probe = await ConnectionProbe.run(APIClient(producerEnv: file))
-    }
-
     @ViewBuilder private var discoveredSection: some View {
         Section {
             if env.serverDiscovery.servers.isEmpty {
@@ -379,11 +368,10 @@ struct ConnectionPane: View {
                 try ConnectionSettings(reading: file).applyTolerant(to: &file, token: value)
             }
             token = ""
-            tokenIsSet = true
             tokenError = nil
             tokenSaved = true
             env.reloadConnection()
-            await runProbe()
+            await connectionTest.test()
         } catch let e as ValidationError {
             tokenError = String(localized: e.message)
         } catch {

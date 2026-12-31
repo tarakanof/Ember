@@ -108,7 +108,7 @@ enum NavigationProbe {
             "controls": s.controls.isLoaded, "day": s.day.isLoaded, "usage accounts": s.usageAccounts.isLoaded,
             "reminders": s.reminders.isLoaded, "agents": s.agentsEnv.isLoaded, "connection": s.connectionEnv.isLoaded,
             "producer tuning": s.producerTuning.isLoaded, "agents reporting": env.producerInstall.snapshot != nil,
-            "built-in server": env.builtInServer.isLoaded,
+            "built-in server": env.builtInServer.isLoaded, "connection test": env.connectionTest.result != nil,
             "clock": env.deviceSettings.isLoaded, "clock apps": !env.deviceSettings.apps.isEmpty,
             "clock buttons": env.deviceSettings.buttons != nil, "clock sounds": env.deviceSettings.audio != .unknown,
             "clock record": env.clockConfig.config.isLoaded, "knob": env.knob.settings.isLoaded,

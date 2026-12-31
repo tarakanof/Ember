@@ -30,6 +30,7 @@ public final class AppEnvironment {
     public let producerInstall: ProducerInstallModel
     public let builtInServer: BuiltInServerModel
     public let permissions: PermissionsModel
+    public let connectionTest: ConnectionTestModel
     let updates = AppUpdater()
 
     public var prefs: MenuPrefs {
@@ -230,6 +231,7 @@ public final class AppEnvironment {
         let client = connection.client
         actions = ActionRunner(live: live, connection: connection)
         envStore = EnvFileStore(path: producerEnvPath)
+        connectionTest = ConnectionTestModel(envStore: envStore)
         settings = SettingsModels(client: client, envStore: envStore)
         deviceSettings = DeviceSettingsModel(service: connection.device, live: live)
         clockConfig = ClockConfigModel(client: client)
@@ -345,6 +347,7 @@ public final class AppEnvironment {
 
     public func reloadConnection() {
         guard connection.reload() else { return }
+        connectionTest.reset()
         let client = connection.client
         reminderWatcher.reconfigure(client: client)
         musicWatcher.reconfigure(client: client)
@@ -366,6 +369,7 @@ public final class AppEnvironment {
         if !knob.settings.isLoaded { Task { await knob.load() } }
         if !builtInServer.isLoaded { Task { await builtInServer.refresh() } }
         if producerInstall.snapshot == nil { Task { await producerInstall.refresh() } }
+        if connectionTest.result == nil { Task { await connectionTest.refresh() } }
     }
 
     func loadDashboardConfigs() async {
