@@ -31,8 +31,9 @@ public final class ServerDiscovery {
     private var browser: NWBrowser?
     private var pending: [ObjectIdentifier: NWConnection] = [:]
     private var holds = HoldCount()
+    private let browses: Bool
 
-    public init() {}
+    public init(browses: Bool = true) { self.browses = browses }
 
     public func browse() async {
         if holds.acquire() { start() }
@@ -43,7 +44,7 @@ public final class ServerDiscovery {
     }
 
     public func start() {
-        guard browser == nil else { return }
+        guard browses, browser == nil else { return }
         status = .searching
         let params = NWParameters()
         params.includePeerToPeer = false

@@ -8,7 +8,8 @@ set -euo pipefail
 #
 # About 45 seconds after the build. It opens an Ember window on this Mac; leave
 # it in front until it closes. Live state is never touched: a scratch bundle id,
-# home and producer.env, and a stub server on a free local port.
+# home and producer.env, a stub server on a free local port, fake agent helpers
+# and permissions, and no server discovery on the network.
 
 BUDGETS='
 unloaded       0     settings not loaded 3 s after the window opened
@@ -66,7 +67,7 @@ jq -r '
   def blocked: map(.blockedMs) | add;
   "unloaded \(.unloaded | length) \(.unloaded | join(", "))",
   "rebuilt \(.rebuilt)",
-  ([(.first[] | select(.page != "app/permissions")), .again[] | select(.waitedMs > 250)]) as $late |
+  [(.first[], .again[]) | select(.waitedMs > 250)] as $late |
   "late \($late | length) \([$late[] | "\(.page) \(.waitedMs | round) ms"] | join(", "))",
   "revisit_ratio \((.again | blocked) / (.first | blocked) * 100 | round / 100)",
   "info \(.first | length) pages, longest block \([.first[].blockedMs] | max | round) ms first, \([.again[].blockedMs] | max | round) ms reopened"

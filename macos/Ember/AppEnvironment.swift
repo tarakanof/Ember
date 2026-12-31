@@ -24,7 +24,7 @@ public final class AppEnvironment {
     let musicWatcher: MusicNowPlayingWatcher
     let knobControls: KnobControlsService
     public let location = LocationService()
-    public let serverDiscovery = ServerDiscovery()
+    public let serverDiscovery = ServerDiscovery(browses: !AppEnvironment.isProbing)
     public let clockDiscovery = ClockDiscovery()
     public let producers: ProducerInstallService
     public let producerInstall: ProducerInstallModel
@@ -191,9 +191,24 @@ public final class AppEnvironment {
     public let envStore: EnvFileStore
     @ObservationIgnored private var sleepObservers: [NSObjectProtocol] = []
 
+    private static var isProbing: Bool {
+        #if DEBUG
+        NavigationProbe.isRequested
+        #else
+        false
+        #endif
+    }
+
+    private static func permissionSources(_ live: AppPermissionSources) -> any PermissionSources {
+        #if DEBUG
+        if isProbing { return NavigationProbe.GrantedPermissions() }
+        #endif
+        return live
+    }
+
     private static func makeProducers() -> ProducerInstallService {
         #if DEBUG
-        if NavigationProbe.isRequested { return NavigationProbe.producers() }
+        if isProbing { return NavigationProbe.producers() }
         #endif
         return ProducerInstallService(
             sm: RealSMAppService(),
@@ -233,8 +248,8 @@ public final class AppEnvironment {
             jobs: producers,
             paths: BuiltInServerPaths(home: FileManager.default.homeDirectoryForCurrentUser),
             producerEnv: envStore))
-        permissions = PermissionsModel(sources: AppPermissionSources(
-            connection: connection, producers: producers, reminders: watcher, location: location, music: music))
+        permissions = PermissionsModel(sources: AppEnvironment.permissionSources(AppPermissionSources(
+            connection: connection, producers: producers, reminders: watcher, location: location, music: music)))
         #if DEBUG
         if HardwareSnapshotRenderer.isRequested || DashboardSnapshotRenderer.isRequested || SettingsSnapshotRenderer.isRequested
             || MenuPanelSnapshotRenderer.isRequested { return }

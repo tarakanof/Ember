@@ -18,7 +18,7 @@ enum NavigationProbe {
         func unregister(plistName: String) throws {}
         func status(plistName: String) -> AgentRegistration {
             Thread.sleep(forTimeInterval: 0.06)
-            return .enabled
+            return ProducerAgent.allCases.contains { $0.plistName == plistName } ? .enabled : .notRegistered
         }
         func run(executable: String, arguments: [String]) throws -> CommandResult {
             CommandResult(exitCode: 0, stdout: "", stderr: "")
@@ -34,6 +34,16 @@ enum NavigationProbe {
                                    guard path.hasSuffix(".claude/settings.json") else { return nil }
                                    return Data(#"{"enabledPlugins":{"ember@ember":true}}"#.utf8)
                                })
+    }
+
+    final class GrantedPermissions: PermissionSources {
+        func localNetwork() async -> LocalNetworkStatus { .granted }
+        func producers() async -> ProducerSnapshot? {
+            ProducerSnapshot(agents: ProducerAgent.allCases.map { ($0, .on) }, toggle: .on)
+        }
+        func reminders() -> (status: AccessStatus, inUse: Bool) { (.granted, true) }
+        func location() -> AccessStatus { .granted }
+        func musicAutomation() async -> (status: AccessStatus?, inUse: Bool) { (.granted, true) }
     }
 
     private struct Visit: Encodable {
