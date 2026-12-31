@@ -138,10 +138,9 @@ public final class PrinterSettingsModel {
         }
     }
 
-    public var previewResponse: PreviewResponse? {
-        guard config.draft.enabled, config.draft.clockApp, !previewMissing else { return nil }
-        return preview.response
-    }
+    public var showsPreview: Bool { config.draft.enabled && config.draft.clockApp && !previewMissing }
+
+    public var previewResponse: PreviewResponse? { showsPreview ? preview.response : nil }
 
     public var previewMissing: Bool { preview.error == .featureOff }
 

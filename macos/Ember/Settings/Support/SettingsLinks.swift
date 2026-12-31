@@ -123,22 +123,51 @@ struct DeviceToolbar: View {
     }
 }
 
+private enum PageStripFit {
+    case regular, compact, scrolling
+
+    init(titles: [String], width: CGFloat) {
+        let room = width - 36
+        if Self.length(titles, compact: false) <= room {
+            self = .regular
+        } else if Self.length(titles, compact: true) <= room {
+            self = .compact
+        } else {
+            self = .scrolling
+        }
+    }
+
+    private static func length(_ titles: [String], compact: Bool) -> CGFloat {
+        let size = NSFont.preferredFont(forTextStyle: compact ? .caption1 : .body).pointSize
+        let font = NSFont.systemFont(ofSize: size, weight: .medium)
+        let extra: CGFloat = 16 + (compact ? 3 + 10 : 5 + 24)
+        return titles.reduce(CGFloat(titles.count - 1) * 2) { total, title in
+            total + (title as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + extra
+        }
+    }
+}
+
 struct DevicePageStrip: View {
     @Environment(\.settingsTree) private var tree
     let node: SettingsTree.Device
     let route: SettingsRoute
+    let width: CGFloat
 
     var body: some View {
         let pages = node.pages(for: route)
         if !pages.isEmpty {
-            ViewThatFits(in: .horizontal) {
-                choices(pages, compact: false)
-                choices(pages, compact: true)
-                ScrollView(.horizontal) {
-                    choices(pages, compact: true)
+            let titles = pages.map { String(localized: tree.title(for: $0)) }
+            Group {
+                switch PageStripFit(titles: titles, width: width) {
+                case .regular: choices(pages, compact: false)
+                case .compact: choices(pages, compact: true)
+                case .scrolling:
+                    ScrollView(.horizontal) {
+                        choices(pages, compact: true)
+                    }
+                    .scrollIndicators(.hidden)
+                    .scrollPosition(id: .constant(route), anchor: .center)
                 }
-                .scrollIndicators(.hidden)
-                .scrollPosition(id: .constant(route), anchor: .center)
             }
             .deviceNavigationBar()
             .shadow(color: .black.opacity(0.08), radius: 4, y: 2)

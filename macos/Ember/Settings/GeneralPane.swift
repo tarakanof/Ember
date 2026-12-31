@@ -119,6 +119,7 @@ struct GeneralPane: View {
         }
         .formStyle(.grouped)
         .reloads { login = LoginItemService.status }
+        .onDisappear { loginError = nil }
         .task { await env.permissions.refresh(ifOlderThan: Self.permissionsInterval) }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await env.permissions.refresh(ifOlderThan: Self.permissionsInterval) }

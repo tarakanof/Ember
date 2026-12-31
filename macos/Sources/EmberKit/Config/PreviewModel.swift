@@ -28,11 +28,14 @@ public final class PreviewModel {
     }
 
     public func request(_ fetch: @escaping @MainActor () async throws -> PreviewResponse) {
+        let isFirst = response == nil && error == nil && task == nil
         cancel()
         let current = generation
         let wait = debounce
         task = Task { [weak self] in
-            do { try await self?.sleep(wait) } catch { return }
+            if !isFirst {
+                do { try await self?.sleep(wait) } catch { return }
+            }
             guard let self, current == self.generation else { return }
             do {
                 let response = try await fetch()

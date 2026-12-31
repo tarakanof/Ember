@@ -29,6 +29,7 @@ struct KnobStatusSection: View {
             KnobFirmwareSection(checkin: checkin)
             diagnosticsGroup(knob, checkin: checkin)
             crashDumpsGroup(knob, checkin: checkin)
+                .onDisappear { dumpWriteError = nil }
         }
     }
 

@@ -40,6 +40,7 @@ struct WeatherSourcePane: View {
         }
         .formStyle(.grouped)
         .autosaves(model)
+        .onDisappear { locateError = nil }
         .reloads {
             env.location.refreshAuthorization()
             await model.load()

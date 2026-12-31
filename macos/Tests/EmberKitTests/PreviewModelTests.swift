@@ -40,27 +40,40 @@ private func makeModel() -> (PreviewModel, ManualClock, FakeRoute) {
 }
 
 struct PreviewModelTests {
-    @MainActor @Test func previewWaitsForTheDebounce() async {
+    @MainActor @Test func theFirstPreviewIsFetchedAtOnce() async {
         let (m, clock, route) = makeModel()
         m.request(route.fetch("a"))
-        await clock.advance(by: .milliseconds(299))
-        #expect(route.calls.isEmpty)
-        await clock.advance(by: .milliseconds(1))
+        await clock.advance(by: .zero)
         #expect(route.calls == ["a"])
         await route.answer("a")
         #expect(m.response == frames("a"))
         #expect(m.error == nil)
     }
 
+    @MainActor @Test func previewEditsWaitForTheDebounce() async {
+        let (m, clock, route) = makeModel()
+        m.request(route.fetch("a"))
+        await clock.advance(by: .zero)
+        await route.answer("a")
+        m.request(route.fetch("b"))
+        await clock.advance(by: .milliseconds(299))
+        #expect(route.calls == ["a"])
+        await clock.advance(by: .milliseconds(1))
+        #expect(route.calls == ["a", "b"])
+    }
+
     @MainActor @Test func previewEditsInsideTheDebounceCollapseIntoOneFetch() async {
         let (m, clock, route) = makeModel()
+        m.request(route.fetch("shown"))
+        await clock.advance(by: .zero)
+        await route.answer("shown")
         m.request(route.fetch("a"))
         await clock.advance(by: .milliseconds(200))
         m.request(route.fetch("b"))
         await clock.advance(by: .milliseconds(200))
-        #expect(route.calls.isEmpty)
+        #expect(route.calls == ["shown"])
         await clock.advance(by: .milliseconds(100))
-        #expect(route.calls == ["b"])
+        #expect(route.calls == ["shown", "b"])
     }
 
     @MainActor @Test func previewSlowOlderResponseNeverOverwritesANewerOne() async {

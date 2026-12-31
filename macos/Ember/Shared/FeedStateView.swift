@@ -14,8 +14,6 @@ struct FeedStateView<T: Sendable & Equatable, Content: View>: View {
     var showsStaleChip = true
     @ViewBuilder let content: (T) -> Content
 
-    @Environment(\.openWindow) private var openWindow
-
     var body: some View {
         switch feed {
         case .loading:
@@ -34,7 +32,7 @@ struct FeedStateView<T: Sendable & Equatable, Content: View>: View {
             } description: {
                 Text("Add the server's token in Connection settings.")
             } actions: {
-                Button("Open Connection Settings") { openSettings(.app(.connection), using: openWindow) }
+                Button("Open Connection Settings") { showSettings(.app(.connection)) }
             }
         case .failed(.featureOff, _, _):
             ContentUnavailableView {
@@ -43,7 +41,7 @@ struct FeedStateView<T: Sendable & Equatable, Content: View>: View {
                 if let offDescription { Text(offDescription) }
             } actions: {
                 if let pane = offSettingsPane {
-                    Button("Open Settings") { openSettings(pane, using: openWindow) }
+                    Button("Open Settings") { showSettings(pane) }
                 }
             }
         case .failed(let error, let last?, let lastAt):

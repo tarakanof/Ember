@@ -378,6 +378,10 @@ struct ConfigModelTests {
             "GET /v1/usage/config", "GET /v1/quiet/config", "GET /v1/display/config", "GET /v1/controls/config",
             "GET /v1/usage/accounts", "GET /v1/day/config", "GET /v1/reminders/config",
         ])
+        let loaded = seen.paths.count
+        await s.loadMissing()
+        #expect(seen.paths.count == loaded + 9)
+        #expect(!seen.paths.dropFirst(loaded).contains("GET /v1/pomodoro/config"))
         s.pomodoro.draft.focusMinutes = 30
         await s.pomodoro.saveNow()
         #expect(seen.paths.last == "PUT /v1/pomodoro/config")

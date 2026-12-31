@@ -266,3 +266,6 @@ jobs:
         env:
           CINDER_DIR: ${{ github.workspace }}/cinder
         run: scripts/ci-macos.sh
+
+      - name: UI gate (page switching)
+        run: scripts/ui-gate.sh
