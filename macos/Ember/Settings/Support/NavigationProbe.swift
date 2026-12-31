@@ -13,6 +13,40 @@ enum NavigationProbe {
         ProcessInfo.processInfo.environment[key].map { URL(fileURLWithPath: $0) }
     }
 
+    private struct InstalledAgents: SMAppServiceControlling, ProducerCommandRunning {
+        func register(plistName: String) throws {}
+        func unregister(plistName: String) throws {}
+        func status(plistName: String) -> AgentRegistration {
+            guard ProducerAgent.allCases.contains(where: { $0.plistName == plistName }) else { return .notRegistered }
+            Thread.sleep(forTimeInterval: 0.06)
+            return .enabled
+        }
+        func run(executable: String, arguments: [String]) throws -> CommandResult {
+            CommandResult(exitCode: 0, stdout: "", stderr: "")
+        }
+    }
+
+    static func producers() -> ProducerInstallService {
+        ProducerInstallService(sm: InstalledAgents(), runner: InstalledAgents(),
+                               bundleMacOSDir: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS"),
+                               home: FileManager.default.homeDirectoryForCurrentUser,
+                               fileExists: { !$0.hasSuffix(ClaudeHookRegistration.killSwitchRelPath) },
+                               readFile: { path in
+                                   guard path.hasSuffix(".claude/settings.json") else { return nil }
+                                   return Data(#"{"enabledPlugins":{"ember@ember":true}}"#.utf8)
+                               })
+    }
+
+    final class GrantedPermissions: PermissionSources {
+        func localNetwork() async -> LocalNetworkStatus { .granted }
+        func producers() async -> ProducerSnapshot? {
+            ProducerSnapshot(agents: ProducerAgent.allCases.map { ($0, .on) }, toggle: .on)
+        }
+        func reminders() -> (status: AccessStatus, inUse: Bool) { (.granted, true) }
+        func location() -> AccessStatus { .granted }
+        func musicAutomation() async -> (status: AccessStatus?, inUse: Bool) { (.granted, true) }
+    }
+
     private struct Visit: Encodable {
         let page: String
         var blockedMs = 0.0
@@ -29,6 +63,8 @@ enum NavigationProbe {
     private static var freshPanes = 0
     private static var visit: Visit?
     private static var passStart = 0.0
+    private static var idle = 0.0
+    private static var idleSince: Double?
 
     static func paneBuilt() { freshPanes += 1 }
 
@@ -71,7 +107,8 @@ enum NavigationProbe {
             "usage": s.usage.isLoaded, "quiet": s.quiet.isLoaded, "display": s.display.isLoaded,
             "controls": s.controls.isLoaded, "day": s.day.isLoaded, "usage accounts": s.usageAccounts.isLoaded,
             "reminders": s.reminders.isLoaded, "agents": s.agentsEnv.isLoaded, "connection": s.connectionEnv.isLoaded,
-            "producer tuning": s.producerTuning.isLoaded, "built-in server": env.builtInServer.isLoaded,
+            "producer tuning": s.producerTuning.isLoaded, "agents reporting": env.producerInstall.snapshot != nil,
+            "built-in server": env.builtInServer.isLoaded,
             "clock": env.deviceSettings.isLoaded, "clock apps": !env.deviceSettings.apps.isEmpty,
             "clock buttons": env.deviceSettings.buttons != nil, "clock sounds": env.deviceSettings.audio != .unknown,
             "clock record": env.clockConfig.config.isLoaded, "knob": env.knob.settings.isLoaded,
@@ -93,14 +130,14 @@ enum NavigationProbe {
 
     private static func measure(_ name: String, for dwell: Double, in window: NSWindow, _ open: () -> Void) async -> Visit {
         var content = fingerprint(window)
-        let start = (wall: uptime(), cpu: cpu())
-        passStart = start.cpu
+        let idleBefore = idle
+        passStart = cpu()
         visit = Visit(page: name)
         open()
         var waited = 0.0
         while waited < dwell {
             try? await Task.sleep(for: .milliseconds(8))
-            waited = (uptime() - start.wall) - (cpu() - start.cpu)
+            waited = idle - idleBefore
             let now = fingerprint(window)
             if now != content {
                 content = now
@@ -115,7 +152,13 @@ enum NavigationProbe {
         let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
         let observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, CFIndex.max) { _, activity in
             MainActor.assumeIsolated {
-                if activity == .afterWaiting { passStart = cpu(); return }
+                if activity == .afterWaiting {
+                    if let since = idleSince { idle += uptime() - since }
+                    idleSince = nil
+                    passStart = cpu()
+                    return
+                }
+                idleSince = uptime()
                 guard let current = visit else { return }
                 visit?.blockedMs = max(current.blockedMs, cpu() - passStart)
             }

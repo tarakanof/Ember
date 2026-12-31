@@ -8,12 +8,13 @@ set -euo pipefail
 #
 # About 45 seconds after the build. It opens an Ember window on this Mac; leave
 # it in front until it closes. Live state is never touched: a scratch bundle id,
-# home and producer.env, and a stub server on a free local port.
+# home and producer.env, a stub server on a free local port, fake agent helpers
+# and permissions, and no server discovery on the network.
 
 BUDGETS='
 unloaded       0     settings not loaded 3 s after the window opened
 rebuilt        0     panes built again when a page was reopened
-late           0     reopened pages that waited over 250 ms for their content
+late           0     pages that waited over 250 ms for their content, opened or reopened
 revisit_ratio  0.75  main-thread block of reopening the pages / opening them first
 '
 
@@ -66,7 +67,8 @@ jq -r '
   def blocked: map(.blockedMs) | add;
   "unloaded \(.unloaded | length) \(.unloaded | join(", "))",
   "rebuilt \(.rebuilt)",
-  "late \([.again[] | select(.waitedMs > 250)] | length) \([.again[] | select(.waitedMs > 250) | "\(.page) \(.waitedMs | round) ms"] | join(", "))",
+  [(.first[], .again[]) | select(.waitedMs > 250)] as $late |
+  "late \($late | length) \([$late[] | "\(.page) \(.waitedMs | round) ms"] | join(", "))",
   "revisit_ratio \((.again | blocked) / (.first | blocked) * 100 | round / 100)",
   "info \(.first | length) pages, longest block \([.first[].blockedMs] | max | round) ms first, \([.again[].blockedMs] | max | round) ms reopened"
 ' "$WORK/report.json" >"$WORK/results"
