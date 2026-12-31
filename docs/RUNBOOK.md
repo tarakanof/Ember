@@ -2124,10 +2124,10 @@ the clock). The three agents count as installed, with slow fake launchd lookups;
 the built-in server doesn't, so nothing asks port 3627. The network isn't
 searched: permissions are answered at once and Connection finds no servers, so
 the gate says nothing about how long the live permission check takes. Costs are
-main-thread CPU time, compared as a ratio, and a page is late by the time it
-waited, without the time it worked, so a slow Mac or CI runner doesn't fail it. A new route a pane reads needs an
-answer in that file; a new settings model needs a line in
-`NavigationProbe.unloaded`.
+main-thread CPU time, compared as a ratio, and a page is late by the time the
+main thread sat idle before its content was complete, so a slow Mac or CI runner
+doesn't fail it. A new route a pane reads needs an answer in that file; a new
+settings model needs a line in `NavigationProbe.unloaded`.
 
 ## Performance gate (#881)
 
