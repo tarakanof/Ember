@@ -24,8 +24,19 @@ struct MenuBarContentView: View {
 
 		glanceRows(live, now: now)
 		Divider()
+		Button("Open Dashboard") { presentWindow(id: WindowID.dashboard, using: openWindow) }
+			.keyboardShortcut("0", modifiers: .command)
+		Button("Settings…") { openSettings(using: openWindow) }
+			.keyboardShortcut(",", modifiers: .command)
+		Divider()
 		pomodoroRows(live)
 		Divider()
+		Button("Clock Settings…") {
+			openSettings(.device(clockDeviceID, .hardware(.status)), using: openWindow)
+		}
+		Button("Knob Settings…") {
+			openSettings(.device(DeviceKind.knob.placeholderID, .hardware(.status)), using: openWindow)
+		}
 		clockMenu(live)
 		Divider()
 
@@ -38,10 +49,6 @@ struct MenuBarContentView: View {
 			Divider()
 		}
 
-		Button("Open Dashboard") { presentWindow(id: WindowID.dashboard, using: openWindow) }
-			.keyboardShortcut("0", modifiers: .command)
-		Button("Settings…") { openSettings(using: openWindow) }
-			.keyboardShortcut(",", modifiers: .command)
 		Button("About Ember") {
 			activateForUser { NSApp.orderFrontStandardAboutPanel(nil) }
 		}
@@ -113,7 +120,7 @@ struct MenuBarContentView: View {
 		let clock = MenuRows.clockMenu(clockDisabled: live.isClockDisabled, usage: live.usage,
 		                               clockHealth: live.clockHealth, apps: live.apps, matrixPower: matrixPower)
 
-		Menu("Clock") {
+		Menu("Clock Controls") {
 			if let notice = clock.disabledNotice {
 				Text(notice)
 			}

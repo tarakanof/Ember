@@ -9,7 +9,7 @@ enum DashboardSnapshotRenderer {
 
     nonisolated static var isRequested: Bool { ProcessInfo.processInfo.environment[environmentKey] != nil }
 
-    static let width: CGFloat = 1000
+    static let width: CGFloat = 1060
 
     static func runIfRequested() {
         guard let dir = ProcessInfo.processInfo.environment[environmentKey] else { return }
@@ -20,8 +20,39 @@ enum DashboardSnapshotRenderer {
                 let name = scheme == .dark ? "dark" : "light"
                 await render(dayCards(DashboardFixtures.established), scheme: scheme, to: out.appending(path: "day-\(name).png"))
             }
-            await render(DashboardContent(source: DashboardFixtures.established), scheme: .light,
-                         to: out.appending(path: "dashboard-light.png"))
+            var sample = DashboardFixtures.established
+            sample.pomodoro = .loaded(DashboardFixtures.pomo(phase: "focus", running: false, paused: true,
+                                                            remaining: 1122, planned: 1500, round: 2), at: sample.now)
+            let tree = SettingsTree(devices: DeviceKind.allCases.map {
+                SettingsDevice(id: $0.placeholderID, kind: $0, name: String(localized: $0.title), state: .ready)
+            })
+            for page in DashboardPage.allCases {
+                let view = HStack(spacing: 0) {
+                    List {
+                        DashboardRows()
+                        Section("Devices") {
+                            ForEach(tree.devices) { node in
+                                DeviceLabel(device: node.device, online: true)
+                            }
+                        }
+                        SettingsGroups(tree: tree, route: nil)
+                    }
+                    .listStyle(.sidebar)
+                    .frame(width: 236)
+                    Divider()
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(page.title).font(.title2.bold()).padding([.top, .leading], 20)
+                        DashboardContent(source: sample, page: page)
+                    }
+                }
+                await render(view, scheme: .light, to: out.appending(path: "\(page.rawValue)-light.png"))
+                if page == .today {
+                    await render(view.frame(height: 760, alignment: .top).clipped(), scheme: .dark,
+                                 to: out.appending(path: "today-dark.png"))
+                }
+            }
+            await render(DashboardContent(source: DashboardFixtures.oldServer), scheme: .light,
+                         to: out.appending(path: "old-server.png"))
             await render(dayCards(DashboardFixtures.newUser), scheme: .light, to: out.appending(path: "day-new-user.png"))
             await render(dayCards(DashboardFixtures.dayOff), scheme: .light, to: out.appending(path: "day-off.png"))
             exit(0)
@@ -50,6 +81,7 @@ enum DashboardSnapshotRenderer {
             .frame(width: width)
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(\.colorScheme, scheme)
+            .environment(\.controlActiveState, .key)
         let host = NSHostingView(rootView: root)
         let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: width, height: 800),
                               styleMask: [.titled], backing: .buffered, defer: false)

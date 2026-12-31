@@ -30,9 +30,9 @@ private struct CardPreview<Content: View>: View {
 }
 
 #Preview("Clock") {
-    let d = f.established
-    CardPreview(width: 900) { ClockCard(screen: d.screen,
-                                           actions: DashboardActions(displayPower: d.clockHealth.value?.device?.matrixPower)) }
+    CardPreview(width: 500) {
+        ClockCard(screen: .loaded(f.ledFrame, at: f.now), actions: ClockDisplayActions(displayPower: true))
+    }
 }
 #Preview("Focus — running") {
     let d = f.established
@@ -72,7 +72,7 @@ private struct CardPreview<Content: View>: View {
 }
 #Preview("Day — each day") {
     let d = f.established
-    CardPreview(width: 900) { DayStripCard(history: d.dayHistory, now: d.now, calendar: d.calendar) }
+    CardPreview(width: 900) { DayStripCard(history: d.dayHistory, now: d.now, calendar: d.calendar, showsTable: .constant(false)) }
 }
 #Preview("Day — stop time") {
     let d = f.established

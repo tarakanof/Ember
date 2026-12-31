@@ -215,6 +215,9 @@ func TestClientWithAutoServerFollowsRediscovery(t *testing.T) {
 
 	loc := &ServerLocator{Browse: fakeBrowser([]DiscoveredServer{{Name: "Ember", URL: good.URL}}, nil, nil)}
 	a := NewAutoServer(loc, deadURL)
+	if a.URLChanged() {
+		t.Fatal("initial address marked changed")
+	}
 	c := NewClient("", "tok", time.Second).WithAutoServer(a)
 	ctx := context.Background()
 	for i := 0; i < autoServerFailureThreshold; i++ {
@@ -223,6 +226,9 @@ func TestClientWithAutoServerFollowsRediscovery(t *testing.T) {
 		}
 	}
 	a.browsing.Wait()
+	if !a.URLChanged() {
+		t.Fatal("rediscovery must invalidate startup delivery scope")
+	}
 	if err := c.Post(ctx, StatusRequest{Source: "s", Tool: "codex", Session: "x", State: "running"}); err != nil {
 		t.Fatalf("post after rediscovery: %v", err)
 	}

@@ -76,20 +76,31 @@ public final class KnobModel {
         Task { await load() }
     }
 
+    @discardableResult
+    public func loadRegistry() async -> Bool {
+        let startedAt = Date()
+        let registry = service
+        do {
+            let list = try await registry.devices()
+            guard registry == service else { return false }
+            guard listStartedAt.map({ startedAt >= $0 }) ?? true else { return true }
+            listStartedAt = startedAt
+            if devices != list { devices = list }
+            let current = KnobDevice.current(in: list)
+            if current != knob { apply(current) }
+            isLoaded = true
+            loadError = nil
+            return true
+        } catch {
+            guard registry == service, listStartedAt.map({ startedAt >= $0 }) ?? true else { return false }
+            loadError = FeedError(error)
+            return false
+        }
+    }
+
     public func load(reuseFreshList: Bool = false) async {
-        if !(reuseFreshList && !reloadDue()) {
-            do {
-                let startedAt = Date()
-                let list = try await service.devices()
-                listStartedAt = startedAt
-                devices = list
-                apply(KnobDevice.current(in: list))
-                isLoaded = true
-                loadError = nil
-            } catch {
-                loadError = FeedError(error)
-                return
-            }
+        if !reuseFreshList || reloadDue() {
+            guard await loadRegistry() else { return }
         }
         if knob != nil {
             await settings.load()

@@ -20,28 +20,13 @@ struct EmberApp: App {
         .commands { EmberCommands(env: env) }
 
         Window("Ember", id: WindowID.dashboard) {
-            DashboardWindow()
+            SettingsRootView()
                 .environment(env)
                 .capturesOpenWindow(into: env)
         }
-        .defaultSize(width: 980, height: 720)
+        .defaultSize(width: 1060, height: 760)
         .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(UserDefaults.standard.bool(forKey: "dashboard.openAtLaunch") ? .presented : .suppressed)
-        .restorationBehavior(.disabled)
-
-        Window("Settings", id: WindowID.settings) {
-            SettingsRootView()
-                .frame(width: SettingsRootView.windowWidth)
-                .frame(minHeight: 520)
-                .windowMinimizeBehavior(.disabled)
-                .environment(env)
-                .capturesOpenWindow(into: env)
-                .onAppear { env.isSettingsOpen = true }
-                .onDisappear { env.isSettingsOpen = false }
-        }
-        .defaultSize(width: SettingsRootView.windowWidth, height: 640)
-        .windowResizability(.contentSize)
-        .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
     }
 }
@@ -54,6 +39,12 @@ private struct EmberCommands: Commands {
         CommandGroup(before: .windowArrangement) {
             OpenWindowCommand(title: "Open Dashboard", id: WindowID.dashboard, key: "0")
             Divider()
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Search Settings") {
+                NotificationCenter.default.post(name: .findEmberSettings, object: nil)
+            }
+            .keyboardShortcut("f", modifiers: .command)
         }
         CommandGroup(after: .toolbar) {
             Button("Refresh") {

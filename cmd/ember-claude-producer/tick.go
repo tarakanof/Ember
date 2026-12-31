@@ -164,14 +164,30 @@ func markerTool(markerP string) (tool string, ok bool) {
 }
 
 func processOneMarker(ctx context.Context, cfg Config, client *Client, markerP, lockP string, staleThreshold time.Time) *statuslineUsageSnapshot {
-	if tool, ok := markerTool(markerP); ok && tool != "" && tool != "claude" {
+	if _, err := os.Stat(lockP); os.IsNotExist(err) {
+		if tool, ok := markerTool(markerP); ok && tool != "" && tool != "claude" {
+			return nil
+		}
+	}
+	var body []byte
+	var info os.FileInfo
+	if err := withLockSh(lockP, func() error {
+		var err error
+		info, err = os.Stat(markerP)
+		if err != nil {
+			return err
+		}
+		body, err = readMarker(markerP)
+		return err
+	}); err != nil {
 		return nil
 	}
-	info, err := os.Stat(markerP)
-	if err != nil {
+	var m marker
+	decodeErr := json.Unmarshal(body, &m)
+	if m.Tool != "" && m.Tool != "claude" {
 		return nil
 	}
-	if pid, start, ok := markerOwner(markerP); ok && !ownerAlive(pid, start) {
+	if decodeErr == nil && m.OwnerPID > 0 && !ownerAlive(m.OwnerPID, m.OwnerStart) {
 		reapMarker(ctx, client, markerP, lockP)
 		return nil
 	}
@@ -191,12 +207,7 @@ func processOneMarker(ctx context.Context, cfg Config, client *Client, markerP, 
 		deleteSession(ctx, client, gone)
 		return nil
 	}
-	body, ok := snapshotMarker(markerP, lockP, -1)
-	if !ok {
-		return nil
-	}
-	var m marker
-	if err := json.Unmarshal(body, &m); err != nil {
+	if decodeErr != nil {
 		return nil
 	}
 	if waitOutlived(m, hookNow()) {

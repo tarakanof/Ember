@@ -13,8 +13,10 @@ func presentWindow(id: String, using openWindow: OpenWindowAction) {
         BotAnimator.shared.activationPolicyDidChange(.regular)
         AppEnvironment.applyAppIcon(AppEnvironment.loadPrefs().appIcon)
     }
-    openWindow(id: id)
-    raise(id: id, attempts: 10)
+    WindowNavigation.shared.page = id == WindowID.settings ? nil : .today
+    WindowNavigation.shared.query = ""
+    openWindow(id: WindowID.dashboard)
+    raise(id: WindowID.dashboard, attempts: 10)
 }
 
 @MainActor

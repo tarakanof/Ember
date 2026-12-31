@@ -234,6 +234,7 @@ type AutoServer struct {
 
 	mu         sync.Mutex
 	url        string
+	urlChanged bool
 	failures   int
 	lastBrowse time.Time
 	browsing   sync.WaitGroup
@@ -249,6 +250,17 @@ func (a *AutoServer) URL() string {
 	return a.url
 }
 
+func (a *AutoServer) setURLLocked(url string) {
+	a.urlChanged = a.urlChanged || (a.url != "" && a.url != url)
+	a.url, a.failures = url, 0
+}
+
+func (a *AutoServer) URLChanged() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.urlChanged
+}
+
 func (a *AutoServer) Ensure(ctx context.Context) (string, error) {
 	if u := a.URL(); u != "" {
 		return u, nil
@@ -260,7 +272,7 @@ func (a *AutoServer) Ensure(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	a.url, a.failures = s.URL, 0
+	a.setURLLocked(s.URL)
 	return a.url, nil
 }
 
@@ -290,7 +302,7 @@ func (a *AutoServer) Report(err error) {
 			return
 		}
 		a.mu.Lock()
-		a.url, a.failures = s.URL, 0
+		a.setURLLocked(s.URL)
 		a.mu.Unlock()
 	}()
 }

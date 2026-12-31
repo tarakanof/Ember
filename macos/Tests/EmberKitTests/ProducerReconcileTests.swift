@@ -1,3 +1,4 @@
+import CryptoKit
 import Testing
 import Foundation
 @testable import EmberKit
@@ -170,6 +171,16 @@ struct ProducerReconcileTests {
         #expect(base != producerBundleFingerprint(version: "0.28.1", build: "1", helperDigests: ["aa"]))
         #expect(base != producerBundleFingerprint(version: "0.28.0", build: "2", helperDigests: ["aa"]))
         #expect(shouldReconcileAfterUpdate(currentVersion: base, lastReconciledVersion: "1"))
+    }
+
+    @Test func fileDigestIncludesEveryChunkAndThePartialTail() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        var payload = Data(repeating: 0x42, count: 2 * 1024 * 1024)
+        payload.append(contentsOf: [1, 2, 3])
+        try payload.write(to: file)
+        let expected = SHA256.hash(data: payload).prefix(8).map { String(format: "%02x", $0) }.joined()
+        #expect(fileDigest(file) == expected)
     }
 
     @Test func bundleFingerprintHashesTheBundledHelpersAndPlists() throws {

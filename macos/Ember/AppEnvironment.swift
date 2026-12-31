@@ -34,7 +34,9 @@ public final class AppEnvironment {
     public var prefs: MenuPrefs {
         didSet {
             AppEnvironment.savePrefs(prefs)
-            AppEnvironment.applyAppIcon(prefs.appIcon)
+            if prefs.appIcon != oldValue.appIcon {
+                AppEnvironment.applyAppIcon(prefs.appIcon)
+            }
             BotAnimator.shared.showInMenuBar(prefs.trayStyle == "bot", colored: prefs.trayTint == "color")
         }
     }
@@ -171,6 +173,7 @@ public final class AppEnvironment {
     }
 
     static func applyAppIcon(_ palette: String) {
+        guard BotAnimator.shared.isDockVisible else { return }
         if palette == "bot" {
             BotAnimator.shared.showInDock(true)
             return

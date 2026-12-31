@@ -332,7 +332,6 @@ func dirFingerprint(dir string) uint64 {
 type activeMarker struct {
 	sessionID      string
 	markerP, lockP string
-	body           []byte
 	view           []byte
 	m              marker
 }
@@ -360,7 +359,19 @@ func dormantState(s string) bool {
 	return s == "done" || s == "idle"
 }
 
+type cachedMarker struct {
+	info   os.FileInfo
+	marker activeMarker
+}
+
 func scanClaudeMarkers(dir string) (active, dormant []activeMarker) {
+	return (&agentsWatcher{stateDir: dir}).scan()
+}
+
+func (w *agentsWatcher) scan() (active, dormant []activeMarker) {
+	dir := w.stateDir
+	previous := w.markers
+	w.markers = make(map[string]*cachedMarker, len(previous))
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, nil
@@ -371,16 +382,28 @@ func scanClaudeMarkers(dir string) (active, dormant []activeMarker) {
 			continue
 		}
 		p := filepath.Join(dir, name)
-		body, err := os.ReadFile(p)
+		info, err := e.Info()
 		if err != nil {
 			continue
 		}
-		view, m, ok := hookView(body)
-		if !ok || (m.Tool != "" && m.Tool != "claude") {
-			continue
+		entry, ok := previous[p]
+		if !ok || !os.SameFile(entry.info, info) || entry.info.Size() != info.Size() || !entry.info.ModTime().Equal(info.ModTime()) {
+			body, err := os.ReadFile(p)
+			if err != nil {
+				continue
+			}
+			view, m, ok := hookView(body)
+			if !ok || (m.Tool != "" && m.Tool != "claude") {
+				continue
+			}
+			id := strings.TrimSuffix(name, ".json")
+			entry = &cachedMarker{info: info, marker: activeMarker{sessionID: id, markerP: p, lockP: lockPath(dir, id), view: view, m: m}}
 		}
-		id := strings.TrimSuffix(name, ".json")
-		a := activeMarker{sessionID: id, markerP: p, lockP: lockPath(dir, id), body: body, view: view, m: m}
+		if len(w.markers) < 128 && info.Size() <= 16<<10 {
+			w.markers[p] = entry
+		}
+		a := entry.marker
+		m := a.m
 		switch {
 		case m.State == "running" || m.State == "waiting":
 			active = append(active, a)
@@ -552,6 +575,7 @@ type pendingCorrection struct {
 }
 
 type agentsWatcher struct {
+	markers      map[string]*cachedMarker
 	now          func() time.Time
 	run          func(context.Context) ([]byte, error)
 	stateDir     string
@@ -666,10 +690,6 @@ func (w *agentsWatcher) step(ctx context.Context, cfg Config, client *Client) bo
 		w.failLog.Warn(slog.Default(), kind, msg, "err", err)
 	}
 	return true
-}
-
-func (w *agentsWatcher) scan() (active, dormant []activeMarker) {
-	return scanClaudeMarkers(w.stateDir)
 }
 
 func (w *agentsWatcher) wakeCandidates(active, dormant []activeMarker) (wake []activeMarker, due bool) {

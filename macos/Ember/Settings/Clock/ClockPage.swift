@@ -22,6 +22,7 @@ struct ClockPage<Content: View>: View {
 }
 
 struct ClockStatusPane: View {
+    @Environment(AppEnvironment.self) private var env
     @Environment(DeviceSettingsModel.self) private var device
 
     var body: some View {
@@ -29,10 +30,23 @@ struct ClockStatusPane: View {
             LoadStateSection(isLoaded: device.isLoaded, error: device.loadError,
                              offMessage: "This server can't reach a clock. Check the clock's address below or discover one.",
                              retry: { await device.load(force: true) })
+            if ClockHealthReadout.disabledNotice(env.live.clockHealth) == nil {
+                ClockCard(screen: env.live.screen, actions: displayActions)
+                    .settingsPreviewRow()
+                    .taskWhileVisible { await env.live.track(.screen) }
+            }
             ClockStatusSection()
         }
         .formStyle(.grouped)
         .reloads { await device.load() }
+        .overlay(alignment: .bottom) { ClockActionErrorBanner() }
+    }
+
+    private var displayActions: ClockDisplayActions {
+        let runner = env.actions
+        return ClockDisplayActions(clock: { action in Task { await runner.run(.clock(action)) } },
+                                   running: runner.running, displayPower: env.live.displayPower,
+                                   pendingDisplayPower: runner.pendingDisplayPower)
     }
 }
 

@@ -223,6 +223,7 @@ struct KnobPreviewData {
 struct KnobAppPreviewSection: View {
     @Environment(AppEnvironment.self) private var env
     let page: String
+    var isHome = false
     @State private var brightness: Int?
     @State private var lastMood = KnobMood(mood: .idle)
     @State private var nowPlaying: KnobNowPlayingFeed?
@@ -243,7 +244,11 @@ struct KnobAppPreviewSection: View {
             }
             .settingsPreviewRow()
         } footer: {
-            Text("Drawn by Ember from the same data the knob shows.")
+            if isHome {
+                Text("Home page preview. The knob may be showing another page.")
+            } else {
+                Text("Drawn by Ember from the same data the knob shows.")
+            }
         }
         .knobPreviewFeeds(page: page, brightness: $brightness, nowPlaying: $nowPlaying, shown: $shown,
                           weatherMemo: $weatherMemo, weatherNow: $weatherNow, windowVisible: $windowVisible)

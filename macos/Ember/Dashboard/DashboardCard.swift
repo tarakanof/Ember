@@ -9,14 +9,11 @@ struct DashboardCard<Content: View, Accessory: View>: View {
     @ViewBuilder var accessory: () -> Accessory
 
     var body: some View {
-        GroupBox {
-            content()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(DashboardCardHeight.padding)
-        } label: {
+        VStack(spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Label(title, systemImage: systemImage)
                     .font(.headline)
+                    .foregroundStyle(.primary, Color.accentColor)
                 Spacer(minLength: 8)
                 accessory()
                     .font(.callout)
@@ -24,8 +21,13 @@ struct DashboardCard<Content: View, Accessory: View>: View {
                     .monospacedDigit()
                     .lineLimit(1)
             }
+            Divider()
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+        .padding(14)
         .frame(height: height)
+        .dashboardSurface()
     }
 }
 
@@ -41,5 +43,12 @@ enum DashboardCardHeight {
     static let wide: CGFloat = 260
     static let tall: CGFloat = 560
     static let mirror: CGFloat = 200
-    static let padding: CGFloat = 12
+}
+
+extension View {
+    func dashboardSurface() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return background(Color(nsColor: .controlBackgroundColor), in: shape)
+            .overlay(shape.strokeBorder(.separator.opacity(0.55)))
+    }
 }

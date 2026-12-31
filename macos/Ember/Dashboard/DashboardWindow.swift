@@ -2,39 +2,36 @@ import AppKit
 import SwiftUI
 import EmberKit
 
-struct DashboardWindow: View {
+struct DashboardDetail: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.openURL) private var openURL
     @Environment(\.openWindow) private var openWindow
 
-    @State private var isVisible = true
+    @Environment(\.windowVisible) private var isVisible
     @State private var held = HeldWhileHidden()
+    let page: DashboardPage
 
-    static let heldFeeds: [Feed] = [.stats, .usage, .meetings, .clockHealth, .screen, .activity,
-                                    .heatmap, .weather, .dayState, .dayHistory, .dayWeeks]
+    private var source: LiveDashboardSource {
+        LiveDashboardSource(env: env, visible: isVisible, held: held)
+    }
 
-    private var source: LiveDashboardSource { LiveDashboardSource(env: env, visible: isVisible, held: held) }
+    private var offlineReason: FeedError? {
+        guard case .offline = source.connection else { return nil }
+        return source.snapshot.error
+    }
 
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle("Ember")
-                .navigationSubtitle(Text(source.connection.subtitle(
-                    serverHost: env.serverURL?.host(), serverVersion: source.serverVersion,
-                    offlineReason: source.snapshot.error)))
-                .toolbar { toolbar }
-        }
-        .frame(minWidth: 720, minHeight: 560)
-        .background(WindowVisibilityReader(isVisible: $isVisible))
-        .environment(\.windowVisible, isVisible)
-        .task(id: isVisible) {
-            guard isVisible else { return }
-            await env.live.track(Self.heldFeeds)
-        }
-        .task(id: env.serverURL) { await loadConfigs() }
-        .onReceive(NotificationCenter.default.publisher(for: .emberRefreshRequested)) { _ in
-            Task { await loadConfigs() }
-        }
+        content
+            .navigationTitle(Text(page.title))
+            .navigationSubtitle(Text(source.connection.subtitle(
+                serverHost: env.serverURL?.host(), serverVersion: source.serverVersion,
+                offlineReason: offlineReason)))
+            .toolbar { toolbar }
+            .taskWhileVisible(id: page) { await env.live.track(page.feeds) }
+            .task(id: env.serverURL) { await loadConfigs() }
+            .onReceive(NotificationCenter.default.publisher(for: .emberRefreshRequested)) { _ in
+                Task { await loadConfigs() }
+            }
     }
 
     @ViewBuilder
@@ -49,9 +46,10 @@ struct DashboardWindow: View {
             }
         } else {
             ScrollView {
-                DashboardContent(source: source, onRetry: refresh)
+                DashboardContent(source: source, page: page,
+                                 onRetry: refresh)
             }
-            .overlay(alignment: .bottom) { ActionErrorBanner(source: source) }
+            .id(page)
         }
     }
 
@@ -80,7 +78,7 @@ struct DashboardWindow: View {
                 }
                 .help(Text(item.title))
                 .disabled(!source.connection.isOnline || source.pomodoro.error == .featureOff
-                          || source.actions.running.contains(.pomodoro(item.action)))
+                          || source.running.contains(.pomodoro(item.action)))
             }
         }
         if let failure = source.actionFailure, case .pomodoro = failure.action {
@@ -92,6 +90,12 @@ struct DashboardWindow: View {
             }
         }
         ToolbarItemGroup {
+            if let source = page.source {
+                Button("Source Settings", systemImage: "slider.horizontal.3") {
+                    openSettings(.source(source), using: openWindow)
+                }
+                .help("Open settings for this source")
+            }
             Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
                 .help("Refresh (⌘R)")
             Button("Open in Browser", systemImage: "safari") { openStatsDashboard() }
@@ -124,8 +128,6 @@ struct LiveDashboardSource: DashboardSource, Equatable {
     var stats: Loadable<PomoStats> { shown { env.live.stats } }
     var usage: Loadable<UsageSnapshot> { shown { env.live.usage } }
     var meetings: Loadable<MeetingsState> { shown { env.live.meetings } }
-    var screen: Loadable<[Int]> { shown { env.live.screen } }
-    var clockHealth: Loadable<ClockHealth> { shown { env.live.clockHealth } }
     var weather: Loadable<WeatherState> { shown { env.live.weather } }
     var activity: Loadable<ActivitySummary> { shown { env.live.activity } }
     var dayState: Loadable<DayState> { shown { env.live.dayState } }
@@ -146,34 +148,9 @@ struct LiveDashboardSource: DashboardSource, Equatable {
     var actionFailure: ActionRunner.Failure? { shown { env.actions.lastError } }
     var calendar: Calendar { .current }
     var fixedNow: Date? { nil }
-    var actions: DashboardActions {
-        let runner = env.actions
-        return shown {
-            DashboardActions(clock: { action in Task { await runner.run(.clock(action)) } },
-                             running: runner.running, displayPower: env.live.displayPower,
-                             pendingDisplayPower: runner.pendingDisplayPower)
-        }
-    }
+    var running: Set<EmberAction> { shown { env.actions.running } }
 }
 
 extension Notification.Name {
     static let emberRefreshRequested = Notification.Name("com.ember.refreshRequested")
-}
-
-private struct ActionErrorBanner: View {
-    let source: LiveDashboardSource
-
-    var body: some View {
-        if let failure = source.actionFailure, case .clock = failure.action {
-            Label { Text(failure.error.message) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                .font(.callout)
-                .foregroundStyle(.red)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.background, in: Capsule())
-                .overlay(Capsule().strokeBorder(.separator))
-                .padding(.bottom, 16)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-    }
 }

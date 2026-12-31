@@ -31,7 +31,11 @@ func runDaemon() {
 	if !ok {
 		return
 	}
+	if auto != nil {
+		cfg.ServerURL = auto.URL()
+	}
 	w := newWatcher(cfg)
+	w.auto = auto
 	var as *appServer
 	if cfg.AppServerEnabled {
 		as = newAppServer(cfg)
@@ -57,6 +61,7 @@ func runDaemon() {
 
 func shutdown(w *watcher) {
 	w.history.save(w.now())
+	w.saveCheckpoints()
 }
 
 func cycle(w *watcher, as *appServer) (posts []producer.StatusRequest, deletes []producer.DeleteRequest, usages []producer.UsageRequest) {

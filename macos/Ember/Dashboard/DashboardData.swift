@@ -10,8 +10,6 @@ protocol DashboardSource {
     var stats: Loadable<PomoStats> { get }
     var usage: Loadable<UsageSnapshot> { get }
     var meetings: Loadable<MeetingsState> { get }
-    var screen: Loadable<[Int]> { get }
-    var clockHealth: Loadable<ClockHealth> { get }
     var weather: Loadable<WeatherState> { get }
     var activity: Loadable<ActivitySummary> { get }
     var dayState: Loadable<DayState> { get }
@@ -25,7 +23,6 @@ protocol DashboardSource {
     var meetingsEnabled: Bool? { get }
     var calendar: Calendar { get }
     var fixedNow: Date? { get }
-    var actions: DashboardActions { get }
 }
 
 extension DashboardSource {
@@ -46,7 +43,7 @@ extension DashboardSource {
         guard case .offline = connection else { return false }
         let feeds: [(error: FeedError?, hasValue: Bool)] = [
             (snapshot.error, snapshot.value != nil), (pomodoro.error, pomodoro.value != nil),
-            (stats.error, stats.value != nil), (clockHealth.error, clockHealth.value != nil),
+            (stats.error, stats.value != nil),
         ]
         return feeds.allSatisfy { !$0.hasValue && ($0.error?.isUnreachable ?? true) }
     }
@@ -59,8 +56,6 @@ struct DashboardData: DashboardSource {
     var stats: Loadable<PomoStats> = .loading
     var usage: Loadable<UsageSnapshot> = .loading
     var meetings: Loadable<MeetingsState> = .loading
-    var screen: Loadable<[Int]> = .loading
-    var clockHealth: Loadable<ClockHealth> = .loading
     var weather: Loadable<WeatherState> = .loading
     var activity: Loadable<ActivitySummary> = .loading
     var dayState: Loadable<DayState> = .loading
@@ -74,15 +69,7 @@ struct DashboardData: DashboardSource {
     var meetingsEnabled: Bool?
     var now = Date()
     var calendar = Calendar.current
-    var actions = DashboardActions()
     var fixedNow: Date? { now }
-}
-
-struct DashboardActions {
-    var clock: (ClockAction) -> Void = { _ in }
-    var running: Set<EmberAction> = []
-    var displayPower: Bool?
-    var pendingDisplayPower: Bool?
 }
 
 enum ServerRequirement {

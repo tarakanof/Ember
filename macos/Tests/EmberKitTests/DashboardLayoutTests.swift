@@ -55,3 +55,20 @@ extension DashboardLayoutTests {
         #expect(DashboardLayout.runs([(id: "a", size: CardSize.standard)], columns: 0) == [.grid(["a"])])
     }
 }
+
+extension DashboardLayoutTests {
+    @Test func dashboardOnlyTracksTheSelectedReport() {
+        for page in DashboardPage.allCases {
+            #expect(!page.feeds.contains(.screen))
+            #expect(page.feeds.contains(.heatmap) == (page == .focus))
+            #expect(page.feeds.contains(.dayHistory) == (page == .dayClock))
+            #expect(page.feeds.contains(.activity) == (page == .today || page == .agents))
+        }
+    }
+
+    @Test func settingsSearchIncludesParentAndChildAcrossLanguages() {
+        #expect(SettingsSearch.matches("knob météo", labels: ["Desk Knob", "Météo"]))
+        #expect(SettingsSearch.matches("  meteo ", labels: ["Météo"]))
+        #expect(!SettingsSearch.matches("clock weather", labels: ["Knob", "Weather"]))
+    }
+}

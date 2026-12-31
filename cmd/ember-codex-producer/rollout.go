@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"log/slog"
 	"path/filepath"
@@ -160,12 +161,8 @@ func (d *derived) crossesEra(from, to time.Time) bool {
 	return false
 }
 
-func (d *derived) foldEvent(line []byte, contextPctEnabled, ratePctEnabled, trailEnabled bool) {
-	var rl rolloutLine
-	if json.Unmarshal(line, &rl) != nil {
-		return
-	}
-	ts, tsErr := time.Parse(time.RFC3339Nano, rl.Timestamp)
+func (d *derived) observeTimestamp(stamp string) (time.Time, error) {
+	ts, tsErr := time.Parse(time.RFC3339Nano, stamp)
 	if tsErr == nil {
 		switch {
 		case d.lineAt.IsZero():
@@ -178,6 +175,42 @@ func (d *derived) foldEvent(line []byte, contextPctEnabled, ratePctEnabled, trai
 			d.lineAt = ts
 		}
 	}
+	return ts, tsErr
+}
+
+func responseHeader(line []byte) (string, []byte) {
+	rest, ok := bytes.CutPrefix(line, []byte(`{"timestamp":"`))
+	if !ok || len(rest) < 40 || !bytes.HasSuffix(rest, []byte("}}")) {
+		return "", nil
+	}
+	end := bytes.IndexByte(rest[:40], '"')
+	if end < 0 {
+		return "", nil
+	}
+	header := rest[end+1:]
+	if ordinal, ok := bytes.CutPrefix(header, []byte(`,"ordinal":`)); ok {
+		n := 0
+		for n < len(ordinal) && ordinal[n] >= '0' && ordinal[n] <= '9' {
+			n++
+		}
+		if n == 0 {
+			return "", nil
+		}
+		header = ordinal[n:]
+	}
+	payload, ok := bytes.CutPrefix(header, []byte(`,"type":"response_item","payload":{`))
+	if !ok {
+		return "", nil
+	}
+	return string(rest[:end]), payload
+}
+
+func (d *derived) foldEvent(line []byte, contextPctEnabled, ratePctEnabled, trailEnabled bool) {
+	var rl rolloutLine
+	if json.Unmarshal(line, &rl) != nil {
+		return
+	}
+	ts, tsErr := d.observeTimestamp(rl.Timestamp)
 	if rl.Type != "event_msg" {
 		return
 	}

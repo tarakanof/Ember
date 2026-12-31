@@ -51,6 +51,13 @@ public enum AppCatalog {
         }
     }
 
+    public static func hasKnobPreview(_ page: String) -> Bool {
+        switch page {
+        case "bot", "pomodoro", "weather", "nowplaying", KnobCaps.printPage: true
+        default: false
+        }
+    }
+
     public static func knobPage(_ app: AppID) -> String? {
         switch app {
         case .bot: "bot"

@@ -1,4 +1,4 @@
-import Charts
+import Accessibility
 import SwiftUI
 import EmberKit
 
@@ -67,28 +67,10 @@ struct WeatherCard: View {
     private func forecast(_ cur: WeatherState.Current, units: String) -> some View {
         let points = WeatherReadout.upcomingHours(cur.hourly, from: now)
         if !points.isEmpty {
-            let temps = points.map { WeatherReadout.temperature(celsius: $0.tempC, units: units).value }
-            let lo = (temps.min() ?? 0) - 1, hi = (temps.max() ?? 0) + 1
-            Chart(points) { p in
-                LineMark(x: .value("Hour", p.time), y: .value("Temperature", WeatherReadout.temperature(celsius: p.tempC, units: units).value))
-                    .interpolationMethod(.monotone)
-                    .foregroundStyle(.orange)
-                AreaMark(x: .value("Hour", p.time), yStart: .value("Low", lo),
-                         yEnd: .value("Temperature", WeatherReadout.temperature(celsius: p.tempC, units: units).value))
-                    .interpolationMethod(.monotone)
-                    .foregroundStyle(LinearGradient(colors: [.orange.opacity(0.22), .orange.opacity(0.0)],
-                                                    startPoint: .top, endPoint: .bottom))
-            }
-            .chartYScale(domain: lo...hi)
-            .chartYAxis(.hidden)
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .hour, count: 3)) { _ in
-                    AxisValueLabel(format: .dateTime.hour())
-                }
-            }
-            .frame(height: 44)
-            .accessibilityLabel("Temperature, next hours")
-            .accessibilityValue(Text("\(temperature(cur.tempC, units)) now, \(temperature(points.map(\.tempC).max() ?? cur.tempC, units)) high"))
+            ForecastChart(points: points, units: units)
+                .equatable()
+                .accessibilityLabel("Temperature, next hours")
+                .accessibilityValue(Text("\(temperature(cur.tempC, units)) now, \(temperature(points.map(\.tempC).max() ?? cur.tempC, units)) high"))
         } else {
             Spacer(minLength: 0)
         }
@@ -139,5 +121,94 @@ struct WeatherCard: View {
         case .poor: .orange
         case .veryPoor, .extremelyPoor: .red
         }
+    }
+}
+
+private struct ForecastChart: View, Equatable {
+    let points: [WeatherState.TempPoint]
+    let units: String
+
+    private var temperatures: [Double] {
+        points.map { WeatherReadout.temperature(celsius: $0.tempC, units: units).value }
+    }
+
+    var body: some View {
+        let values = temperatures
+        let low = (values.min() ?? 0) - 1
+        let high = (values.max() ?? 0) + 1
+        VStack(spacing: 2) {
+            GeometryReader { geo in
+                let line = curve(in: geo.size, values: values, low: low, high: high)
+                area(line, in: geo.size)
+                    .fill(LinearGradient(colors: [.orange.opacity(0.22), .orange.opacity(0)],
+                                         startPoint: .top, endPoint: .bottom))
+                line.stroke(.orange, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            }
+            GeometryReader { geo in
+                ForEach(Array(points.indices), id: \.self) { index in
+                    if index.isMultiple(of: 3) {
+                        let x = position(index, width: geo.size.width)
+                        Text(points[index].time, format: .dateTime.hour())
+                            .fixedSize()
+                            .position(x: min(max(20, x), geo.size.width - 20), y: geo.size.height / 2)
+                    }
+                }
+            }
+            .frame(height: 13)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+        .frame(height: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityChartDescriptor(ForecastDescriptor(points: points, temperatures: values, range: low...high))
+    }
+
+    private func position(_ index: Int, width: CGFloat) -> CGFloat {
+        let first = points[0].time
+        let span = points[points.count - 1].time.timeIntervalSince(first)
+        return width * points[index].time.timeIntervalSince(first) / max(1, span)
+    }
+
+    private func curve(in size: CGSize, values: [Double], low: Double, high: Double) -> Path {
+        var path = Path()
+        var previous = CGPoint.zero
+        for index in points.indices {
+            let next = CGPoint(x: position(index, width: size.width),
+                               y: size.height * (high - values[index]) / (high - low))
+            if index == 0 {
+                path.move(to: next)
+            } else {
+                let mid = (previous.x + next.x) / 2
+                path.addCurve(to: next, control1: CGPoint(x: mid, y: previous.y), control2: CGPoint(x: mid, y: next.y))
+            }
+            previous = next
+        }
+        return path
+    }
+
+    private func area(_ curve: Path, in size: CGSize) -> Path {
+        var area = curve
+        area.addLine(to: CGPoint(x: size.width, y: size.height))
+        area.addLine(to: CGPoint(x: 0, y: size.height))
+        area.closeSubpath()
+        return area
+    }
+}
+
+private struct ForecastDescriptor: AXChartDescriptorRepresentable {
+    let points: [WeatherState.TempPoint]
+    let temperatures: [Double]
+    let range: ClosedRange<Double>
+
+    func makeChartDescriptor() -> AXChartDescriptor {
+        let hours = points.map { $0.time.formatted(.dateTime.hour().minute()) }
+        let x = AXCategoricalDataAxisDescriptor(title: String(localized: "Hour"), categoryOrder: hours)
+        let y = AXNumericDataAxisDescriptor(title: String(localized: "Temperature"), range: range, gridlinePositions: []) {
+            $0.formatted(.number.precision(.fractionLength(1))) + "°"
+        }
+        let series = AXDataSeriesDescriptor(name: String(localized: "Temperature"), isContinuous: true,
+            dataPoints: zip(hours, temperatures).map { AXDataPoint(x: $0, y: $1) })
+        return AXChartDescriptor(title: String(localized: "Temperature, next hours"), summary: nil,
+                                 xAxis: x, yAxis: y, additionalAxes: [], series: [series])
     }
 }

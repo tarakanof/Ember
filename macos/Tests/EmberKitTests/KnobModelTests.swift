@@ -526,3 +526,17 @@ extension KnobModelTests {
         #expect(old.diag?.idle == nil)
     }
 }
+
+extension KnobModelTests {
+    @MainActor
+    @Test func sidebarOnlyFetchesDeviceList() async {
+        let fake = FakeRegistry()
+        let m = model(fake)
+        await m.loadRegistry()
+        #expect(m.isLoaded && m.knob != nil)
+        #expect(fake.log.map(\.1) == ["/v1/devices"])
+        #expect(!m.settings.isLoaded)
+        await m.load()
+        #expect(m.settings.isLoaded)
+    }
+}

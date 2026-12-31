@@ -92,10 +92,11 @@ func (c *stmtCache) Close() {
 }
 
 type storeReader struct {
-	path string
-	info os.FileInfo
-	db   *sql.DB
-	conn *stmtCache
+	emptyPrompts *emptyPromptRange
+	path         string
+	info         os.FileInfo
+	db           *sql.DB
+	conn         *stmtCache
 
 	version   int64
 	cached    *snapshot
@@ -125,6 +126,7 @@ func (r *storeReader) ReadScoped(ctx context.Context, home string, scope readSco
 }
 
 func (r *storeReader) Close() {
+	r.emptyPrompts = nil
 	if r.conn != nil {
 		r.conn.Close()
 	}
