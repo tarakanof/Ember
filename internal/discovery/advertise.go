@@ -97,7 +97,7 @@ func advertiseIfaces(ifaces []net.Interface, sysDir string) []string {
 	var names []string
 	skipped := false
 	for _, ifi := range ifaces {
-		if ifi.Flags&net.FlagUp == 0 || ifi.Flags&net.FlagMulticast == 0 {
+		if ifi.Flags&net.FlagMulticast == 0 {
 			continue
 		}
 		if containerBridge.MatchString(ifi.Name) || isBridgePort(sysDir, ifi.Name) {

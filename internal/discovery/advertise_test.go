@@ -117,12 +117,13 @@ func TestDnssdKeepsTheMachineLabelInTheInstanceName(t *testing.T) {
 func TestAdvertiseSkipsBridgePortsAndContainerBridges(t *testing.T) {
 	up := net.FlagUp | net.FlagMulticast
 	ifaces := func(names ...string) []net.Interface {
-		out := []net.Interface{{Name: "lo", Flags: net.FlagUp | net.FlagLoopback}, {Name: "down0", Flags: net.FlagMulticast}}
+		out := []net.Interface{{Name: "lo", Flags: net.FlagUp | net.FlagLoopback}}
 		for _, n := range names {
 			out = append(out, net.Interface{Name: n, Flags: up})
 		}
 		return out
 	}
+	eth1Down := net.Interface{Name: "eth1", Flags: net.FlagMulticast}
 	for _, tc := range []struct {
 		name  string
 		ifs   []net.Interface
@@ -135,6 +136,8 @@ func TestAdvertiseSkipsBridgePortsAndContainerBridges(t *testing.T) {
 			[]string{"eth0", "veth1a2b"}, []string{"br0", "shim-br0"}},
 		{"docker on a plain host", ifaces("eth0", "docker0", "vethff00"), []string{"vethff00"}, []string{"eth0"}},
 		{"a hand-made br- bridge stays", ifaces("br-lan", "docker0"), nil, []string{"br-lan"}},
+		{"a LAN interface that is down stays, to be announced once it is up", append(ifaces("eth0", "docker0"), eth1Down),
+			nil, []string{"eth0", "eth1"}},
 		{"only skippable ones fall back to all", ifaces("docker0"), nil, nil},
 	} {
 		sys := t.TempDir()

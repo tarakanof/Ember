@@ -1858,8 +1858,10 @@ fingerprint doesn't exist on NG). The server advertises itself as
   library re-reads every interface for each address record it hears, and re-announces on
   all of them at each link change, so a host with 40 interfaces spent 8-10 CPU seconds on
   a start. The LAN is unaffected. A producer in a container on such a bridge can't find
-  the server over mDNS; give it `EMBER_SERVER_URL`. The list is fixed at start: restart
-  the server after adding a LAN interface to a host that has these bridges.
+  the server over mDNS; give it `EMBER_SERVER_URL`. The list is fixed at start and keeps
+  interfaces that are down: restart the server after adding a new LAN interface to a host
+  that has these bridges. A host with nothing but such interfaces is advertised on all of
+  them, at the old CPU cost.
 - The advertisement publishes its own host record, `ember-<hostname>.local`, as the
   SRV target, never the machine's name: a second responder claiming `<hostname>.local`
   makes Avahi rename the whole host (`Tosaka-2`, SMB and SSH included). `<hostname>.local`
