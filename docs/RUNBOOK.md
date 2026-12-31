@@ -2111,8 +2111,9 @@ About 45 seconds after the build. An Ember window opens on this Mac: leave it in
 front until it closes. It builds under a scratch bundle id with a scratch home
 and `producer.env`, and talks to `scripts/ui-gate-server.py`, which answers from
 `scripts/testdata/ui-gate.json` with the live server's delays (15 ms, 60 ms for
-the clock). The costs are main-thread CPU time and a ratio, so a slow Mac doesn't
-fail it. A new route a pane reads needs an answer in that file; a new settings
+the clock). Costs are main-thread CPU time, compared as a ratio, and a page is late
+by the time it waited, without the time it worked, so a slow Mac or CI runner
+doesn't fail it. A new route a pane reads needs an answer in that file; a new settings
 model needs a line in `NavigationProbe.unloaded`.
 
 ## Performance gate (#881)

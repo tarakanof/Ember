@@ -22,6 +22,12 @@ final class WindowPanes {
     }
 }
 
+private extension SidebarDestination {
+    var paneKey: SidebarDestination {
+        if case .settings(let route) = self { .settings(route.paneKey) } else { self }
+    }
+}
+
 struct WindowPaneView: View {
     @Environment(AppEnvironment.self) private var env
     let panes: WindowPanes
@@ -30,7 +36,7 @@ struct WindowPaneView: View {
     var body: some View {
         let env = env
         let panes = panes
-        PaneDeckView(panes.deck, showing: destination) { WindowPane(env: env, panes: panes, destination: $0) }
+        PaneDeckView(panes.deck, showing: destination.paneKey) { WindowPane(env: env, panes: panes, destination: $0) }
             .ignoresSafeArea()
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panes.update(width: $0) }
     }
@@ -110,7 +116,8 @@ private struct WindowPane: View {
         switch destination {
         case .dashboard(let page):
             DashboardPane(page: page)
-        case .settings(let route):
+        case .settings(let key):
+            let route = panes.tree.resolve(key)
             SettingsDetail(route: route, tree: panes.tree)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if let node = panes.tree.node(for: route) { DevicePageStrip(node: node, route: route, width: panes.width) }

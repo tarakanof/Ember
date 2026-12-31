@@ -64,6 +64,10 @@ private final class DeckWindow {
         return false
     }
 
+    func closeDeck() { deck.close() }
+
+    func reopenDeck() { deck.reopen() }
+
     func close() { window.orderOut(nil) }
 }
 
@@ -96,6 +100,29 @@ struct PaneDeckTests {
         w.show("b")
         #expect(await w.waits(for: "a leaves"))
         #expect(await w.waits(for: "a stops"))
+    }
+
+    @Test func closingTheWindowMakesTheShownPaneLeave() async {
+        let w = DeckWindow(limit: 4, first: "a")
+        defer { w.close() }
+        #expect(await w.waits(for: "a loads"))
+        w.show("b")
+        #expect(await w.waits(for: "b loads"))
+        w.closeDeck()
+        #expect(await w.waits(for: "b leaves"))
+        #expect(await w.waits(for: "b stops"))
+        #expect(w.deck.keys == ["b"])
+        w.reopenDeck()
+        #expect(await w.waits(for: "b appears 2"))
+        #expect(w.log.built == ["a", "b"])
+    }
+
+    @Test func aKnobThatGetsItsRealIDKeepsItsPane() {
+        let page = DevicePage.hardware(.status)
+        #expect(SettingsRoute.device("knob-000002", page).paneKey == SettingsRoute.device("knob", page).paneKey)
+        #expect(SettingsRoute.device("clock-000001", page).paneKey != SettingsRoute.device("knob", page).paneKey)
+        #expect(SettingsRoute.device("knob", .apps).paneKey != SettingsRoute.device("knob", page).paneKey)
+        #expect(SettingsRoute.app(.general).paneKey == .app(.general))
     }
 
     @Test func theLeastRecentPaneIsDropped() async {

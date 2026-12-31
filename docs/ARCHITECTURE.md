@@ -1521,6 +1521,10 @@ on-disk `URLCache`, which, with no cache headers from the server, only rewrote
   - `PaneDeckView` stays one view in the split view's detail. A pane that moves
     to another container gets a new view graph, so an `if` around the container
     makes every kept pane rebuild. Title and toolbar vary in `WindowPaneChrome`.
+  - A device pane is kept under its kind and page (`SettingsRoute.paneKey`), not
+    the device id: a knob gets its real id while its page shows the setup sheet.
+  - Closing the window takes the shown pane out (`PaneDeck.close`), so it leaves
+    like any other: edits commit, its tasks stop. Reopening puts it back.
   - Values a pane reads from the window go through `WindowPanes`, which
     publishes only real changes.
   - A pane clears in `onDisappear` what must not survive leaving it: a typed

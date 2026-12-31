@@ -89,11 +89,15 @@ struct SettingsRootView: View {
         .taskWhileVisible { await env.live.track(.clockHealth) }
         .repeatsWhileVisible(every: .seconds(30)) { await env.knob.loadRegistry() }
         .taskWhileVisible(id: env.serverURL) { env.loadMissingSettings() }
-        .onAppear { settle(tree) }
-        .onChange(of: navigation.page == nil, initial: true) { _, settings in env.isSettingsOpen = settings }
+        .onAppear {
+            settle(tree)
+            env.isSettingsOpen = navigation.page == nil
+            panes.deck.reopen()
+        }
+        .onChange(of: navigation.page == nil) { _, settings in env.isSettingsOpen = settings }
         .onDisappear {
             env.isSettingsOpen = false
-            panes.deck.trim(to: 1)
+            panes.deck.close()
         }
         .onReceive(NotificationCenter.default.publisher(for: .findEmberSettings)) { _ in
             columns = .all

@@ -16,7 +16,7 @@ enum NavigationProbe {
     private struct Visit: Encodable {
         let page: String
         var blockedMs = 0.0
-        var lastChangeMs = 0.0
+        var waitedMs = 0.0
     }
 
     private struct Report: Encodable {
@@ -93,16 +93,18 @@ enum NavigationProbe {
 
     private static func measure(_ name: String, for dwell: Double, in window: NSWindow, _ open: () -> Void) async -> Visit {
         var content = fingerprint(window)
-        let start = uptime()
-        passStart = cpu()
+        let start = (wall: uptime(), cpu: cpu())
+        passStart = start.cpu
         visit = Visit(page: name)
         open()
-        while uptime() - start < dwell {
+        var waited = 0.0
+        while waited < dwell {
             try? await Task.sleep(for: .milliseconds(8))
+            waited = (uptime() - start.wall) - (cpu() - start.cpu)
             let now = fingerprint(window)
             if now != content {
                 content = now
-                visit?.lastChangeMs = uptime() - start
+                visit?.waitedMs = waited
             }
         }
         defer { visit = nil }
