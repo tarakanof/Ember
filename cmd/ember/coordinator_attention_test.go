@@ -22,19 +22,19 @@ func TestAttentionChimeOncePerLock(t *testing.T) {
 			}}
 		}
 
-		c.onUpsert(coordCmd{sessionKey: "a/b/s", priorState: "running", newState: "waiting"})
+		c.onUpsert("a/b/s", "running", "waiting")
 
 		if got := len(publisher.RTTTLsSnapshot()); got != 1 {
 			t.Errorf("after fresh lock: PlayRTTTL calls = %d, want 1", got)
 		}
 
-		c.onUpsert(coordCmd{sessionKey: "a/b/s", priorState: "waiting", newState: "error"})
+		c.onUpsert("a/b/s", "waiting", "error")
 
 		if got := len(publisher.RTTTLsSnapshot()); got != 1 {
 			t.Errorf("after waiting→error re-arm: PlayRTTTL calls = %d, want 1 (no extra chime)", got)
 		}
 
-		c.onUpsert(coordCmd{sessionKey: "a/b/s", priorState: "error", newState: "running"})
+		c.onUpsert("a/b/s", "error", "running")
 
 		c.stateMu.RLock()
 		stillLocked := c.locked
@@ -43,7 +43,7 @@ func TestAttentionChimeOncePerLock(t *testing.T) {
 			t.Fatal("expected lock released after drain to running")
 		}
 
-		c.onUpsert(coordCmd{sessionKey: "a/b/s", priorState: "running", newState: "waiting"})
+		c.onUpsert("a/b/s", "running", "waiting")
 
 		if got := len(publisher.RTTTLsSnapshot()); got != 2 {
 			t.Errorf("after second fresh lock: PlayRTTTL calls = %d, want 2", got)
@@ -64,7 +64,7 @@ func TestAttentionChimeOncePerLock(t *testing.T) {
 			}}
 		}
 
-		c.onUpsert(coordCmd{sessionKey: "a/b/s", priorState: "running", newState: "waiting"})
+		c.onUpsert("a/b/s", "running", "waiting")
 
 		if got := len(publisher.RTTTLsSnapshot()); got != 0 {
 			t.Errorf("with AttentionChime=false: PlayRTTTL calls = %d, want 0", got)

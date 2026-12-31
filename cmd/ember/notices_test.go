@@ -155,7 +155,7 @@ func noticeScenarios() []noticeScenario {
 			c := app.coord
 			c.ctx = context.Background()
 			c.snapshot = func() Snapshot { return Snapshot{} }
-			c.onUpsert(coordCmd{sessionKey: "mbp/claude/a", priorState: "running", newState: "waiting"})
+			c.onUpsert("mbp/claude/a", "running", "waiting")
 		}},
 	}
 	out := make([]noticeScenario, 0, 2*len(base)+1)
@@ -278,8 +278,8 @@ func TestQuietHoursEndResumesNoticeSoundAndChime(t *testing.T) {
 	app, clk := nightClockApp(t, log, time.Date(2026, 1, 1, 7, 59, 0, 0, time.Local))
 	ring := func() {
 		app.pomoPhaseEndAlert(&pomodoro.PhaseResult{Phase: pomodoro.PhaseFocus})
-		app.coord.onUpsert(coordCmd{sessionKey: "mbp/claude/a", priorState: "running", newState: "waiting"})
-		app.coord.onUpsert(coordCmd{sessionKey: "mbp/claude/a", priorState: "waiting", newState: "running"})
+		app.coord.onUpsert("mbp/claude/a", "running", "waiting")
+		app.coord.onUpsert("mbp/claude/a", "waiting", "running")
 	}
 	ring()
 	clk.Advance(time.Minute)

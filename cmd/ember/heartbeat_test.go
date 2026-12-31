@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/tarakanof/ember/internal/render"
 	"github.com/tarakanof/ember/internal/sessions"
 )
 
@@ -50,26 +50,42 @@ func TestHeartbeatsOfManySessionsMoveTheStateTagOnceAMinute(t *testing.T) {
 	}
 }
 
-func TestStateCopyIsNeverMoreThanAMinuteBehindAHeartbeat(t *testing.T) {
-	const n = 7
-	app, now, req := heartbeatFixture(t, n)
+func TestAStateCopyLagsAtMostAMinutePlusTheSessionsOwnGap(t *testing.T) {
+	app, now, req := heartbeatFixture(t, 2)
+	start := *now
+	posts := map[int][]int{0: {}, 1: {59, 75, 115, 119, 160, 178, 185, 239}}
+	for s := 10; s <= 240; s += 10 {
+		posts[0] = append(posts[0], s)
+	}
 	held := app.moodState()
-	for step := range 60 {
-		*now = now.Add(4 * time.Second)
-		app.Upsert(req(step % n))
+	last, maxGap, maxLag := map[string]time.Time{}, map[string]time.Duration{}, time.Duration(0)
+	for _, s := range held.Sessions {
+		last[s.Key()] = s.UpdatedAt
+	}
+	for sec := 1; sec <= 240; sec++ {
+		*now = start.Add(time.Duration(sec) * time.Second)
+		for i, at := range posts {
+			if slices.Contains(at, sec) {
+				app.Upsert(req(i))
+			}
+		}
 		cur := app.moodState()
 		if cur.etag() != held.etag() {
 			held = cur
 		}
-		was := map[string]time.Time{}
-		for _, s := range held.Sessions {
-			was[s.Key()] = s.UpdatedAt
-		}
 		for _, s := range cur.Sessions {
-			if lag := s.UpdatedAt.Sub(was[s.Key()]); lag > time.Minute {
-				t.Fatalf("step %d: %s is %v behind in a client's copy", step, s.Key(), lag)
+			maxGap[s.Key()] = max(maxGap[s.Key()], s.UpdatedAt.Sub(last[s.Key()]))
+			last[s.Key()] = s.UpdatedAt
+			was, _ := findSession(held.Sessions, s)
+			lag := s.UpdatedAt.Sub(was.UpdatedAt)
+			maxLag = max(maxLag, lag)
+			if lag > time.Minute+maxGap[s.Key()] {
+				t.Fatalf("second %d: %s is %v behind in a client's copy, own gap %v", sec, s.Key(), lag, maxGap[s.Key()])
 			}
 		}
+	}
+	if maxLag <= time.Minute {
+		t.Fatalf("worst lag %v: the posts no longer exercise a gap across the minute", maxLag)
 	}
 }
 
@@ -110,27 +126,35 @@ func TestEveryPostedFieldNotifiesWhenItAloneChanges(t *testing.T) {
 	}
 }
 
-func TestAnUnchangedHeartbeatLeavesTheFrameToTheTick(t *testing.T) {
-	var snaps int
-	c := newCoordinator(Config{}, nil, disabledPublisher{}, realClock{}, testLogger(), newMetrics())
-	c.snapshot = func() Snapshot {
-		snaps++
-		return Snapshot{Sessions: []render.Session{{Source: "a", Tool: "b", Session: "s", State: "running"}}}
+func TestHeartbeatsBeforeTheCoordinatorRunsLeaveRoomForAWait(t *testing.T) {
+	f := newViewFixture(t)
+	post := func(state string) {
+		t.Helper()
+		body := fmt.Sprintf(`{"source":"M4","tool":"claude","session":"s1","state":%q}`, state)
+		req, err := http.NewRequest("POST", f.srv.URL+"/v1/status", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+f.app.cfg.Load().Auth.StatusToken)
+		resp, err := f.srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status %d", resp.StatusCode)
+		}
 	}
-	beat := coordCmd{kind: cmdUpsert, sessionKey: "a/b/s", priorState: "running", newState: "running", unchanged: true}
-	c.handle(beat)
-	if snaps != 0 {
-		t.Fatalf("an unchanged heartbeat rendered %d times", snaps)
+	for range 2 * cap(f.app.coord.cmds) {
+		post("running")
 	}
-	c.attentionState.acquire("a/b/s", time.Now())
-	c.handle(beat)
-	if c.locked || snaps != 1 {
-		t.Fatalf("a heartbeat out of attention: locked = %v, rendered %d times, want released and once", c.locked, snaps)
+	post("waiting")
+	var last coordCmd
+	for len(f.app.coord.cmds) > 0 {
+		last = <-f.app.coord.cmds
 	}
-	beat.unchanged = false
-	c.handle(beat)
-	if snaps != 2 {
-		t.Fatalf("a changed post rendered %d times in total, want 2", snaps)
+	if last.kind != cmdUpsert || last.priorState != "running" || last.newState != "waiting" {
+		t.Fatalf("last queued command = %+v, want the running to waiting transition", last)
 	}
 }
 

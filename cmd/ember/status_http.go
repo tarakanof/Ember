@@ -178,13 +178,14 @@ func (a *App) handleStatus(w http.ResponseWriter, r *http.Request) {
 	normalized := req.normalized()
 	render, prior, changed := a.Upsert(req)
 	a.recordActivityHeartbeat(normalized, time.Now())
-	a.coord.Send(coordCmd{
-		kind:       cmdUpsert,
-		sessionKey: normalized.Key(),
-		priorState: prior,
-		newState:   normalized.State,
-		unchanged:  !changed,
-	})
+	if changed {
+		a.coord.Send(coordCmd{
+			kind:       cmdUpsert,
+			sessionKey: normalized.Key(),
+			priorState: prior,
+			newState:   normalized.State,
+		})
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "render": render})
 }
 

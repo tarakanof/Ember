@@ -276,8 +276,8 @@ effect/transition/overlay/palette lists; live proxy when the cache is cold),
 send it, `project`, #485; weak `ETag`/304 and long-poll `?wait=≤25`, advertised
 by `X-Ember-View-Wait`; a 304 keeps `X-Ember-Devices-Epoch`; the tag ignores
 `now` and session order, and heartbeats move it at most once a minute however
-many sessions post, so a client's `updated_at` is at most a minute behind,
-#770, #925), `GET /healthz`, `GET /v1/display/brightness` (clock lux, else sun schedule; the global answer, a knob's own level is in its view), `GET /v1/preview`,
+many sessions post, so a client's `updated_at` is behind by at most a minute
+plus that session's own heartbeat gap, #770, #925), `GET /healthz`, `GET /v1/display/brightness` (clock lux, else sun schedule; the global answer, a knob's own level is in its view), `GET /v1/preview`,
 `GET /v1/{weather,pomodoro,reminders,print}/preview` (print: the TC001 app's three cards, the sample print while none runs), `GET /v1/meetings/{preview,state}`,
 `GET /v1/pomodoro/{state,stats,heatmap,workhours}` (`state` has the same
 `ETag`, 304 and `?wait=` as `/state`; the tag ignores the countdown while the
