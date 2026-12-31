@@ -1533,7 +1533,10 @@ on-disk `URLCache`, which, with no cache headers from the server, only rewrote
     with `showSettings`, never `openWindow`.
   Settings load when the window opens (`loadMissingSettings`, only what isn't
   loaded), not when a page does. That includes the agent rows' producer
-  snapshot, about 100 ms of launchd lookups. The permission check stays with
+  snapshot, about 100 ms of launchd lookups, and the first connection test
+  (`ConnectionTestModel`). Opening Connection repeats that test but keeps the
+  last result on screen; the spinner shows only after a second, when the user
+  asks for a test, or when the server changed. The permission check stays with
   its pages: it browses the local network, which can show the macOS prompt. A
   preview's first fetch skips the debounce.
   `scripts/ui-gate.sh` checks all of this (RUNBOOK "UI gate").
