@@ -26,25 +26,11 @@ public struct SessionPresentation: Sendable, Equatable {
                                       comment: "Menu header: the lead session's project, its state, then the Mac it runs on (\"learn-language — Waiting · m4\").")
     }
 
-    public func displayName(multiHost: Bool) -> String? {
-        guard let project = session.project else { return nil }
-        return multiHost && !session.source.isEmpty ? "\(session.source) · \(project)" : project
-    }
-
-    public func rowTitle(multiHost: Bool) -> LocalizedStringResource {
-        guard let name = displayName(multiHost: multiHost) else { return title }
-        return "\(name) — \(String(localized: stateName))"
-    }
-
     public var subtitle: String? { subtitle(maxLength: 80) }
 
     public func subtitle(maxLength: Int) -> String? {
         Self.displayText(session.activity, maxLength: maxLength)
             ?? Self.displayText(session.message, maxLength: maxLength)
-    }
-
-    public func contextText(locale: Locale = .current) -> LocalizedStringResource? {
-        session.contextPct.map { "\(Percent.text(Double($0), locale: locale)) context" }
     }
 
     public static func displayText(_ raw: String, maxLength: Int) -> String? {

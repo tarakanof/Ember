@@ -1369,12 +1369,13 @@ without relaunch. Hybrid layout:
   (`ReminderScheduler` behind a `ReminderSource` seam, plus the pure fire
   rules). Headless `swift test`.
 - **`Ember` (`macos/Ember/`, thin Xcode app)** — an `LSUIElement` agent
-  app: a `MenuBarExtra` (`.menu` style: session header and activity, other
-  sessions, 5h usage per tool, next meeting or reminder, Pomodoro status and
-  controls, today vs the goal, the last failed action, and a Clock Controls submenu
-  with next/previous app, dismiss, display power and Show on Clock; rows a
-  server lacks are hidden, e.g. usage falls back to `/state` and display
-  power needs 0.28+), the animated bot or tool glyph as its icon, a
+  app: a `MenuBarExtra` (`.window` style, `MenuPanel`: agent sessions with the ones
+  that need you first, the Pomodoro with its
+  controls or today vs the goal, the next meeting or reminder, a clock row
+  with next/previous app, dismiss, display power and Show on Clock, and the
+  last failed action; sections a
+  server lacks are hidden, e.g. display power needs 0.28+; usage limits are
+  on the Dashboard only), the animated bot or tool glyph as its icon, a
   single resizable window with a searchable sidebar. **Dashboard** (⌘0)
   shares the window with Devices and two expandable settings groups. Command-comma returns to the last settings page.
   ⌘F focuses the sidebar search. Terms match across group, device and page
@@ -6924,8 +6925,8 @@ uncommitted `NSTextField` edits) are no longer live constraints.
 - **Opening a window from an `LSUIElement` app on macOS 26+ takes four steps.**
   Promote to `.regular` first, because an accessory app cannot own the key window
   of the frontmost app and the Dock icon must exist before activation is
-  requested. Defer the raise to a later runloop turn: from a `MenuBarExtra(.menu)`
-  item the action runs inside the menu's tracking loop, and activating there is
+  requested. Defer the raise to a later runloop turn: from a menu
+  item (the panel's More menu) the action runs inside the menu's tracking loop, and activating there is
   undone when the menu closes (window in front but inactive, grey traffic
   lights). Use cooperative `NSApp.activate()` plus
   `makeKeyAndOrderFront`/`orderFrontRegardless`, retried while SwiftUI builds the
@@ -6933,9 +6934,19 @@ uncommitted `NSTextField` edits) are no longer live constraints.
   `activate(ignoringOtherApps:)`, called through a protocol to avoid the
   deprecation warning. SwiftUI names a `Window` scene's `NSWindow` identifier
   `"<id>-AppWindow-<n>"`, and the raise helper finds the window by that prefix.
-- **`.task` and timers don't run in a `.menu`-style `MenuBarExtra`**, so the menu
-  never polls; it catches up overdue glance feeds in `onAppear`, throttled to
-  once a minute so repeated opens can't push stats past one request a minute.
+- **Close the menu-bar panel only with SwiftUI's `dismiss()`.** After
+  `NSWindow.close()` the `MenuBarExtra` still thinks the panel is open, so the
+  next click on the icon does nothing. The status button has no
+  action on macOS 27, so `performClick` neither opens nor closes it.
+- **The menu-bar panel outlives its closing.** The hidden window keeps its
+  views, so `MenuPanel` reads `LiveDashboardSource`, which holds the last values
+  while hidden: polls don't redraw a closed panel. Each opening catches up
+  overdue glance feeds, throttled to once a minute so repeated opens can't push
+  stats past one request a minute. It never reads clock health, which can probe
+  the TC001; until another window holds that feed, display power offers both
+  on and off.
+  Debug-only `EMBER_MENU_SNAPSHOTS=<dir>` renders the panel from fixtures
+  ([sample](img/menu-panel.png)).
 - **Location.** For a menu-bar (accessory) app macOS often never presents the
   "Allow location" prompt, so a pending authorization times out as
   `.authorizationUnavailable` and the UI points at System Settings;

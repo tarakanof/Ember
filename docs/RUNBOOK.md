@@ -389,7 +389,7 @@ The generated `Ember.xcodeproj` is gitignored — regenerate it after pulling.
 
 **Quit vs close.** Closing the Settings or Dashboard window only hides it; the
 app drops back to a menu-bar agent and everything keeps running. Quit Ember
-(the menu's "Quit Ember", `MenuBarContentView.swift`) stops the app's own
+("Quit Ember" in the menu-bar panel's More menu, `MenuPanel.swift`) stops the app's own
 work, but not the producers or the server.
 
 | | Close the window | Quit Ember |
@@ -621,7 +621,7 @@ holds the app's "enabled" override (`launchctl print-disabled gui/$UID`) for a
 job it dropped. Booting out the app's job makes launchd drop it while
 Background Items still says it's enabled; `doctor` then suggests Repair.
 
-The menu dropdown also runs the Pomodoro (Start/Pause/Resume/Skip/Stop) and has
+The menu-bar panel also runs the Pomodoro (Start/Pause/Resume/Skip/Stop) and has
 per-app clock toggles (`PUT /v1/apps`). Settings → Pomodoro exposes the focus
 duration (to 8h), the auto-stop cap ("Auto-stop after: N h", `0` = off), and
 colours; Settings → App picks the Dock/app icon + the menu-bar icon: the

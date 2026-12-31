@@ -16,7 +16,6 @@ struct PresentationTests {
         #expect(p.toolDisplayName.text == "Claude")
         #expect(p.stateName.text == "Running")
         #expect(p.subtitle == "Bash: sed -n 1,237p")
-        #expect(p.contextText(locale: en)?.text == "8% context")
     }
 
     @Test func sessionPresentationFallsBack() throws {
@@ -24,7 +23,6 @@ struct PresentationTests {
         let p = SessionPresentation(s)
         #expect(p.title.text == "Codex — Waiting")
         #expect(p.subtitle == "needs input")
-        #expect(p.contextText(locale: en) == nil)
         #expect(SessionPresentation(try session(#"{"tool":"codex","state":"done"}"#)).subtitle == nil)
     }
 

@@ -117,7 +117,7 @@ struct LiveDashboardSource: DashboardSource, Equatable {
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.env === b.env && a.visible == b.visible }
 
-    private func shown<T>(_ key: String = #function, _ read: () -> T) -> T {
+    func shown<T>(_ key: String = #function, _ read: () -> T) -> T {
         held.value(key, visible: visible, read)
     }
 

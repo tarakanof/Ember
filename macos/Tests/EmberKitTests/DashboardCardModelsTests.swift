@@ -47,6 +47,18 @@ struct DashboardCardModelsTests {
         #expect(FocusSummary(stats: stats(done: 12, goal: 8), state: nil, now: now).gauge == (8, 8))
     }
 
+    @Test func focusCountdownEndsFromWhenTheSecondsWereCountedAndStopsWhenTheFeedFails() {
+        let running = state("focus")
+        let counted = now.addingTimeInterval(-20)
+        let live = FocusSummary(stats: nil, pomodoro: .loaded(running, at: counted))
+        guard case .phase(_, _, _, let endsAt, _) = live.ring else { Issue.record("no phase"); return }
+        #expect(endsAt == counted.addingTimeInterval(TimeInterval(running.remainingSec)))
+        let failed = FocusSummary(stats: nil, pomodoro: .failed(.offline, last: running, lastAt: counted))
+        guard case .phase(_, let remaining, _, let none, _) = failed.ring else { Issue.record("no phase"); return }
+        #expect(none == nil)
+        #expect(remaining == running.remainingSec)
+    }
+
     @Test func focusRingFollowsTheRunningPhase() {
         let f = FocusSummary(stats: stats(done: 3, goal: 8), state: state("focus"), now: now)
         #expect(f.ring == .phase(.focus, remaining: 600, planned: 1500, endsAt: now.addingTimeInterval(600), round: 2))
@@ -103,7 +115,6 @@ extension DashboardCardModelsTests {
     @Test func usageSessionRowsDropOnceTheWindowHasReset() {
         let sessions = [session("claude", pct: 97, resetAt: "2026-09-26T09:30:00+02:00")]
         #expect(UsageRow.rows(from: emptyUsage, sessions: sessions, now: now).isEmpty)
-        #expect(MenuRows.usage(.loaded(emptyUsage, at: now), sessions: sessions, now: now).isEmpty)
     }
 
     @Test func usageFreshSnapshotWinsOverSessions() {
@@ -152,11 +163,6 @@ extension DashboardCardModelsTests {
         let alone = UsageRow.rows(from: over, sessions: [], now: now)
         #expect(alone.first?.fiveHour == nil)
         #expect(alone.first?.sevenDay?.percent == 33)
-        let menu = MenuRows.usage(.loaded(over, at: now), sessions: live, now: now)
-        #expect(menu.count == 1)
-        #expect(String(localized: menu[0].text).contains("4"))
-        #expect(!String(localized: menu[0].text).contains("97"))
-        #expect(MenuRows.usage(.loaded(over, at: now), sessions: [], now: now).isEmpty)
     }
 
     @Test func usageFreshSnapshotWithoutFiveHourBorrowsTheSessionWindow() {

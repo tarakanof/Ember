@@ -8,12 +8,22 @@ enum WindowID {
 
 @MainActor
 func presentWindow(id: String, using openWindow: OpenWindowAction) {
+    present(page: id == WindowID.settings ? nil : .today, using: openWindow)
+}
+
+@MainActor
+func presentDashboard(_ page: DashboardPage, using openWindow: OpenWindowAction) {
+    present(page: page, using: openWindow)
+}
+
+@MainActor
+private func present(page: DashboardPage?, using openWindow: OpenWindowAction) {
     if NSApp.activationPolicy() != .regular {
         NSApp.setActivationPolicy(.regular)
         BotAnimator.shared.activationPolicyDidChange(.regular)
         AppEnvironment.applyAppIcon(AppEnvironment.loadPrefs().appIcon)
     }
-    WindowNavigation.shared.page = id == WindowID.settings ? nil : .today
+    WindowNavigation.shared.page = page
     WindowNavigation.shared.query = ""
     openWindow(id: WindowID.dashboard)
     raise(id: WindowID.dashboard, attempts: 10)

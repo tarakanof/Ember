@@ -444,7 +444,7 @@ extension LiveModelTests {
         let m = makeModel()
         m.configure(client: client)
         await m.refreshMenuFeeds()
-        #expect(Set(seen.paths) == ["/v1/pomodoro/stats", "/v1/meetings/state", "/v1/usage"])
+        #expect(Set(seen.paths) == ["/v1/pomodoro/stats", "/v1/meetings/state"])
     }
 }
 

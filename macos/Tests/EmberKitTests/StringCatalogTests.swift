@@ -22,8 +22,7 @@ private func emberKitStrings() -> [LocalizedStringResource] {
     let session = try! JSONDecoder().decode(Session.self, from: Data(#"{"tool":"claude","state":"running","context_pct":5}"#.utf8))
     var sourced = session
     sourced.source = "m4"
-    out += [SessionPresentation(session).title, SessionPresentation(sourced).title,
-            SessionPresentation(session).contextText()!]
+    out += [SessionPresentation(session).title, SessionPresentation(sourced).title]
     let health: [ConnectionHealth] = [.unconfigured, .connecting, .online(since: .now),
                                       .degraded(failures: 1), .offline(since: .now)]
     out += health.flatMap { h in
