@@ -13,6 +13,29 @@ enum NavigationProbe {
         ProcessInfo.processInfo.environment[key].map { URL(fileURLWithPath: $0) }
     }
 
+    private struct InstalledAgents: SMAppServiceControlling, ProducerCommandRunning {
+        func register(plistName: String) throws {}
+        func unregister(plistName: String) throws {}
+        func status(plistName: String) -> AgentRegistration {
+            Thread.sleep(forTimeInterval: 0.06)
+            return .enabled
+        }
+        func run(executable: String, arguments: [String]) throws -> CommandResult {
+            CommandResult(exitCode: 0, stdout: "", stderr: "")
+        }
+    }
+
+    static func producers() -> ProducerInstallService {
+        ProducerInstallService(sm: InstalledAgents(), runner: InstalledAgents(),
+                               bundleMacOSDir: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS"),
+                               home: FileManager.default.homeDirectoryForCurrentUser,
+                               fileExists: { !$0.hasSuffix(ClaudeHookRegistration.killSwitchRelPath) },
+                               readFile: { path in
+                                   guard path.hasSuffix(".claude/settings.json") else { return nil }
+                                   return Data(#"{"enabledPlugins":{"ember@ember":true}}"#.utf8)
+                               })
+    }
+
     private struct Visit: Encodable {
         let page: String
         var blockedMs = 0.0
@@ -71,7 +94,8 @@ enum NavigationProbe {
             "usage": s.usage.isLoaded, "quiet": s.quiet.isLoaded, "display": s.display.isLoaded,
             "controls": s.controls.isLoaded, "day": s.day.isLoaded, "usage accounts": s.usageAccounts.isLoaded,
             "reminders": s.reminders.isLoaded, "agents": s.agentsEnv.isLoaded, "connection": s.connectionEnv.isLoaded,
-            "producer tuning": s.producerTuning.isLoaded, "built-in server": env.builtInServer.isLoaded,
+            "producer tuning": s.producerTuning.isLoaded, "agents reporting": env.producerInstall.snapshot != nil,
+            "built-in server": env.builtInServer.isLoaded,
             "clock": env.deviceSettings.isLoaded, "clock apps": !env.deviceSettings.apps.isEmpty,
             "clock buttons": env.deviceSettings.buttons != nil, "clock sounds": env.deviceSettings.audio != .unknown,
             "clock record": env.clockConfig.config.isLoaded, "knob": env.knob.settings.isLoaded,

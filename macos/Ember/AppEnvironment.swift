@@ -191,6 +191,23 @@ public final class AppEnvironment {
     public let envStore: EnvFileStore
     @ObservationIgnored private var sleepObservers: [NSObjectProtocol] = []
 
+    private static func makeProducers() -> ProducerInstallService {
+        #if DEBUG
+        if NavigationProbe.isRequested { return NavigationProbe.producers() }
+        #endif
+        return ProducerInstallService(
+            sm: RealSMAppService(),
+            runner: ProcessCommandRunner(),
+            bundleMacOSDir: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS"),
+            home: FileManager.default.homeDirectoryForCurrentUser,
+            fileExists: { FileManager.default.fileExists(atPath: $0) },
+            prefs: FileProducerPrefs(
+                file: FileManager.default.homeDirectoryForCurrentUser
+                    .appendingPathComponent(".config/ember/producers.json"),
+                migratingFrom: UserDefaultsProducerPrefs())
+        )
+    }
+
     public init(producerEnvPath: URL = AppEnvironment.defaultEnvPath) {
         self.producerEnvPath = producerEnvPath
         prefs = AppEnvironment.loadPrefs()
@@ -210,17 +227,7 @@ public final class AppEnvironment {
         let music = MusicNowPlayingWatcher(client: client, envStore: envStore)
         musicWatcher = music
         knobControls = KnobControlsService(client: client, envStore: envStore)
-        producers = ProducerInstallService(
-            sm: RealSMAppService(),
-            runner: ProcessCommandRunner(),
-            bundleMacOSDir: Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS"),
-            home: FileManager.default.homeDirectoryForCurrentUser,
-            fileExists: { FileManager.default.fileExists(atPath: $0) },
-            prefs: FileProducerPrefs(
-                file: FileManager.default.homeDirectoryForCurrentUser
-                    .appendingPathComponent(".config/ember/producers.json"),
-                migratingFrom: UserDefaultsProducerPrefs())
-        )
+        producers = AppEnvironment.makeProducers()
         producerInstall = ProducerInstallModel(service: producers)
         builtInServer = BuiltInServerModel(service: BuiltInServerService(
             jobs: producers,
@@ -343,6 +350,7 @@ public final class AppEnvironment {
         if !deviceSettings.isLoaded { Task { await deviceSettings.load() } }
         if !knob.settings.isLoaded { Task { await knob.load() } }
         if !builtInServer.isLoaded { Task { await builtInServer.refresh() } }
+        if producerInstall.snapshot == nil { Task { await producerInstall.refresh() } }
     }
 
     func loadDashboardConfigs() async {

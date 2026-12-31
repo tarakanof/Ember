@@ -1532,7 +1532,10 @@ on-disk `URLCache`, which, with no cache headers from the server, only rewrote
   - A pane is hosted outside the scene's own view tree: it opens another page
     with `showSettings`, never `openWindow`.
   Settings load when the window opens (`loadMissingSettings`, only what isn't
-  loaded), not when a page does. A preview's first fetch skips the debounce.
+  loaded), not when a page does. That includes the agent rows' producer
+  snapshot, about 100 ms of launchd lookups. The permission check stays with
+  its pages: it browses the local network, which can show the macOS prompt. A
+  preview's first fetch skips the debounce.
   `scripts/ui-gate.sh` checks all of this (RUNBOOK "UI gate").
 - **Latest wins.** Every `LiveModel` feed carries a request counter (bumped by
   `configure` and each request) and only the newest request's answer lands, so
