@@ -34,6 +34,10 @@ public final class ConnectionTestModel {
         run += 1
         let current = run
         if showsProgress { isTesting = true }
+        await Task { await finish(current) }.value
+    }
+
+    private func finish(_ current: Int) async {
         let slow = Task { [patience] in
             try? await Task.sleep(for: patience)
             if !Task.isCancelled, current == run { isTesting = true }

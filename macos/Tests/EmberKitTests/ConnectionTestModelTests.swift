@@ -11,7 +11,8 @@ struct ConnectionTestModelTests {
 
         func ask() async -> ConnectionProbe.Result {
             asked += 1
-            return await withCheckedContinuation { waiting.append($0) }
+            let answer = await withCheckedContinuation { waiting.append($0) }
+            return Task.isCancelled ? .unreachable : answer
         }
 
         func answer(_ result: ConnectionProbe.Result) { waiting.removeFirst().resume(returning: result) }
@@ -92,6 +93,16 @@ struct ConnectionTestModelTests {
         #expect(m.result == nil)
         try await finish(old, asked: 2, .connected(version: "old"))
         #expect(m.result == nil)
+        #expect(!m.isTesting)
+    }
+
+    @Test func leavingThePageKeepsTheTestGoing() async throws {
+        let m = try model()
+        let visit = Task { await m.refresh() }
+        try await until { server.asked == 1 }
+        visit.cancel()
+        try await finish(visit, asked: 1, .connected(version: "1"))
+        #expect(m.result == .connected(version: "1"))
         #expect(!m.isTesting)
     }
 }
