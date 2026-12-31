@@ -35,16 +35,17 @@ func (a *App) onSessionReaped(r sessions.Reaped) {
 	)
 }
 
-func (a *App) Upsert(req StatusRequest) (Render, string) {
+func (a *App) Upsert(req StatusRequest) (render Render, prior string, changed bool) {
 	before := a.moodState()
 	s := req.normalized()
 	v, prior := a.sessions.Upsert(s)
 	a.noteDayReply(s, prior, a.dayNow())
 	after := a.moodOf(v)
-	if after.Render != before.Render || after.Lead != before.Lead || after.etag() != before.etag() {
+	changed = after.movedFrom(before, s)
+	if changed {
 		a.changes.notify(topicSessions)
 	}
-	return after.Render, prior
+	return after.Render, prior, changed
 }
 
 func (a *App) Clear() Render {

@@ -183,7 +183,7 @@ func (c *coordinator) warnDropThrottled(cmd coordCmd) {
 	if !c.lastDropWarnNano.CompareAndSwap(last, now) {
 		return
 	}
-	c.logger.Warn("coord: cmd channel full — dropping command (state self-heals via heartbeats/next tick)",
+	c.logger.Warn("coord: cmd channel full — dropping command (state self-heals on the next tick)",
 		"kind", cmd.kind, "session_key", cmd.sessionKey)
 }
 

@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -18,7 +17,7 @@ const (
 	pomoFeedRoute  = "pomodoro"
 )
 
-type stateBuild func() (body []byte, etag string, err error)
+type stateBuild func() (body any, etag string, err error)
 
 func fnvETag(sum uint64) string { return fmt.Sprintf(`"%016x"`, sum) }
 
@@ -33,14 +32,15 @@ func jsonLine(v any) ([]byte, error) {
 func (s moodState) etag() string {
 	sessions := slices.Clone(s.Sessions)
 	for i := range sessions {
-		sessions[i].UpdatedAt = sessions[i].UpdatedAt.UTC().Truncate(time.Minute)
+		sessions[i].UpdatedAt = time.Time{}
 	}
-	slices.SortFunc(sessions, func(a, b Session) int { return strings.Compare(a.Key(), b.Key()) })
+	slices.SortFunc(sessions, compareIdentity)
 	h := fnv.New64a()
 	_ = json.NewEncoder(h).Encode(struct {
-		Sessions []Session
-		Render   Render
-	}{sessions, s.Render})
+		Sessions  []Session
+		Render    Render
+		Heartbeat time.Time
+	}{sessions, s.Render, s.heartbeatMinute()})
 	return fnvETag(h.Sum64())
 }
 
@@ -55,23 +55,21 @@ func (s pomodoroState) etag() string {
 	return fnvETag(h.Sum64())
 }
 
-func (a *App) stateReply() ([]byte, string, error) {
+func (a *App) stateReply() (any, string, error) {
 	mood := a.moodState()
-	body, err := jsonLine(mood.snapshot())
-	return body, mood.etag(), err
+	return mood.snapshot(), mood.etag(), nil
 }
 
-func (a *App) pomodoroReply() ([]byte, string, error) {
+func (a *App) pomodoroReply() (any, string, error) {
 	ps := a.pomodoroState(a.viewNow())
 	if !ps.On {
 		return nil, "", errPomodoroDisabled
 	}
-	body, err := jsonLine(ps.Status)
-	return body, ps.etag(), err
+	return ps.Status, ps.etag(), nil
 }
 
 func (a *App) handleState(w http.ResponseWriter, r *http.Request) {
-	a.serveStateFeed(w, r, stateFeedRoute, func() ([]byte, string, error) {
+	a.serveStateFeed(w, r, stateFeedRoute, func() (any, string, error) {
 		w.Header().Set(devicesEpochHeader, strconv.FormatUint(a.devices.Epoch(), 10))
 		return a.stateReply()
 	})
@@ -126,13 +124,19 @@ func (a *App) serveStateFeed(w http.ResponseWriter, r *http.Request, route strin
 	}
 }
 
-func writeStateFeed(w http.ResponseWriter, inm string, body []byte, etag string) {
+func writeStateFeed(w http.ResponseWriter, inm string, value any, etag string) {
 	h := w.Header()
 	h.Set("ETag", "W/"+etag)
 	h.Set("Cache-Control", "no-store")
 	h.Set(knobViewWaitHeader, strconv.Itoa(int(knobViewWaitMax/time.Second)))
 	if etagMatches(inm, etag) {
 		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	body, err := jsonLine(value)
+	if err != nil {
+		h.Del("ETag")
+		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	h.Set("Content-Type", "application/json")

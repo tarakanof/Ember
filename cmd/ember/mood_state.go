@@ -1,6 +1,8 @@
 package main
 
 import (
+	"cmp"
+	"reflect"
 	"strings"
 	"time"
 
@@ -23,6 +25,40 @@ func (a *App) moodOf(v sessions.View) moodState {
 }
 
 func (a *App) moodState() moodState { return a.moodOf(a.sessions.View()) }
+
+func (s moodState) movedFrom(before moodState, posted Session) bool {
+	if s.Render != before.Render || s.Lead != before.Lead || len(s.Sessions) != len(before.Sessions) ||
+		!s.heartbeatMinute().Equal(before.heartbeatMinute()) {
+		return true
+	}
+	was, had := findSession(before.Sessions, posted)
+	now, has := findSession(s.Sessions, posted)
+	was.UpdatedAt, now.UpdatedAt = time.Time{}, time.Time{}
+	return !had || !has || !reflect.DeepEqual(was, now)
+}
+
+func (s moodState) heartbeatMinute() time.Time {
+	var newest time.Time
+	for i := range s.Sessions {
+		if at := s.Sessions[i].UpdatedAt; at.After(newest) {
+			newest = at
+		}
+	}
+	return newest.UTC().Truncate(time.Minute)
+}
+
+func compareIdentity(a, b Session) int {
+	return cmp.Or(strings.Compare(a.Source, b.Source), strings.Compare(a.Tool, b.Tool), strings.Compare(a.Session, b.Session))
+}
+
+func findSession(in []Session, want Session) (Session, bool) {
+	for i := range in {
+		if compareIdentity(in[i], want) == 0 {
+			return in[i], true
+		}
+	}
+	return Session{}, false
+}
 
 func (s moodState) snapshot() Snapshot {
 	return Snapshot{Now: s.Now, Sessions: s.Sessions, Render: s.Render}

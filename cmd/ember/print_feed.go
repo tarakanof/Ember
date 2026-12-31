@@ -24,8 +24,7 @@ func (d printStateDTO) etag() string {
 	return fnvETag(h.Sum64())
 }
 
-func (a *App) printStateReply() ([]byte, string, error) {
+func (a *App) printStateReply() (any, string, error) {
 	d := printState(a.printer.State.At(time.Now()))
-	body, err := jsonLine(d)
-	return body, d.etag(), err
+	return d, d.etag(), nil
 }

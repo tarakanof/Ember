@@ -151,6 +151,43 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	server := &http.Server{
+		Addr:              cfg.HTTP.Addr,
+		Handler:           app.routes(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
+
+	listener, err := net.Listen("tcp", cfg.HTTP.Addr)
+	if err != nil {
+		logger.Error("listen failed", "err", err, "addr", cfg.HTTP.Addr)
+		os.Exit(1)
+	}
+	app.listener = listener
+
+	go func() {
+		addr := listener.Addr().String()
+		var serveErr error
+		if tlsCfg.enabled {
+			tlsListener := tls.NewListener(listener, &tls.Config{
+				Certificates: []tls.Certificate{tlsCfg.cert},
+				MinVersion:   tls.VersionTLS12,
+			})
+			logger.Info("server listening (https)", "addr", addr)
+			serveErr = server.Serve(tlsListener)
+		} else {
+			logger.Info("server listening", "addr", addr)
+			serveErr = server.Serve(listener)
+		}
+		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			logger.Error("server failed", "err", serveErr)
+			stop()
+		}
+	}()
+
 	if clockDisabled() {
 		logger.Warn("clock disabled (EMBER_CLOCK=off): no clock I/O, publishes are dropped")
 	} else {
@@ -205,43 +242,6 @@ func main() {
 		logger.Info("clock auto-rediscover disabled (awtrix.auto_rediscover)")
 		workers.Go(func() { app.StartClockSampler(ctx, clockProbeTTL) })
 	}
-
-	server := &http.Server{
-		Addr:              cfg.HTTP.Addr,
-		Handler:           app.routes(),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       120 * time.Second,
-		MaxHeaderBytes:    1 << 20,
-	}
-
-	listener, err := net.Listen("tcp", cfg.HTTP.Addr)
-	if err != nil {
-		logger.Error("listen failed", "err", err, "addr", cfg.HTTP.Addr)
-		os.Exit(1)
-	}
-	app.listener = listener
-
-	go func() {
-		addr := listener.Addr().String()
-		var serveErr error
-		if tlsCfg.enabled {
-			tlsListener := tls.NewListener(listener, &tls.Config{
-				Certificates: []tls.Certificate{tlsCfg.cert},
-				MinVersion:   tls.VersionTLS12,
-			})
-			logger.Info("server listening (https)", "addr", addr)
-			serveErr = server.Serve(tlsListener)
-		} else {
-			logger.Info("server listening", "addr", addr)
-			serveErr = server.Serve(listener)
-		}
-		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			logger.Error("server failed", "err", serveErr)
-			stop()
-		}
-	}()
 
 	<-ctx.Done()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)

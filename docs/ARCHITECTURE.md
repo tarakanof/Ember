@@ -5865,6 +5865,11 @@ goroutine leaks) and re-reads `RateLimitConfig` on every `Allow`, so
   `session_bar` default on when absent (`queryBoolDefault`).
 - **Env toggles.** `envEnabled` default-on toggles accept `0/false/no/off` (any
   case) to disable.
+- **Startup.** `main` opens the HTTP listener once settings are loaded and before
+  it looks for the clock (#925): that search takes several seconds when no clock
+  answers, and producers and knobs must not be refused meanwhile. Status posts
+  that arrive before the coordinator runs wait in its 64-command buffer;
+  unchanged heartbeats never enter it, so they cannot push out a transition.
 - **Shutdown.** `main` waits for all workers, including the coordinator's exit
   restore PATCH, bounded by `exitRestoreBudget`, which stays under Docker's
   default 10 s stop grace so the container is never SIGKILLed mid-restore.
@@ -6193,13 +6198,21 @@ draws-if-present in `internal/render`, add a menu checkbox.
   `X-Ember-View-Wait`, 304, the 5 s recheck, deadlines moved to wait + 5 s)
   with their own wait loop, `awaitChange`, the knob's minus quiet-hours edges.
   The tag is not a hash of the body: `/state` hashes `render` and the sessions
-  sorted by key with `updated_at` cut to the minute, leaving out `now`;
+  sorted by identity without `updated_at`, plus the minute of the newest
+  heartbeat, leaving out `now` (#925: with each session's own minute in the
+  tag, 25 sessions made about 25 full replies a minute per client; a client's
+  `updated_at` is behind by at most a minute plus that session's own
+  heartbeat gap);
   Pomodoro hashes the timer with `ends_at` standing in for the countdown while
   it runs. Both bodies change under one tag, so the header is weak and
   `Cache-Control` is `no-store`: a cache revalidating on its own would keep an
-  old countdown. `Upsert`
+  old countdown. The wait loop compares tags only; the body is encoded once,
+  when a 200 goes out. `Upsert`
   notifies when that tag moves, so a change to a non-winning session wakes
-  waiters; an unchanged heartbeat stays quiet. Both routes stay public: the
+  waiters; an unchanged heartbeat stays quiet. It finds that out by comparing
+  the posted session with its previous version (`moodState.movedFrom`), not by
+  hashing the table, and such a heartbeat queues no coordinator command: the
+  dwell tick renders the frame and releases an ended attention lock. Both routes stay public: the
   bodies already are, and `stateWaiters` is a pool of its own, separate from
   the knob's (2 per route and client IP, 32 in total; over a cap → 429 +
   `Retry-After: 2`). Metrics: `ember_state_waiters` (gauge),
