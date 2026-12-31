@@ -27,6 +27,7 @@ public final class AppEnvironment {
     public let serverDiscovery = ServerDiscovery()
     public let clockDiscovery = ClockDiscovery()
     public let producers: ProducerInstallService
+    public let producerInstall: ProducerInstallModel
     public let builtInServer: BuiltInServerModel
     public let permissions: PermissionsModel
     let updates = AppUpdater()
@@ -220,6 +221,7 @@ public final class AppEnvironment {
                     .appendingPathComponent(".config/ember/producers.json"),
                 migratingFrom: UserDefaultsProducerPrefs())
         )
+        producerInstall = ProducerInstallModel(service: producers)
         builtInServer = BuiltInServerModel(service: BuiltInServerService(
             jobs: producers,
             paths: BuiltInServerPaths(home: FileManager.default.homeDirectoryForCurrentUser),
@@ -229,6 +231,13 @@ public final class AppEnvironment {
         #if DEBUG
         if HardwareSnapshotRenderer.isRequested || DashboardSnapshotRenderer.isRequested || SettingsSnapshotRenderer.isRequested
             || MenuPanelSnapshotRenderer.isRequested { return }
+        if NavigationProbe.isRequested {
+            live.configure(client: client)
+            clockConfig.legacy = settings
+            settings.onClockSourceSaved = { [clockConfig] in Task { await clockConfig.load() } }
+            feedClockRecord()
+            return
+        }
         #endif
         live.configure(client: client)
         settings.connectionEnv.onSaved = { [weak self] _, _ in self?.reloadConnection() }
@@ -327,6 +336,27 @@ public final class AppEnvironment {
         clockStats.configure(service: ClockStatsClient(client: client))
     }
 
+    func loadMissingSettings() {
+        let printer = PrinterModelCache.shared.model(for: connection.client)
+        Task { await settings.loadMissing() }
+        Task { await printer.config.loadIfNeeded() }
+        if !deviceSettings.isLoaded { Task { await deviceSettings.load() } }
+        if !knob.settings.isLoaded { Task { await knob.load() } }
+        if !builtInServer.isLoaded { Task { await builtInServer.refresh() } }
+    }
+
+    func loadDashboardConfigs() async {
+        async let pomodoro: Void = settings.pomodoro.load()
+        async let meetings: Void = settings.meetings.load()
+        async let day: Void = settings.day.load()
+        _ = await (pomodoro, meetings, day)
+    }
+
+    func refreshDashboard() async {
+        await live.refreshNow()
+        await loadDashboardConfigs()
+    }
+
     func setKnobDiagnostics(_ level: KnobDiagnostics) async {
         guard !knobDiagnosticsSaving else { return }
         knobDiagnosticsSaving = true
@@ -364,7 +394,10 @@ public final class AppEnvironment {
     @ObservationIgnored var isSettingsOpen = false
 
     public static var defaultEnvPath: URL {
-        FileManager.default.homeDirectoryForCurrentUser
+        #if DEBUG
+        if NavigationProbe.isRequested, let scratch = NavigationProbe.envPath { return scratch }
+        #endif
+        return FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".config/ember/producer.env")
     }
 }

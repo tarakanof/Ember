@@ -149,6 +149,15 @@ public final class SettingsModels {
         _ = await (server, g, h, i)
     }
 
+    public func loadMissing() async {
+        let models: [any MissingLoading] = [
+            pomodoro, weather, meetings, usage, quiet, display, controls, day, usageAccounts, reminders,
+            agentsEnv, connectionEnv, producerTuning,
+        ]
+        let loads = models.map { model in Task { await model.loadIfNeeded() } }
+        for load in loads { await load.value }
+    }
+
     public static let defaultPomoConfig = PomoConfig(
         focusMinutes: 25, shortBreakMinutes: 5, longBreakMinutes: 15,
         roundsBeforeLongBreak: 4, autoStartNext: false, sound: true,
@@ -205,6 +214,13 @@ protocol PendingSaveCancelling {
 }
 
 extension ConfigModel: PendingSaveCancelling {}
+
+@MainActor
+private protocol MissingLoading {
+    func loadIfNeeded() async
+}
+
+extension ConfigModel: MissingLoading {}
 
 public struct ClockLegacyMark: Sendable {
     struct Slot: @unchecked Sendable {

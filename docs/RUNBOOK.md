@@ -2095,6 +2095,27 @@ takes the same token, so its 401s must cost budget. Read endpoints (`/healthz`,
 `rate_limit` section of `config.json` and `POST /admin/reload`;
 `rate_limit.disabled: true` turns it off.
 
+## UI gate
+
+`scripts/ui-gate.sh` opens every page of Ember's main window twice, going
+through the dashboard in between, and fails when settings aren't loaded before a
+page is opened, a reopened page is built again or fills in late, or reopening
+costs nearly as much as opening. It runs in CI (the macOS job). Run it before
+pushing a change to the window, a pane or a settings model:
+
+```sh
+scripts/ui-gate.sh
+```
+
+About 45 seconds after the build. An Ember window opens on this Mac: leave it in
+front until it closes. It builds under a scratch bundle id with a scratch home
+and `producer.env`, and talks to `scripts/ui-gate-server.py`, which answers from
+`scripts/testdata/ui-gate.json` with the live server's delays (15 ms, 60 ms for
+the clock). Costs are main-thread CPU time, compared as a ratio, and a page is late
+by the time it waited, without the time it worked, so a slow Mac or CI runner
+doesn't fail it. A new route a pane reads needs an answer in that file; a new settings
+model needs a line in `NavigationProbe.unloaded`.
+
 ## Performance gate (#881)
 
 `scripts/perf-gate.sh` fails when the server or a producer uses more CPU,

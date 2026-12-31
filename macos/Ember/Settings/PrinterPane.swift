@@ -162,9 +162,9 @@ private struct ClockPrinterAppBody: View {
             }
             .disabled(!config.isLoaded || !c.enabled)
 
-            if let response = model.previewResponse {
+            if model.showsPreview {
                 Section {
-                    PreviewCanvas(frames: response.frames, maxPitch: PanelPreview.maxPitch)
+                    PreviewCanvas(frames: model.previewResponse?.frames ?? [], maxPitch: PanelPreview.maxPitch)
                         .ledBezel()
                         .frame(maxWidth: .infinity)
                         .settingsPreviewRow()

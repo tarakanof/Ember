@@ -25,8 +25,8 @@ enum SettingsSnapshotRenderer {
                     ForEach(devices.devices) { node in
                         if let app = node.apps.first, let setting = node.hardware.first {
                             DeviceToolbar(node: node, route: app, compact: width < 740)
-                            DevicePageStrip(node: node, route: app)
-                            DevicePageStrip(node: node, route: setting)
+                            DevicePageStrip(node: node, route: app, width: CGFloat(width))
+                            DevicePageStrip(node: node, route: setting, width: CGFloat(width))
                         }
                     }
                 }

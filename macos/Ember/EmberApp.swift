@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DashboardSnapshotRenderer.runIfRequested()
         SettingsSnapshotRenderer.runIfRequested()
         MenuPanelSnapshotRenderer.runIfRequested()
+        NavigationProbe.runIfRequested(env: env)
         #endif
         NSApp.setActivationPolicy(.accessory)
         BotAnimator.shared.activationPolicyDidChange(.accessory)

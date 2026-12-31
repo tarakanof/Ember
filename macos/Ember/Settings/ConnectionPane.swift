@@ -119,15 +119,16 @@ struct ConnectionPane: View {
         .disabled(!model.isLoaded)
         .autosaves(model)
         .onChange(of: focused) { old, _ in commitOnFocusLeave(old) }
+        .onAppear { showApplied() }
         .onDisappear {
             commitOnFocusLeave(.source)
             commitOnFocusLeave(.serverURL)
+            token = ""
+            tokenError = nil
+            tokenSaved = false
+            stoppedHere = false
         }
-        .onChange(of: model.applied) { _, applied in
-            guard let applied else { return }
-            if focused != .source { source = applied.source }
-            if focused != .serverURL { serverURL = applied.serverURL }
-        }
+        .onChange(of: model.applied) { _, _ in showApplied() }
         .onChange(of: env.serverURL) { _, _ in Task { await runProbe() } }
         .task { await env.serverDiscovery.browse() }
         .repeatsWhileVisible(every: .seconds(5), when: server.mode == .thisMac, startsAfterWait: true) {
@@ -136,10 +137,7 @@ struct ConnectionPane: View {
         .reloads {
             await server.refresh()
             await model.load()
-            if let applied = model.applied {
-                source = applied.source
-                serverURL = applied.serverURL
-            }
+            showApplied()
             tokenIsSet = ConnectionSettings.tokenIsSet(in: await env.envStore.read())
             await runProbe()
         }
@@ -267,6 +265,12 @@ struct ConnectionPane: View {
     private func open(_ url: URL) {
         let target = FileManager.default.fileExists(atPath: url.path) ? url : url.deletingLastPathComponent()
         NSWorkspace.shared.open(target)
+    }
+
+    private func showApplied() {
+        guard let applied = model.applied else { return }
+        if focused != .source { source = applied.source }
+        if focused != .serverURL { serverURL = applied.serverURL }
     }
 
     private func runProbe() async {

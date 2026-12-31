@@ -3,8 +3,6 @@ import EmberKit
 
 struct AgentsSourcePane: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var producers: ProducerInstallModel?
-
     private var usage: ServerConfigModel<UsageConfig> { env.settings.usage }
     private var behavior: ServerConfigModel<DisplayConfig> { env.settings.display }
 
@@ -12,10 +10,8 @@ struct AgentsSourcePane: View {
         @Bindable var usage = usage
         @Bindable var behavior = behavior
         Form {
-            if let producers {
-                ProducersToggleSection(model: producers, tuning: env.settings.producerTuning,
-                                       overrides: ProducerTuning.Overrides(environment: ProcessInfo.processInfo.environment))
-            }
+            ProducersToggleSection(model: env.producerInstall, tuning: env.settings.producerTuning,
+                                   overrides: ProducerTuning.Overrides(environment: ProcessInfo.processInfo.environment))
 
             Section {
                 StepperRow(title: "Show usage from", value: $usage.draft.usageThresholdPct,
@@ -53,7 +49,7 @@ struct AgentsSourcePane: View {
         .autosaves(env.settings.usageAccounts)
         .autosaves(behavior)
         .autosaves(env.settings.producerTuning)
-        .onAppear { if producers == nil { producers = ProducerInstallModel(service: env.producers) } }
+        .onDisappear { env.producerInstall.dismissFailure() }
         .reloads {
             let s = env.settings
             async let a: Void = s.producerTuning.load()

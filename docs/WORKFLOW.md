@@ -34,7 +34,8 @@ they apply at every step.
 - TDD. Before each push:
   - Go: `gofmt`, `go vet ./...`, `go test ./... -race`.
   - App: `swift test --package-path macos`, `xcodegen generate` + an unsigned
-    build, `scripts/strings.sh check`.
+    build, `scripts/strings.sh check`; `scripts/ui-gate.sh` when the main window,
+    a pane or a settings model changed (RUNBOOK "UI gate").
   - Dashboard JSON shape changed: regenerate goldens with `-update`
     (`cmd/ember/testdata/dashboard`); they are also EmberKit's decode fixtures.
   - Knob view, checkin or config shape changed: regenerate the device goldens

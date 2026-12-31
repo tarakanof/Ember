@@ -9,9 +9,9 @@ struct SettingsRootView: View {
 
     @Bindable private var navigation = WindowNavigation.shared
     @State private var isVisible = true
-    @State private var compactToolbar = false
     @State private var columns = NavigationSplitViewVisibility.all
     @FocusState private var searching: Bool
+    @State private var panes = WindowPanes()
 
     private var tree: SettingsTree { SettingsTree(devices: devices, developerTools: developerTools) }
 
@@ -82,36 +82,23 @@ struct SettingsRootView: View {
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 236, max: 270)
         } detail: {
-            if let page = navigation.page {
-                DashboardDetail(page: page)
-            } else {
-                let node = tree.node(for: route)
-                SettingsDetail(route: route, tree: tree)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .safeAreaInset(edge: .top, spacing: 0) {
-                        if let node { DevicePageStrip(node: node, route: route) }
-                    }
-                    .onGeometryChange(for: Bool.self) { $0.size.width < 740 } action: { compactToolbar = $0 }
-                    .toolbar {
-                        if let node, node.appsRoute != nil {
-                            ToolbarItem(placement: .principal) {
-                                DeviceToolbar(node: node, route: route, compact: compactToolbar)
-                            }
-                            .sharedBackgroundVisibility(.hidden)
-                        }
-                    }
-                    .environment(env.deviceSettings)
-                    .environment(\.settingsTree, tree)
-                    .navigationTitle(tree.windowTitle(for: route))
-                    .navigationSubtitle(subtitle(env.deviceSettings, route: route))
-                    .onAppear { env.isSettingsOpen = true }
-                    .onDisappear { env.isSettingsOpen = false }
-            }
+            WindowPaneView(panes: panes, destination: navigation.page.map(SidebarDestination.dashboard) ?? .settings(route))
+                .modifier(WindowPaneChrome(env: env, page: navigation.page, route: route, tree: tree))
         }
         .frame(minWidth: 820, minHeight: 560)
         .taskWhileVisible { await env.live.track(.clockHealth) }
         .repeatsWhileVisible(every: .seconds(30)) { await env.knob.loadRegistry() }
-        .onAppear { settle(tree) }
+        .taskWhileVisible(id: env.serverURL) { env.loadMissingSettings() }
+        .onAppear {
+            settle(tree)
+            env.isSettingsOpen = navigation.page == nil
+            panes.deck.reopen()
+        }
+        .onChange(of: navigation.page == nil) { _, settings in env.isSettingsOpen = settings }
+        .onDisappear {
+            env.isSettingsOpen = false
+            panes.deck.close()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .findEmberSettings)) { _ in
             columns = .all
             searching = true
@@ -121,7 +108,11 @@ struct SettingsRootView: View {
             navigation.query = ""
             settle(tree)
         }
-        .onChange(of: tree) { _, new in settle(new) }
+        .onChange(of: tree, initial: true) { _, new in
+            panes.update(tree: new)
+            settle(new)
+        }
+        .onChange(of: isVisible, initial: true) { _, visible in panes.update(windowVisible: visible) }
         .background(WindowVisibilityReader(isVisible: $isVisible))
         .environment(\.windowVisible, isVisible)
     }
@@ -129,17 +120,6 @@ struct SettingsRootView: View {
     private func settle(_ tree: SettingsTree) {
         let route = tree.resolve(SettingsRoute(stored: routeName))
         if !tree.holdsStoredRoute, route.stored != routeName { routeName = route.stored }
-    }
-
-    private func subtitle(_ device: DeviceSettingsModel, route: SettingsRoute) -> Text {
-        let status = AggregateSaveStatus.combine((env.settings.all + device.all + env.knob.all + [env.clockConfig]).map(\.status))
-        if let message = status.subtitle { return Text(message) }
-        switch route {
-        case .source: return Text("Shared source settings")
-        case .device(_, .app), .device(_, .apps): return Text("Device apps")
-        case .device: return Text("Device settings")
-        case .app, .demo: return Text("App settings")
-        }
     }
 }
 
@@ -189,7 +169,7 @@ private struct DeviceRow: View {
     }
 }
 
-private struct SettingsDetail: View {
+struct SettingsDetail: View {
     let route: SettingsRoute
     let tree: SettingsTree
 

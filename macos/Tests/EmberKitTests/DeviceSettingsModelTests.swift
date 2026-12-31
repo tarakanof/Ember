@@ -381,6 +381,20 @@ extension DeviceSettingsModelTests {
         #expect(fake.paths.filter { $0 == "GET /v1/device/apps" }.count == before + 1)
     }
 
+    @MainActor @Test(.timeLimit(.minutes(1))) func aPageOpenedDuringACancelledFirstLoadStillLoads() async {
+        let fake = ngServer()
+        let (m, _) = makeModel(fake)
+        fake.gatedRoute = "GET /v1/device/apps"
+        let left = Task { await m.load() }
+        guard await fake.gatedRequestArrived(whileRunning: left) else { return }
+        left.cancel()
+        await m.load()
+        fake.gate.signal()
+        await left.value
+        await eventually { !m.apps.isEmpty && m.audio == .available && !m.isLoading }
+        #expect(m.buttons?.configured == true)
+    }
+
     @MainActor @Test(.timeLimit(.minutes(1))) func forcedLoadQueuesBehindARunningOne() async {
         let fake = ngServer()
         let (m, _) = makeModel(fake)

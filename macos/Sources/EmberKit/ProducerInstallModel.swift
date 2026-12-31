@@ -45,6 +45,8 @@ public final class ProducerInstallModel {
         await run { await $0.repairAll() }
     }
 
+    public func dismissFailure() { failure = nil }
+
     private func run(_ operation: (ProducerInstallService) async -> [AgentOutcome]) async {
         guard !isWorking else { return }
         isWorking = true

@@ -1504,13 +1504,36 @@ on-disk `URLCache`, which, with no cache headers from the server, only rewrote
   `producer.env`.
 - **Device settings.** `DeviceSettingsModel` loads its clock reads
   sequentially: fanning them out empties the server's per-IP token bucket and
-  causes 429s. A save diffs against `applied` (what the model last accepted),
+  causes 429s. The chain takes about 0.75 s; a page that asks while an
+  unfinished first load is running gets another load after it, because the page
+  that started it may have left and cancelled it. A save diffs against `applied` (what the model last accepted),
   not the last response, because a load that lands during a pending edit is
   discarded and diffing against it would send the Pomodoro takeover's values
   back as stale edits. `DisplayOverlay` always encodes `overlay: null`
   explicitly (NG's way to clear it); `power` is read-only on
   `/v1/device/display`, and the matrix is blanked only through
   `DeviceService.setDisplayPower`.
+- **Window panes.** Opening a page builds its whole form (60-170 ms of main
+  thread), so the main window keeps the 12 most recent panes (`PaneDeck`, about
+  7 MB each; one after the window closes) and swaps them back in. A pane that
+  leaves still gets `onDisappear` and its tasks are cancelled; coming back runs
+  `onAppear` and `.task` again with its `@State` kept. So:
+  - `PaneDeckView` stays one view in the split view's detail. A pane that moves
+    to another container gets a new view graph, so an `if` around the container
+    makes every kept pane rebuild. Title and toolbar vary in `WindowPaneChrome`.
+  - A device pane is kept under its kind and page (`SettingsRoute.paneKey`), not
+    the device id: a knob gets its real id while its page shows the setup sheet.
+  - Closing the window takes the shown pane out (`PaneDeck.close`), so it leaves
+    like any other: edits commit, its tasks stop. Reopening puts it back.
+  - Values a pane reads from the window go through `WindowPanes`, which
+    publishes only real changes.
+  - A pane clears in `onDisappear` what must not survive leaving it: a typed
+    token, a one-off error.
+  - A pane is hosted outside the scene's own view tree: it opens another page
+    with `showSettings`, never `openWindow`.
+  Settings load when the window opens (`loadMissingSettings`, only what isn't
+  loaded), not when a page does. A preview's first fetch skips the debounce.
+  `scripts/ui-gate.sh` checks all of this (RUNBOOK "UI gate").
 - **Latest wins.** Every `LiveModel` feed carries a request counter (bumped by
   `configure` and each request) and only the newest request's answer lands, so
   a slow poll cannot overwrite a newer `refreshNow` and a response from the

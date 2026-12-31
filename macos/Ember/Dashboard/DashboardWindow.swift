@@ -2,73 +2,12 @@ import AppKit
 import SwiftUI
 import EmberKit
 
-struct DashboardDetail: View {
-    @Environment(AppEnvironment.self) private var env
-    @Environment(\.openURL) private var openURL
-    @Environment(\.openWindow) private var openWindow
-
-    @Environment(\.windowVisible) private var isVisible
-    @State private var held = HeldWhileHidden()
+struct DashboardToolbar: ToolbarContent {
+    let env: AppEnvironment
+    let source: LiveDashboardSource
     let page: DashboardPage
 
-    private var source: LiveDashboardSource {
-        LiveDashboardSource(env: env, visible: isVisible, held: held)
-    }
-
-    private var offlineReason: FeedError? {
-        guard case .offline = source.connection else { return nil }
-        return source.snapshot.error
-    }
-
-    var body: some View {
-        content
-            .navigationTitle(Text(page.title))
-            .navigationSubtitle(Text(source.connection.subtitle(
-                serverHost: env.serverURL?.host(), serverVersion: source.serverVersion,
-                offlineReason: offlineReason)))
-            .toolbar { toolbar }
-            .taskWhileVisible(id: page) { await env.live.track(page.feeds) }
-            .task(id: env.serverURL) { await loadConfigs() }
-            .onReceive(NotificationCenter.default.publisher(for: .emberRefreshRequested)) { _ in
-                Task { await loadConfigs() }
-            }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if source.connection == .unconfigured {
-            ContentUnavailableView {
-                Label("Ember isn't connected to a server", systemImage: "network.slash")
-            } description: {
-                Text("Enter the server's address in Connection settings, or pick one Ember found on your network.")
-            } actions: {
-                Button("Open Connection Settings") { openSettings(.app(.connection), using: openWindow) }
-            }
-        } else {
-            ScrollView {
-                DashboardContent(source: source, page: page,
-                                 onRetry: refresh)
-            }
-            .id(page)
-        }
-    }
-
-    private func loadConfigs() async {
-        async let pomodoro: Void = env.settings.pomodoro.load()
-        async let meetings: Void = env.settings.meetings.load()
-        async let day: Void = env.settings.day.load()
-        _ = await (pomodoro, meetings, day)
-    }
-
-    private func refresh() {
-        Task {
-            await env.live.refreshNow()
-            await loadConfigs()
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
+    var body: some ToolbarContent {
         ToolbarItemGroup {
             ForEach(PomodoroControls.items(for: source.pomodoro.value)) { item in
                 Button {
@@ -91,12 +30,10 @@ struct DashboardDetail: View {
         }
         ToolbarItemGroup {
             if let source = page.source {
-                Button("Source Settings", systemImage: "slider.horizontal.3") {
-                    openSettings(.source(source), using: openWindow)
-                }
-                .help("Open settings for this source")
+                Button("Source Settings", systemImage: "slider.horizontal.3") { showSettings(.source(source)) }
+                    .help("Open settings for this source")
             }
-            Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
+            Button("Refresh", systemImage: "arrow.clockwise") { Task { await env.refreshDashboard() } }
                 .help("Refresh (⌘R)")
             Button("Open in Browser", systemImage: "safari") { openStatsDashboard() }
                 .help("Open the server's statistics page")
@@ -106,7 +43,40 @@ struct DashboardDetail: View {
 
     private func openStatsDashboard() {
         guard let base = env.serverURL else { return }
-        openURL(base.appending(path: "v1/pomodoro/dashboard"))
+        NSWorkspace.shared.open(base.appending(path: "v1/pomodoro/dashboard"))
+    }
+}
+
+struct DashboardPane: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.windowVisible) private var isVisible
+    @State private var held = HeldWhileHidden()
+    let page: DashboardPage
+
+    var body: some View {
+        content
+            .taskWhileVisible { await env.live.track(page.feeds) }
+            .task(id: env.serverURL) { await env.loadDashboardConfigs() }
+            .onReceive(NotificationCenter.default.publisher(for: .emberRefreshRequested)) { _ in
+                Task { await env.loadDashboardConfigs() }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
+        let source = LiveDashboardSource(env: env, visible: isVisible, held: held)
+        if source.connection == .unconfigured {
+            ContentUnavailableView {
+                Label("Ember isn't connected to a server", systemImage: "network.slash")
+            } description: {
+                Text("Enter the server's address in Connection settings, or pick one Ember found on your network.")
+            } actions: {
+                Button("Open Connection Settings") { showSettings(.app(.connection)) }
+            }
+        } else {
+            ScrollView {
+                DashboardContent(source: source, page: page, onRetry: { Task { await env.refreshDashboard() } })
+            }
+        }
     }
 }
 

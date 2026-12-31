@@ -18,6 +18,9 @@ struct ProducerInstallModelTests {
         #expect(m.failure?.hasPrefix("Codex") == true)
         #expect(m.lastRunSucceeded == false)
         #expect(m.snapshot?.toggle == .partial)
+        m.dismissFailure()
+        #expect(m.failure == nil)
+        #expect(m.snapshot?.toggle == .partial)
     }
 
     @MainActor @Test func producerModelTurnsOn() async {

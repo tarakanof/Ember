@@ -105,6 +105,7 @@ public final class DeviceSettingsModel {
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private var lastFullLoad: Date?
     @ObservationIgnored private var forcedLoadQueued = false
+    @ObservationIgnored private var loadWanted = false
     static let secondaryRefresh: TimeInterval = 30
 
     public convenience init(service: DeviceService, live: LiveModel?) {
@@ -141,12 +142,15 @@ public final class DeviceSettingsModel {
     public func load(force: Bool = false) async {
         guard !isLoading else {
             if force { forcedLoadQueued = true }
+            loadWanted = true
             return
         }
         isLoading = true
         await loadOnce(force: force)
         isLoading = false
-        if forcedLoadQueued {
+        let unfinished = loadWanted && lastFullLoad == nil
+        loadWanted = false
+        if forcedLoadQueued || unfinished {
             forcedLoadQueued = false
             Task { await self.load(force: true) }
         }

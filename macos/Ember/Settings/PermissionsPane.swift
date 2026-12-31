@@ -4,7 +4,6 @@ import EmberKit
 
 struct PermissionsPane: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var producers: ProducerInstallModel?
 
     private var model: PermissionsModel { env.permissions }
 
@@ -17,7 +16,7 @@ struct PermissionsPane: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("macOS gives Local Network access to one build of an app, so a copy of Ember you build yourself can need approval again after every rebuild. If Ember is already on in Local Network settings but still blocked, turn it off and on again.")
-                    if let failure = producers?.failure {
+                    if let failure = env.producerInstall.failure {
                         Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                     }
                 }
@@ -38,9 +37,9 @@ struct PermissionsPane: View {
         }
         .formStyle(.grouped)
         .task {
-            if producers == nil { producers = ProducerInstallModel(service: env.producers) }
             await model.refresh(ifOlderThan: PermissionsModel.activationInterval)
         }
+        .onDisappear { env.producerInstall.dismissFailure() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await model.refresh(ifOlderThan: PermissionsModel.activationInterval) }
         }
@@ -62,7 +61,7 @@ struct PermissionsPane: View {
             }
         case .repair:
             Task {
-                await producers?.repair()
+                await env.producerInstall.repair()
                 await model.refresh()
             }
         case .openPane(let pane):

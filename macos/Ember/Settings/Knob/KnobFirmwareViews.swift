@@ -158,6 +158,7 @@ struct KnobFirmwareSection: View {
         } footer: {
             footer
         }
+        .onDisappear { writeError = nil }
         .task(id: env.knob.knob?.id) { await ota.followProgress { await env.knob.load() } }
         .onChange(of: ota.status) { old, new in
             if KnobOTAStatus.expandsGroup(from: old, to: new) {

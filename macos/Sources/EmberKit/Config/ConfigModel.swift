@@ -85,6 +85,10 @@ public final class ConfigModel<T: Equatable & Sendable>: SaveStatusReporting {
         await fetch()
     }
 
+    public func loadIfNeeded() async {
+        if !isLoaded { await load() }
+    }
+
     @discardableResult
     func fetch() async -> Bool {
         if let e = saveError, hasUnsavedChanges, pending == nil, !saving {
