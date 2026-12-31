@@ -187,7 +187,7 @@
       "comment" : "12-week chart: focus time this week, which is still in progress (\"2h 30m\")."
     },
     "%@ · %@" : {
-      "comment" : "Menu Other Sessions row: session title (\"Codex on m5 — Waiting\"), then context use (\"41% context\").",
+      "comment" : "Two short facts. Menu panel: an agent session's state, then how long ago it began (\"Waiting · 2 min\"). Knob setup Wi-Fi picker: network name, then signal strength in words (\"Good\").",
       "extractionState" : "manual"
     },
     "%@ · %@ left · round %lld" : {
@@ -527,7 +527,7 @@
       "comment" : "Settings › Calendar: how many minutes before it's due a reminder is sent to the clock."
     },
     "%lld more" : {
-      "comment" : "Last row of the Other Sessions submenu: number of sessions not listed.",
+      "comment" : "Menu panel: how many further agent sessions the Dashboard shows.",
       "extractionState" : "manual"
     },
     "%lld ms" : {

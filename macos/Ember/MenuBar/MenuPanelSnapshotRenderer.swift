@@ -39,11 +39,17 @@ enum MenuPanelSnapshotRenderer {
         idle.snapshot = .loaded(Snapshot(sessions: []), at: idle.now)
         idle.clockMenu = busy.clockMenu
         idle.waitingUpdate = "0.95.0"
+        var stale = busy
+        stale.pomodoro = .failed(.offline, last: DashboardFixtures.pomo(phase: "focus", running: true, remaining: 1122,
+                                                                        planned: 1500, round: 2),
+                                 lastAt: Date().addingTimeInterval(-90))
+        var noStats = idle
+        noStats.stats = .loading
         var offline = DashboardFixtures.offline
         offline.connection = .offline(since: offline.now.addingTimeInterval(-600))
         var setup = DashboardFixtures.loading
         setup.connection = .unconfigured
-        return [("busy", busy), ("idle", idle), ("offline", offline), ("setup", setup)]
+        return [("busy", busy), ("idle", idle), ("stale", stale), ("no-stats", noStats), ("offline", offline), ("setup", setup)]
     }
 
     private static func render<V: View>(_ view: V, scheme: ColorScheme, to url: URL) async {

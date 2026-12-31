@@ -21,6 +21,16 @@ public struct FocusSummary: Equatable, Sendable {
     }
 
     public init(stats: PomoStats?, state: PomoState?, now: Date) {
+        self.init(stats: stats, state: state, countedAt: now)
+    }
+
+    public init(stats: PomoStats?, pomodoro: Loadable<PomoState>) {
+        var countedAt: Date?
+        if case .loaded(_, let at) = pomodoro { countedAt = at }
+        self.init(stats: stats, state: pomodoro.value, countedAt: countedAt)
+    }
+
+    private init(stats: PomoStats?, state: PomoState?, countedAt: Date?) {
         let goal = stats.flatMap { $0.goal.dailySessions > 0 ? $0.goal.dailySessions : nil }
         let done = stats?.today.completedFocus ?? 0
         completedToday = done
@@ -32,7 +42,7 @@ public struct FocusSummary: Equatable, Sendable {
         dailyGoalMet = goal.map { done >= $0 } ?? false
         if let state, state.mode != .idle {
             let endsAt = state.mode == .running
-                ? now.addingTimeInterval(TimeInterval(max(0, state.remainingSec))) : nil
+                ? countedAt?.addingTimeInterval(TimeInterval(max(0, state.remainingSec))) : nil
             ring = .phase(state.phaseEnum, remaining: max(0, state.remainingSec),
                           planned: max(state.plannedSec, state.remainingSec, 1),
                           endsAt: endsAt, round: state.round)

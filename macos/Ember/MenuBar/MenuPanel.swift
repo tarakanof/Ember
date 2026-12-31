@@ -33,7 +33,12 @@ struct MenuPanel: View {
     var body: some View {
         MenuPanelContent(source: LiveDashboardSource(env: env, visible: isVisible, held: held),
                          canCheckForUpdates: env.updates.canCheckForUpdates, perform: perform)
-            .taskWhileVisible { await env.live.refreshMenuFeeds() }
+            .taskWhileVisible(id: env.serverURL) {
+                async let feeds: Void = env.live.refreshMenuFeeds()
+                if !env.settings.pomodoro.isLoaded { await env.settings.pomodoro.load() }
+                if !env.settings.meetings.isLoaded { await env.settings.meetings.load() }
+                await feeds
+            }
             .background(WindowVisibilityReader(isVisible: $isVisible))
             .environment(\.windowVisible, isVisible)
     }
@@ -81,8 +86,8 @@ struct MenuPanelContent<Source: MenuPanelSource>: View {
                 if source.connection.isOnline {
                     MenuPanelAgents(sessions: source.snapshot.value?.sessions ?? [], now: now) { perform(.dashboard(.agents)) }
                     if source.pomodoro.error != .featureOff {
-                        MenuPanelFocus(summary: FocusSummary(stats: source.stats.value, state: source.pomodoro.value, now: now),
-                                       state: source.pomodoro.value, config: source.pomoConfig, running: source.running, now: now,
+                        MenuPanelFocus(stats: source.stats.value, pomodoro: source.pomodoro, config: source.pomoConfig,
+                                       running: source.running, now: now,
                                        open: { perform(.dashboard(.focus)) }, run: { perform(.run(.pomodoro($0))) })
                     }
                     if let next = upcoming(now).first {
@@ -246,8 +251,8 @@ private struct MenuPanelSessionRow: View {
 }
 
 private struct MenuPanelFocus: View {
-    let summary: FocusSummary
-    let state: PomoState?
+    let stats: PomoStats?
+    let pomodoro: Loadable<PomoState>
     let config: PomoConfig?
     let running: Set<EmberAction>
     let now: Date
@@ -255,6 +260,9 @@ private struct MenuPanelFocus: View {
     let run: (PomodoroAction) -> Void
 
     @Environment(\.windowVisible) private var visible
+
+    private var state: PomoState? { pomodoro.value }
+    private var summary: FocusSummary { FocusSummary(stats: stats, pomodoro: pomodoro) }
 
     var body: some View {
         PanelSection {
@@ -307,6 +315,7 @@ private struct MenuPanelFocus: View {
             } else {
                 Text(DurationText.remaining(remaining))
             }
+        case .goal where stats == nil: Text("Focus")
         case .goal(let done, let goal?): Text("\(done) of \(goal)")
         case .goal(let done, nil): Text("^[\(done) session](inflect: true) today")
         }
@@ -315,6 +324,8 @@ private struct MenuPanelFocus: View {
     @ViewBuilder
     private var detail: some View {
         switch summary.ring {
+        case .phase where pomodoro.isStale:
+            if let since = pomodoro.loadedAt { StaleChip(since: since) }
         case .phase(let phase, _, _, _, let round):
             switch state?.mode {
             case .paused:
@@ -324,6 +335,8 @@ private struct MenuPanelFocus: View {
             default:
                 Text("\(Text(phase.displayName)) · round \(round)", comment: "Menu panel: the running Pomodoro phase, then its round number.")
             }
+        case .goal where stats == nil:
+            EmptyView()
         case .goal:
             Text("\(DurationText.minutes(summary.focusMinutesToday)) focus today", comment: "Menu panel: total focus time today, as a duration (\"1h 15m focus today\").")
         }
